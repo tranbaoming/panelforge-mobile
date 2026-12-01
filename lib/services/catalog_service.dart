@@ -1,6 +1,7 @@
 import '../models/api_dtos.dart';
 import 'api_client.dart';
 import 'preferences_service.dart';
+import 'read_heartbeat_tracker.dart';
 
 class CatalogService {
   final ApiClient _client;
@@ -67,6 +68,33 @@ class CatalogService {
           : '/api/catalog/chapters/$chapterId/views',
     );
   }
+
+  /// Beacon đọc (RDR-03, BR-32): trang xa nhất, thời gian đọc lũy kế, đã đọc hết, nền tảng mobile.
+  /// POST /api/catalog/chapters/{chapterId}/read-heartbeat → 202
+  Future<void> sendReadHeartbeat(String chapterId, ReadHeartbeat beat) async {
+    await _client.post('/api/catalog/chapters/$chapterId/read-heartbeat', data: beat.toJson());
+  }
+
+  /// Điểm đánh giá chương + đánh giá của tôi (RDR-04). GET /api/catalog/chapters/{chapterId}/rating
+  Future<({double average, int count, int? mine})> getChapterRating(String chapterId) async {
+    final response = await _client.get('/api/catalog/chapters/$chapterId/rating');
+    return _chapterRating(response.data as Map<String, dynamic>);
+  }
+
+  /// Đánh giá 1–5 sao cho chương (cần đăng nhập, sửa được). PUT /api/catalog/chapters/{chapterId}/rating
+  Future<({double average, int count, int? mine})> rateChapter(String chapterId, int stars, {String? lang}) async {
+    final response = await _client.put(
+      '/api/catalog/chapters/$chapterId/rating',
+      data: {'stars': stars, 'language': ?lang},
+    );
+    return _chapterRating(response.data as Map<String, dynamic>);
+  }
+
+  static ({double average, int count, int? mine}) _chapterRating(Map<String, dynamic> data) => (
+        average: (data['ratingAverage'] as num?)?.toDouble() ?? 0,
+        count: (data['ratingCount'] as num?)?.toInt() ?? 0,
+        mine: (data['myRating'] as num?)?.toInt(),
+      );
 
   /// Lấy nội dung chương đọc cho Reader: hướng đọc và danh sách URL ảnh các trang
   /// GET /api/catalog/chapters/{chapterId}

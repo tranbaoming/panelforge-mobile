@@ -16,6 +16,8 @@ import '../../services/reader_image_auth.dart';
 import '../../services/screen_security_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/edition_language_menu.dart';
+import '../../widgets/chapter_rating_bar.dart';
+import '../../services/read_heartbeat_tracker.dart';
 import '../../widgets/interactive_scrubber.dart';
 import '../../widgets/reading_mode_switcher.dart';
 import '../../widgets/security_blur_shield.dart';
@@ -63,6 +65,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   double _webtoonTileSpacing = 0.0;
   bool _showHud = true;
   int _currentPage = 1;
+
+  /// Beacon đọc (RDR-03): tỷ lệ đọc hết, thời gian đọc, nền tảng cho Dashboard 360° của Producer.
+  late final CatalogService _catalog = ref.read(catalogServiceProvider);
+  late final ReadHeartbeatTracker _heartbeat = ReadHeartbeatTracker(_catalog.sendReadHeartbeat);
 
   bool _isScreenLocked = false;
   bool _isPrivacyShieldActive = false;
@@ -164,6 +170,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   @override
   void dispose() {
+    _heartbeat.finish();
     _autoNextTimer?.cancel();
     _securityEventsSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -176,6 +183,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _heartbeat.pause();
+    } else if (state == AppLifecycleState.resumed) {
+      _heartbeat.resume();
+    }
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       if (mounted && !_isPrivacyShieldActive) {
         setState(() => _isPrivacyShieldActive = true);
@@ -485,6 +497,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         ref.read(catalogServiceProvider).recordChapterView(currentChapter.id, lang: _activeLanguage).catchError((Object e) {
           debugPrint('[ChapterView] $e');
         });
+        _heartbeat.start(
+          chapterId: currentChapter.id,
+          totalPages: currentChapter.pages.length,
+          language: _activeLanguage,
+          pageIndex: initialPage - 1,
+        );
 
         // Tiêu hao lượt xem nếu là tập thuê có giới hạn số lần xem
         if (!currentChapter.isFree && currentChapter.isUnlocked) {
@@ -691,6 +709,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 },
                 onPageChanged: (newPage) {
                   setState(() => _currentPage = newPage);
+                  _heartbeat.onPage(newPage - 1);
                   _maybeScheduleAutoNext(series, currentChapter, newPage);
                   PreferencesService.saveReadingProgress(
                     ReadingHistoryEntry(
@@ -1199,6 +1218,19 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                           }
                         },
                       ),
+
+                      // ĐÁNH GIÁ CHƯƠNG khi đã tới trang cuối (RDR-04)
+                      if (!_isOfflinePackage &&
+                          currentChapter.pages.isNotEmpty &&
+                          _currentPage >= currentChapter.pages.length) ...[
+                        const SizedBox(height: 4),
+                        ChapterRatingBar(
+                          series: series,
+                          chapterId: currentChapter.id,
+                          language: _activeLanguage,
+                          textColor: hudTextColor,
+                        ),
+                      ],
 
                       // THANH CHUYỂN CHƯƠNG NHANH (CHƯƠNG TRƯỚC / CHƯƠNG TIẾP)
                       if (series.chapters.length > 1) ...[

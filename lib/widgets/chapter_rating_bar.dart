@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../models/comic_model.dart';
+import '../navigation/read_guard.dart';
+import '../services/api_client.dart';
+import '../services/catalog_service.dart';
+import '../theme/app_theme.dart';
+
+/// RDR-04: đánh giá 1–5 sao cho chương đang đọc, hiện ở thanh dưới trình đọc khi tới trang cuối.
+/// Mỗi độc giả một đánh giá mỗi chương, chạm lại để sửa; chưa đăng nhập thì mời đăng nhập.
+class ChapterRatingBar extends ConsumerStatefulWidget {
+  final SeriesItem series;
+  final String chapterId;
+  final String? language;
+  final Color textColor;
+  final CatalogService? catalogService;
+
+  const ChapterRatingBar({
+    super.key,
+    required this.series,
+    required this.chapterId,
+    required this.textColor,
+    this.language,
+    this.catalogService,
+  });
+
+  @override
+  ConsumerState<ChapterRatingBar> createState() => _ChapterRatingBarState();
+}
+
+class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
+  double _average = 0;
+  int _count = 0;
+  int? _mine;
+  bool _saving = false;
+
+  CatalogService get _service => widget.catalogService ?? CatalogService();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChapterRatingBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.chapterId != widget.chapterId) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await _service.getChapterRating(widget.chapterId);
+      if (!mounted) return;
+      setState(() {
+        _average = r.average;
+        _count = r.count;
+        _mine = r.mine;
+      });
+    } on ApiException {
+      // Điểm chương chỉ là thông tin phụ: không tải được thì vẫn cho đánh giá.
+    }
+  }
+
+  Future<void> _rate(int stars) async {
+    if (_saving) return;
+    if (!await ensureLoggedInForReading(context, ref, series: widget.series)) return;
+    setState(() => _saving = true);
+    try {
+      final r = await _service.rateChapter(widget.chapterId, stars, lang: widget.language);
+      if (!mounted) return;
+      setState(() {
+        _average = r.average;
+        _count = r.count;
+        _mine = r.mine ?? stars;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is ApiException ? e.message : 'Không gửi được đánh giá. Vui lòng thử lại.')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = widget.textColor.withValues(alpha: 0.6);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            _count > 0 ? 'Chương này: ${_average.toStringAsFixed(1)} ★ ($_count)' : 'Đánh giá chương này',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: widget.textColor),
+          ),
+        ),
+        Semantics(
+          label: 'Đánh giá chương của bạn',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(5, (i) {
+              final stars = i + 1;
+              final filled = (_mine ?? 0) >= stars;
+              return IconButton(
+                key: ValueKey('chapter-rate-$stars'),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                tooltip: '$stars sao',
+                onPressed: _saving ? null : () => _rate(stars),
+                icon: Icon(
+                  filled ? Icons.star_rounded : Icons.star_outline_rounded,
+                  color: filled ? AppColors.primary : soft,
+                  size: 24,
+                ),
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+  }
+}
