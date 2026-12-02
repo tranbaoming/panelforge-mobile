@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/theme/bundled_fonts.dart';
 import 'navigation/app_router.dart';
 import 'providers/api_providers.dart';
 import 'providers/library_sync_provider.dart';
@@ -14,6 +15,7 @@ import 'widgets/vietqr_payment_panel.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureBundledFonts();
   await PreferencesService.init();
   CrashReporter.install();
   await ApiClient.initCookieJar();
