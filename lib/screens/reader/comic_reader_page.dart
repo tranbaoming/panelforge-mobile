@@ -39,7 +39,7 @@ class ComicReaderPage extends ConsumerStatefulWidget {
 
 class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final GlobalKey<ReadingModeSwitcherState> _readerSwitcherKey = GlobalKey<ReadingModeSwitcherState>();
+  GlobalKey<ReadingModeSwitcherState> _readerSwitcherKey = GlobalKey<ReadingModeSwitcherState>();
 
   SeriesItem? _series;
   ChapterItem? _currentChapter;
@@ -57,6 +57,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   Map<String, String>? _imageHeaders;
   bool _isLoading = true;
   String? _errorMessage;
+  late Future<void> Function() _retryLoad;
 
   /// Backend trả 403/402 cho chương khóa (dữ liệu client cũ hơn server) → hiển thị Paywall thay vì màn lỗi.
   bool _lockedByServer = false;
@@ -292,7 +293,69 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     return unlockedSet.contains(chapter.id);
   }
 
-  Future<void> _loadData() async {
+  Future<LoadedComicPackage?> _tryLoadOffline(String chapterId) async {
+    if (!PreferencesService.isChapterDownloaded(chapterId)) return null;
+    try {
+      final package = await ref.read(cbzPackageServiceProvider).loadOfflinePackage(chapterId);
+      if (package == null || package.manifest.pageFiles.isEmpty) return null;
+      final manifestSeriesId = package.manifest.seriesId;
+      if (manifestSeriesId.isNotEmpty && manifestSeriesId != widget.seriesId) return null;
+      return package;
+    } catch (e) {
+      debugPrint('[ComicReader Offline Load Error] $e');
+      return null;
+    }
+  }
+
+  ApiReadingDirection _offlineDirection(ComicManifest manifest) => switch (manifest.readingDirection.toUpperCase()) {
+    'LTR' => ApiReadingDirection.leftToRight,
+    'RTL' => ApiReadingDirection.rightToLeft,
+    _ => ApiReadingDirection.fromDynamic(manifest.readingDirection),
+  };
+
+  SeriesItem _offlineSeries(String chapterId, ComicManifest manifest) {
+    final metadata = PreferencesService.getOfflineChapterMeta();
+    final downloadedIds = PreferencesService.getOfflineChapterIds();
+    final chapters = <ChapterItem>[
+      for (final info in metadata.values)
+        if (info.seriesId == widget.seriesId && downloadedIds.contains(info.chapterId))
+          ChapterItem(
+            id: info.chapterId,
+            chapterNumber: info.chapterNumber,
+            title: info.chapterTitle,
+            releaseDate: '',
+            pageCount: 0,
+            pages: const [],
+          ),
+    ];
+    final title = metadata[chapterId]?.seriesTitle ??
+        PreferencesService.getReadingHistoryFor(widget.seriesId)?.seriesTitle;
+    return SeriesItem(
+      id: widget.seriesId,
+      title: title != null && title.isNotEmpty ? title : 'Truyện đã tải',
+      author: '',
+      artist: '',
+      format: switch (_offlineDirection(manifest)) {
+        ApiReadingDirection.vertical => ComicFormat.webtoon,
+        ApiReadingDirection.rightToLeft => ComicFormat.manga,
+        ApiReadingDirection.leftToRight => ComicFormat.comic,
+      },
+      coverGradientStart: '',
+      coverGradientEnd: '',
+      synopsisQuote: '',
+      fullSynopsis: '',
+      views: 0,
+      readProgressChapter: 0,
+      totalChapters: chapters.length,
+      genres: const [],
+      chapters: chapters,
+      editorialNote: '',
+    );
+  }
+
+  Future<void> _loadData({String? chapterId, String? edition, int? page, SeriesItem? seriesHint}) async {
+    _cancelAutoNext();
+    _retryLoad = () => _loadData(chapterId: chapterId, edition: edition, page: page, seriesHint: seriesHint);
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -300,11 +363,22 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     });
 
     try {
-      final seriesDetail = await ref.read(catalogServiceProvider).getSeriesDetail(widget.seriesId, lang: _preferredLanguage);
-      final series = SeriesItem.fromPublicDetailDto(seriesDetail);
-      _originalLanguage = seriesDetail.originalLanguage;
+      final requestedId = chapterId ?? widget.chapterId;
+      final localPackage = requestedId != null && edition == null ? await _tryLoadOffline(requestedId) : null;
+      if (!mounted) return;
+      final SeriesItem series;
+      if (localPackage != null) {
+        series = _series ?? _offlineSeries(requestedId!, localPackage.manifest);
+      } else if (seriesHint != null) {
+        series = seriesHint;
+      } else {
+        final detail = await ref.read(catalogServiceProvider).getSeriesDetail(widget.seriesId, lang: _preferredLanguage);
+        if (!mounted) return;
+        series = SeriesItem.fromPublicDetailDto(detail);
+        _originalLanguage = detail.originalLanguage;
+      }
 
-      final chId = widget.chapterId ?? (series.chapters.isNotEmpty ? series.chapters.first.id : null);
+      final chId = requestedId ?? series.chapters.firstOrNull?.id;
       if (chId == null) {
         if (mounted) {
           setState(() {
@@ -316,19 +390,15 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         return;
       }
 
-      _applyChapterLanguages(
-        seriesDetail.chapters.where((c) => c.id == chId).map((c) => c.languages).firstOrNull ?? const [],
-      );
-
-      // Tìm chapter trong danh sách của series nếu có
-      ChapterItem targetChapter = series.chapters.firstWhere(
+      final targetChapter = series.chapters.firstWhere(
         (c) => c.id == chId,
         orElse: () =>
             ChapterItem(id: chId, number: 1, title: 'Chương Truyện', releaseDate: '', pageCount: 0, pages: const []),
       );
 
-      // Luôn gọi _loadChapterContent để lấy danh sách trang (kể cả chương khóa vẫn có N trang xem trước BR-33).
-      await _loadChapterContent(series, targetChapter);
+      final package = localPackage ?? (requestedId == null ? await _tryLoadOffline(chId) : null);
+      if (!mounted) return;
+      await _loadChapterContent(series, targetChapter, package: package, edition: edition, page: page);
     } catch (e) {
       debugPrint('[ComicReader API Error] $e');
       if (mounted) {
@@ -355,29 +425,18 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     );
   }
 
-  /// Ghi nhận các bản ngôn ngữ của chương; bản ưu tiên chưa phát hành thì đọc bản gốc của Series,
-  /// gốc cũng chưa phát hành thì đọc bản đầu tiên đã phát hành.
-  void _applyChapterLanguages(List<ChapterLanguageOption> options) {
-    _chapterLanguages = options;
-    _activeLanguage = resolveReaderLanguage(
-      published: options.map((o) => o.language).toList(),
-      preferred: _preferredLanguage,
-      original: _originalLanguage,
-    );
-  }
-
   /// Độc giả đổi bản ngôn ngữ: lưu lựa chọn (thiết bị + tài khoản nếu đã đăng nhập) và tải lại.
   Future<void> _changeEdition(String language) async {
-    if (language == _activeLanguage) return;
-    await PreferencesService.setContentLanguage(language);
+    final chapter = _currentChapter;
+    if (chapter == null || _isLoading || language == _activeLanguage) return;
+    _preferredLanguage = language;
+    unawaited(PreferencesService.setContentLanguage(language));
     if (ref.read(authStateProvider).isAuthenticated) {
-      CatalogService().updatePreferredReadingLanguage(language).catchError((Object e) {
+      ref.read(catalogServiceProvider).updatePreferredReadingLanguage(language).catchError((Object e) {
         debugPrint('[ReadingLanguage] $e');
       });
     }
-    if (!mounted) return;
-    setState(() => _preferredLanguage = language);
-    await _loadData();
+    await _loadData(chapterId: chapter.id, edition: language, page: _currentPage);
   }
 
   Future<void> _reloadUnlockedPages() async {
@@ -399,27 +458,34 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     }
   }
 
-  Future<void> _loadChapterContent(SeriesItem series, ChapterItem targetChapter) async {
-    _lockedByServer = false;
+  Future<void> _loadChapterContent(
+    SeriesItem series,
+    ChapterItem targetChapter, {
+    LoadedComicPackage? package,
+    String? edition,
+    int? page,
+  }) async {
+    var languages = targetChapter.languages;
+    // Bản ưu tiên chưa phát hành thì đọc bản gốc của Series, gốc cũng chưa có thì bản đầu tiên đã phát hành.
+    var activeLanguage = edition ??
+        resolveReaderLanguage(
+          published: languages.map((o) => o.language).toList(),
+          preferred: _preferredLanguage,
+          original: _originalLanguage,
+        );
     try {
       final chId = targetChapter.id;
-      final isDownloaded = PreferencesService.isChapterDownloaded(chId);
-      final cbzService = ref.read(cbzPackageServiceProvider);
-
-      LoadedComicPackage? loadedPackage;
-      if (isDownloaded) {
-        loadedPackage = await cbzService.loadOfflinePackage(chId);
-      }
-
       ChapterItem currentChapter = targetChapter;
-      var readingMode = _readingMode;
+      var direction = ApiReadingDirection.leftToRight;
       Map<String, String>? imageHeaders;
 
-      if (loadedPackage != null && loadedPackage.manifest.pageFiles.isNotEmpty && isDownloaded) {
+      if (package != null) {
         // Nạp các trang trực tiếp từ file offline (0 request mạng)
+        activeLanguage = 'vi';
+        direction = _offlineDirection(package.manifest);
         final offlinePages = <ComicPageData>[];
-        for (int i = 0; i < loadedPackage.manifest.pageFiles.length; i++) {
-          final filePath = loadedPackage.getPageFilePath(i);
+        for (int i = 0; i < package.manifest.pageFiles.length; i++) {
+          final filePath = package.getPageFilePath(i);
           offlinePages.add(
             ComicPageData(pageNumber: i + 1, title: 'Trang ${i + 1}', imageUrl: filePath, panels: const []),
           );
@@ -431,24 +497,20 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         final catalogService = ref.read(catalogServiceProvider);
         PublicChapterReadDto readDto;
         try {
-          readDto = await catalogService.readChapter(chId, lang: _activeLanguage);
+          readDto = await catalogService.readChapter(chId, lang: activeLanguage);
         } on ApiException catch (e) {
           if (e.statusCode == 404) {
             throw ApiException(
-              'Ấn bản ${contentLanguageLabel(_activeLanguage)} chưa được phát hành cho chương này.',
+              'Ấn bản ${contentLanguageLabel(activeLanguage)} chưa được phát hành cho chương này.',
               statusCode: 404,
             );
           }
           rethrow;
         }
-        _applyChapterLanguages(readDto.languages);
+        if (readDto.languages.isNotEmpty) languages = readDto.languages;
+        activeLanguage = readDto.language;
         currentChapter = ChapterItem.fromPublicReadDto(readDto);
-
-        if (readDto.readingDirection == ApiReadingDirection.rightToLeft || series.format == ComicFormat.manga) {
-          readingMode = ReadingMode.rtl;
-        } else if (readDto.readingDirection == ApiReadingDirection.vertical || series.format == ComicFormat.webtoon) {
-          readingMode = ReadingMode.webtoon;
-        }
+        direction = readDto.readingDirection;
 
         // DEC-04: lấy Cookie headers từ CookieJar cho ảnh trang truyện (1 helper tập trung).
         final firstNetworkUrl = currentChapter.pages
@@ -460,35 +522,34 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         }
       }
       // Độc giả đã chọn chế độ đọc riêng cho bộ này → ưu tiên hơn hướng đọc mặc định của server.
-      readingMode = _savedReadingMode ?? readingMode;
-
-      String? selectedLang = _selectedLanguage;
-      if (loadedPackage != null && loadedPackage.availableLanguages.isNotEmpty) {
-        selectedLang ??= loadedPackage.availableLanguages.first;
-      }
+      final defaultMode = switch (direction) {
+        ApiReadingDirection.rightToLeft => ReadingMode.rtl,
+        ApiReadingDirection.vertical => ReadingMode.webtoon,
+        ApiReadingDirection.leftToRight when package == null && series.format == ComicFormat.manga => ReadingMode.rtl,
+        ApiReadingDirection.leftToRight when package == null && series.format == ComicFormat.webtoon => ReadingMode.webtoon,
+        ApiReadingDirection.leftToRight => ReadingMode.ltr,
+      };
 
       if (mounted) {
         final history = PreferencesService.getReadingHistoryFor(series.id);
-        final savedPage = (history != null && history.chapterId == currentChapter.id) ? history.lastPageNumber : 1;
+        final savedPage = page ?? ((history != null && history.chapterId == currentChapter.id) ? history.lastPageNumber : 1);
         final initialPage = currentChapter.pages.isEmpty ? 1 : savedPage.clamp(1, currentChapter.pages.length);
 
         setState(() {
+          _readerSwitcherKey = GlobalKey<ReadingModeSwitcherState>();
           _series = series;
           _currentChapter = currentChapter;
-          _loadedPackage = loadedPackage;
+          _loadedPackage = package;
           _imageHeaders = imageHeaders;
-          _selectedLanguage = selectedLang;
-          _isOfflinePackage = isDownloaded && loadedPackage != null && loadedPackage.manifest.pageFiles.isNotEmpty;
-          _readingMode = readingMode;
-          _webtoonTileSpacing = loadedPackage?.manifest.webtoonTileSpacing ?? 0.0;
+          _selectedLanguage = package?.availableLanguages.firstOrNull;
+          _isOfflinePackage = package != null;
+          _activeLanguage = activeLanguage;
+          _chapterLanguages = languages;
+          _readingMode = _savedReadingMode ?? defaultMode;
+          _webtoonTileSpacing = package?.manifest.webtoonTileSpacing ?? 0.0;
           _isLoading = false;
           _currentPage = initialPage;
         });
-        if (initialPage > 1) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _readerSwitcherKey.currentState?.jumpToPage(initialPage);
-          });
-        }
         PreferencesService.saveReadingProgress(
           ReadingHistoryEntry(
             seriesId: series.id,
@@ -497,10 +558,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             chapterNumber: currentChapter.chapterNumber,
             lastPageNumber: initialPage,
             totalPages: currentChapter.pages.length,
-            language: _activeLanguage,
+            language: activeLanguage,
             readAt: DateTime.now(),
           ),
         );
+        if (package != null) return;
         // Lượt xem thật trên catalog; lỗi mạng không ảnh hưởng việc đọc.
         ref.read(catalogServiceProvider).recordChapterView(currentChapter.id, lang: _activeLanguage).catchError((Object e) {
           debugPrint('[ChapterView] $e');
@@ -563,6 +625,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           setState(() {
             _series = series;
             _currentChapter = targetChapter;
+            _activeLanguage = activeLanguage;
+            _chapterLanguages = languages;
             _lockedByServer = true;
             _isLoading = false;
           });
@@ -572,7 +636,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Không thể tải nội dung bản vẽ trang truyện. Vui lòng thử lại sau.';
+          _errorMessage = e is ApiException && e.statusCode == 404
+              ? e.message
+              : 'Không thể tải nội dung bản vẽ trang truyện. Vui lòng thử lại sau.';
         });
       }
     }
@@ -587,14 +653,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   Future<void> _onSelectChapter(ChapterItem chapter) async {
     Navigator.of(context).pop(); // Close drawer
-
-    // Chương trả phí chưa mua vẫn mở được: đọc trang xem trước, trang khác mời mở khóa cả chương.
-    setState(() {
-      _isLoading = true;
-    });
-
-    await _loadChapterContent(_series!, chapter);
-    _readerSwitcherKey.currentState?.jumpToPage(1);
+    await _switchToChapter(chapter);
   }
 
   @override
@@ -626,7 +685,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       );
     }
 
-    if (_series == null || _currentChapter == null) {
+    if (_errorMessage != null || _series == null || _currentChapter == null) {
       return Scaffold(
         backgroundColor: AppColors.darkBg,
         appBar: AppBar(
@@ -652,7 +711,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton.icon(
-                  onPressed: _loadData,
+                  onPressed: _retryLoad,
                   icon: const Icon(Icons.refresh_rounded),
                   label: const Text('Thử lại'),
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
@@ -1347,10 +1406,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   }
 
   Future<void> _switchToChapter(ChapterItem chapter) async {
-    _cancelAutoNext();
-    setState(() => _isLoading = true);
-    await _loadChapterContent(_series!, chapter);
-    _readerSwitcherKey.currentState?.jumpToPage(1);
+    await _loadData(chapterId: chapter.id, seriesHint: _isOfflinePackage ? null : _series);
   }
 
   Widget _buildQuickChapterNav(SeriesItem series, ChapterItem currentChapter, Color hudTextColor) {
@@ -1555,8 +1611,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                           language: _activeLanguage,
                           navigateToReaderOnUnlock: false,
                           onUnlocked: () {
-                            setState(() => _lockedByServer = false);
-                            _loadChapterContent(series, currentChapter);
+                            if (!mounted) return;
+                            _loadData(chapterId: currentChapter.id, edition: _activeLanguage, seriesHint: series);
                           },
                         );
                       },

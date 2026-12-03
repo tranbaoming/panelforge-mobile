@@ -10,14 +10,26 @@ import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/services/reader_image_auth.dart';
+import 'package:panelforge/widgets/edition_language_menu.dart';
 import 'package:panelforge/widgets/reading_mode_switcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _CountingCatalogService extends CatalogService {
   int readChapterCalls = 0;
+  int seriesDetailCalls = 0;
+  int recordViewCalls = 0;
+  final readRequests = <(String, String?)>[];
+  bool offline = false;
+
+  static const languages = [
+    {'language': 'vi'},
+    {'language': 'en'},
+  ];
 
   @override
   Future<PublicSeriesDetailDto> getSeriesDetail(String seriesId, {String? lang}) async {
+    seriesDetailCalls++;
+    if (offline) throw StateError('Catalog unavailable');
     return PublicSeriesDetailDto.fromJson({
       'id': seriesId,
       'title': 'Test Series',
@@ -27,16 +39,18 @@ class _CountingCatalogService extends CatalogService {
       'format': 'Manga',
       'readingDirection': 'LeftToRight',
       'chapters': [
-        {
-          'id': 'ch-online-1',
-          'chapterNumber': 1,
-          'title': 'Chương 1',
-          'publishedAt': '2026-11-01T00:00:00Z',
-          'isFree': true,
-          'isLocked': false,
-          'isUnlocked': true,
-          'priceVnd': 0,
-        },
+        for (final number in [1, 2])
+          {
+            'id': 'ch-online-$number',
+            'chapterNumber': number,
+            'title': 'Chương $number',
+            'publishedAt': '2026-11-01T00:00:00Z',
+            'isFree': true,
+            'isLocked': false,
+            'isUnlocked': true,
+            'priceVnd': 0,
+            'languages': languages,
+          },
       ],
     });
   }
@@ -44,12 +58,17 @@ class _CountingCatalogService extends CatalogService {
   @override
   Future<PublicChapterReadDto> readChapter(String chapterId, {String? lang}) async {
     readChapterCalls++;
+    readRequests.add((chapterId, lang));
+    if (offline) throw StateError('Catalog unavailable');
+    final number = chapterId == 'ch-online-2' ? 2 : 1;
     return PublicChapterReadDto.fromJson({
       'id': chapterId,
       'seriesId': 'series-online-1',
       'seriesTitle': 'Test Series',
-      'chapterNumber': 1,
-      'title': 'Chương 1',
+      'chapterNumber': number,
+      'title': 'Chương $number',
+      'language': lang,
+      'languages': languages,
       'readingDirection': 'LeftToRight',
       'isFree': true,
       'isUnlocked': true,
@@ -62,11 +81,17 @@ class _CountingCatalogService extends CatalogService {
   }
 
   @override
-  Future<void> recordChapterView(String chapterId, {String? lang}) async {}
+  Future<void> recordChapterView(String chapterId, {String? lang}) async {
+    recordViewCalls++;
+  }
 }
 
 class _SpyCbzPackageService extends CbzPackageService {
   int loadPackageCalls = 0;
+  LoadedComicPackage? offlinePackage;
+
+  @override
+  Future<LoadedComicPackage?> loadOfflinePackage(String chapterId) async => offlinePackage;
 
   @override
   Future<LoadedComicPackage> loadPackage({
@@ -225,6 +250,56 @@ void main() {
 
       expect(catalog.readChapterCalls, 1);
       expect(cbz.loadPackageCalls, 0);
+    });
+
+    testWidgets('opens a downloaded chapter from saved metadata while catalog is unavailable', (tester) async {
+      final catalog = _CountingCatalogService()..offline = true;
+      final cbz = _SpyCbzPackageService()..offlinePackage = const LoadedComicPackage(
+        manifest: ComicManifest(
+          seriesId: 'series-offline', chapterId: 'ch-offline', readingDirection: 'LTR', pageFiles: ['1.png'],
+        ),
+        localDirectoryPath: 'offline-fixture',
+      );
+      await PreferencesService.addOfflineChapterId('ch-offline');
+      await PreferencesService.saveOfflineChapterInfo(OfflineChapterInfo(
+        chapterId: 'ch-offline', seriesId: 'series-offline', seriesTitle: 'Bộ đã tải', chapterNumber: 3.5,
+        chapterTitle: 'Chương đã tải', downloadedAt: DateTime(2026, 1, 1),
+      ));
+
+      await tester.pumpWidget(ProviderScope(
+        overrides: [catalogServiceProvider.overrideWithValue(catalog), cbzPackageServiceProvider.overrideWithValue(cbz)],
+        child: const MaterialApp(home: ComicReaderPage(seriesId: 'series-offline', chapterId: 'ch-offline')),
+      ));
+      await tester.pumpAndSettle();
+
+      final reader = tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher));
+      expect(reader.chapter.chapterNumber, 3.5);
+      expect(reader.mode, ReadingMode.ltr);
+      expect(reader.chapter.pages.single.imageUrl, endsWith('1.png'));
+      expect(PreferencesService.getReadingHistoryFor('series-offline')?.seriesTitle, 'Bộ đã tải');
+      expect(catalog.seriesDetailCalls, 0);
+      expect(catalog.readChapterCalls, 0);
+      expect(catalog.recordViewCalls, 0);
+    });
+
+    testWidgets('changing edition after switching chapters keeps the current chapter and page', (tester) async {
+      final catalog = _CountingCatalogService();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [catalogServiceProvider.overrideWithValue(catalog)],
+        child: const MaterialApp(home: ComicReaderPage(seriesId: 'series-online-1', chapterId: 'ch-online-1')),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chương 2 ›'));
+      await tester.pumpAndSettle();
+      final reader = find.byType(ReadingModeSwitcher);
+      tester.state<ReadingModeSwitcherState>(reader).jumpToPage(2);
+      await tester.pumpAndSettle();
+      tester.widget<EditionLanguageMenu>(find.byType(EditionLanguageMenu)).onSelected('en');
+      await tester.pumpAndSettle();
+
+      expect(catalog.readRequests, [('ch-online-1', 'vi'), ('ch-online-2', 'vi'), ('ch-online-2', 'en')]);
+      expect(tester.widget<ReadingModeSwitcher>(reader).initialPage, 2);
+      expect(PreferencesService.getReadingHistoryFor('series-online-1')?.language, 'en');
     });
   });
 }
