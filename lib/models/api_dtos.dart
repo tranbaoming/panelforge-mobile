@@ -247,6 +247,15 @@ String contentLanguageLabel(String code) => switch (code) {
   _ => 'Tiếng Việt',
 };
 
+/// Chọn bản ngôn ngữ để đọc trong các bản đã phát hành của chương: bản độc giả chọn, rồi ngôn ngữ gốc
+/// của Series, rồi bản đầu tiên. Chương chưa có bản nào thì giữ ngôn ngữ gốc (hoặc bản độc giả chọn).
+String resolveReaderLanguage({required List<String> published, required String preferred, String? original}) {
+  if (published.contains(preferred)) return preferred;
+  if (original != null && published.contains(original)) return original;
+  if (published.isNotEmpty) return published.first;
+  return original ?? preferred;
+}
+
 /// Một bản ngôn ngữ đã phát hành của chương (`PublicChapterLanguageDto`).
 class ChapterLanguageOption {
   final String language;
@@ -409,6 +418,9 @@ class PublicSeriesDetailDto {
   /// Ngôn ngữ hiện tại dùng để tính giá và trạng thái mở khóa các chương.
   final String language;
 
+  /// Ngôn ngữ gốc của Series; null khi server cũ chưa trả trường này.
+  final String? originalLanguage;
+
   PublicSeriesDetailDto({
     required this.id,
     required this.title,
@@ -431,6 +443,7 @@ class PublicSeriesDetailDto {
     this.ratingCount = 0,
     this.myRating,
     this.language = 'vi',
+    this.originalLanguage,
   });
 
   String? get fullCoverUrl => coverUrl != null && coverUrl!.isNotEmpty ? ApiConfig.resolveUrl(coverUrl!) : null;
@@ -462,6 +475,7 @@ class PublicSeriesDetailDto {
       myRating: (json['myRating'] as num?)?.toInt(),
       viewCount: (json['viewCount'] as num?)?.toInt() ?? 0,
       language: json['language']?.toString() ?? 'vi',
+      originalLanguage: json['originalLanguage']?.toString(),
     );
   }
 }

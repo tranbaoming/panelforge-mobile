@@ -168,4 +168,36 @@ void main() {
     expect(find.byIcon(Icons.star_rounded), findsNWidgets(5)); // 1 biểu tượng điểm + 4 sao đã chọn
     expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
   });
+
+  group('resolveReaderLanguage', () {
+    test('keeps the preferred language when that edition is published', () {
+      expect(resolveReaderLanguage(published: ['ja', 'en'], preferred: 'en', original: 'ja'), 'en');
+    });
+
+    test('falls back to the series original language, not vi', () {
+      expect(resolveReaderLanguage(published: ['en', 'ja'], preferred: 'vi', original: 'ja'), 'ja');
+    });
+
+    test('uses the first published edition when the original is not published', () {
+      expect(resolveReaderLanguage(published: ['en'], preferred: 'vi', original: 'ja'), 'en');
+    });
+
+    test('keeps the original language when the chapter has no published edition', () {
+      expect(resolveReaderLanguage(published: [], preferred: 'en', original: 'ja'), 'ja');
+    });
+
+    test('reads originalLanguage from the series detail payload', () {
+      final dto = PublicSeriesDetailDto.fromJson({
+        'id': 's1',
+        'title': 'Moon Blade',
+        'genre': 'Action',
+        'format': 'Manga',
+        'readingDirection': 0,
+        'studioName': 'Studio Moon',
+        'chapters': <dynamic>[],
+        'originalLanguage': 'ja',
+      });
+      expect(dto.originalLanguage, 'ja');
+    });
+  });
 }
