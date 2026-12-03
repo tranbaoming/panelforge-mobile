@@ -47,9 +47,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   String? _selectedLanguage;
 
   /// Bản ngôn ngữ độc giả muốn đọc (lưu trong Preferences) và bản thực sự đang đọc của chương hiện tại
-  /// (rơi về bản gốc vi nếu chương chưa phát hành bản đó). Mua theo từng ngôn ngữ.
+  /// (rơi về ngôn ngữ gốc của Series, rồi bản đầu tiên đã phát hành, nếu chương chưa phát hành bản đó).
+  /// Mua theo từng ngôn ngữ.
   String _preferredLanguage = PreferencesService.getContentLanguage();
-  String _activeLanguage = 'vi';
+  late String _activeLanguage = _preferredLanguage;
+  String? _originalLanguage;
   List<ChapterLanguageOption> _chapterLanguages = const [];
   bool _isOfflinePackage = false;
   Map<String, String>? _imageHeaders;
@@ -300,6 +302,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     try {
       final seriesDetail = await ref.read(catalogServiceProvider).getSeriesDetail(widget.seriesId, lang: _preferredLanguage);
       final series = SeriesItem.fromPublicDetailDto(seriesDetail);
+      _originalLanguage = seriesDetail.originalLanguage;
 
       final chId = widget.chapterId ?? (series.chapters.isNotEmpty ? series.chapters.first.id : null);
       if (chId == null) {
@@ -352,10 +355,15 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     );
   }
 
-  /// Ghi nhận các bản ngôn ngữ của chương; bản ưu tiên chưa phát hành thì đọc bản gốc.
+  /// Ghi nhận các bản ngôn ngữ của chương; bản ưu tiên chưa phát hành thì đọc bản gốc của Series,
+  /// gốc cũng chưa phát hành thì đọc bản đầu tiên đã phát hành.
   void _applyChapterLanguages(List<ChapterLanguageOption> options) {
     _chapterLanguages = options;
-    _activeLanguage = options.any((o) => o.language == _preferredLanguage) ? _preferredLanguage : 'vi';
+    _activeLanguage = resolveReaderLanguage(
+      published: options.map((o) => o.language).toList(),
+      preferred: _preferredLanguage,
+      original: _originalLanguage,
+    );
   }
 
   /// Độc giả đổi bản ngôn ngữ: lưu lựa chọn (thiết bị + tài khoản nếu đã đăng nhập) và tải lại.
@@ -703,7 +711,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                   TextRegionDetailSheet.show(
                     context,
                     region: region,
-                    activeLanguage: _selectedLanguage ?? 'vi',
+                    activeLanguage: _selectedLanguage ?? _activeLanguage,
                     package: _loadedPackage,
                   );
                 },
