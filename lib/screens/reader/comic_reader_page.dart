@@ -70,8 +70,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   int _currentPage = 1;
 
   /// Beacon đọc (RDR-03): tỷ lệ đọc hết, thời gian đọc, nền tảng cho Dashboard 360° của Producer.
-  late final CatalogService _catalog = ref.read(catalogServiceProvider);
-  late final ReadHeartbeatTracker _heartbeat = ReadHeartbeatTracker(_catalog.sendReadHeartbeat);
+  /// Tạo ngay trong initState: dispose() luôn gọi finish(), mà ref không dùng được lúc dispose.
+  late final ReadHeartbeatTracker _heartbeat;
 
   bool _isScreenLocked = false;
   bool _isPrivacyShieldActive = false;
@@ -89,6 +89,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   @override
   void initState() {
     super.initState();
+    _heartbeat = ReadHeartbeatTracker(ref.read(catalogServiceProvider).sendReadHeartbeat);
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     // Cài đặt "Giữ màn hình sáng khi đọc" ở màn Cá nhân.

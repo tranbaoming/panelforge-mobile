@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/comic_model.dart';
 import '../navigation/read_guard.dart';
+import '../providers/api_providers.dart';
 import '../services/api_client.dart';
 import '../services/catalog_service.dart';
 import '../theme/app_theme.dart';
@@ -35,7 +36,7 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
   int? _mine;
   bool _saving = false;
 
-  CatalogService get _service => widget.catalogService ?? CatalogService();
+  CatalogService get _service => widget.catalogService ?? ref.read(catalogServiceProvider);
 
   @override
   void initState() {

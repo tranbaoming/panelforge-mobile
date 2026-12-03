@@ -9,6 +9,7 @@ import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
+import 'package:panelforge/services/read_heartbeat_tracker.dart';
 import 'package:panelforge/services/reader_image_auth.dart';
 import 'package:panelforge/widgets/edition_language_menu.dart';
 import 'package:panelforge/widgets/reading_mode_switcher.dart';
@@ -18,6 +19,7 @@ class _CountingCatalogService extends CatalogService {
   int readChapterCalls = 0;
   int seriesDetailCalls = 0;
   int recordViewCalls = 0;
+  final heartbeats = <(String, ReadHeartbeat)>[];
   final readRequests = <(String, String?)>[];
   bool offline = false;
 
@@ -84,6 +86,19 @@ class _CountingCatalogService extends CatalogService {
   Future<void> recordChapterView(String chapterId, {String? lang}) async {
     recordViewCalls++;
   }
+
+  @override
+  Future<void> sendReadHeartbeat(String chapterId, ReadHeartbeat beat) async {
+    heartbeats.add((chapterId, beat));
+  }
+
+  @override
+  Future<({double average, int count, int? mine})> getChapterRating(String chapterId) async =>
+      (average: 0.0, count: 0, mine: null);
+
+  @override
+  Future<({double average, int count, int? mine})> rateChapter(String chapterId, int stars, {String? lang}) async =>
+      (average: stars.toDouble(), count: 1, mine: stars);
 }
 
 class _SpyCbzPackageService extends CbzPackageService {
