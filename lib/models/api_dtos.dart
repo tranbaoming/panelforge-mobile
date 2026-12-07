@@ -238,7 +238,7 @@ class PublicSeriesDto {
   }
 }
 
-/// Ngôn ngữ bản phát hành: vi = bản gốc Studio; en, ja = bản dịch (BR-34, Q48).
+/// Ngôn ngữ bản phát hành: vi = bản gốc Studio; en, ja = bản dịch (BR-34, Q49).
 /// Mua chương/trang theo từng ấn bản ngôn ngữ. Khớp `GET /api/languages` của BE.
 const List<String> kContentLanguages = ['vi', 'en', 'ja'];
 
