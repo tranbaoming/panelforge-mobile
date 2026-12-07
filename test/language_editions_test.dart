@@ -83,17 +83,27 @@ void main() {
     expect(detail.chapters.single.languages.single.priceVnd, 10000);
   });
 
-  test('Yêu cầu mua chương gửi kèm ngôn ngữ; ngôn ngữ đọc lưu trong Preferences (chỉ vi/en)', () async {
-    expect(const UnlockChapterRequest(chapterId: 'c', language: 'en').toJson()['language'], 'en');
-    expect(kContentLanguages, ['vi', 'en']);
+  test('Yêu cầu mua chương gửi kèm ngôn ngữ; ngôn ngữ đọc lưu trong Preferences (vi/en/ja)', () async {
+    expect(const UnlockChapterRequest(chapterId: 'c', language: 'ja').toJson()['language'], 'ja');
+    expect(kContentLanguages, ['vi', 'en', 'ja']);
 
     expect(PreferencesService.getContentLanguage(), 'vi');
-    await PreferencesService.setContentLanguage('en');
-    expect(PreferencesService.getContentLanguage(), 'en');
-
-    // Ngôn ngữ đã gỡ bỏ (ja) tự rơi về vi
     await PreferencesService.setContentLanguage('ja');
+    expect(PreferencesService.getContentLanguage(), 'ja');
+
+    // Ngôn ngữ không hỗ trợ (ko) tự rơi về vi
+    await PreferencesService.setContentLanguage('ko');
     expect(PreferencesService.getContentLanguage(), 'vi');
+  });
+
+  test('Tên và thứ tự ngôn ngữ ấn bản biết tiếng Nhật (TASK-56.4)', () {
+    expect(contentLanguageLabel('ja'), '日本語');
+    expect(contentLanguageLabel('EN'), 'English');
+    expect(contentLanguageLabel('vi'), 'Tiếng Việt');
+    expect(contentLanguageLabel('ko'), 'KO');
+    expect(orderContentLanguages(['ja', 'ko', 'vi', 'en']), ['vi', 'en', 'ja', 'ko']);
+    expect(resolveReaderLanguage(published: ['vi', 'ja'], preferred: 'ja', original: 'vi'), 'ja');
+    expect(resolveReaderLanguage(published: ['vi', 'ja'], preferred: 'en', original: 'vi'), 'vi');
   });
 
   test('Quyền mở khóa lưu riêng theo từng ấn bản ngôn ngữ (mua vi không tự mở en)', () async {
@@ -152,6 +162,35 @@ void main() {
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(picked, 'en');
+  });
+
+  testWidgets('Menu ấn bản hiện bản tiếng Nhật bị khóa kèm giá và chọn được (TASK-56.4)', (tester) async {
+    String? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EditionLanguageMenu(
+            current: 'vi',
+            options: const [
+              ChapterLanguageOption(language: 'vi'),
+              ChapterLanguageOption(language: 'en', isUnlocked: true),
+              ChapterLanguageOption(language: 'ja', priceVnd: 12000, isUnlocked: false),
+            ],
+            onSelected: (l) => picked = l,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('edition-language-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('日本語'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+    expect(find.text(formatVnd(12000)), findsOneWidget);
+
+    await tester.tap(find.text('日本語'));
+    await tester.pumpAndSettle();
+    expect(picked, 'ja');
   });
 
   testWidgets('Thanh đánh giá hiện điểm trung bình và sao của tôi', (tester) async {

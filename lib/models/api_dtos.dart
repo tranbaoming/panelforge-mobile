@@ -238,14 +238,22 @@ class PublicSeriesDto {
   }
 }
 
-/// Ngôn ngữ bản phát hành: vi = bản gốc Studio; en = bản dịch tiếng Anh (BR-34).
-/// Mua chương/trang theo từng ấn bản ngôn ngữ.
-const List<String> kContentLanguages = ['vi', 'en'];
+/// Ngôn ngữ bản phát hành: vi = bản gốc Studio; en, ja = bản dịch (BR-34, Q48).
+/// Mua chương/trang theo từng ấn bản ngôn ngữ. Khớp `GET /api/languages` của BE.
+const List<String> kContentLanguages = ['vi', 'en', 'ja'];
 
-String contentLanguageLabel(String code) => switch (code) {
+String contentLanguageLabel(String code) => switch (code.trim().toLowerCase()) {
+  'vi' => 'Tiếng Việt',
   'en' => 'English',
-  _ => 'Tiếng Việt',
+  'ja' => '日本語',
+  final other => other.toUpperCase(),
 };
+
+/// Sắp các mã ngôn ngữ theo thứ tự chuẩn (vi, en, ja), mã lạ đứng cuối.
+List<String> orderContentLanguages(Iterable<String> codes) {
+  final set = codes.map((c) => c.trim().toLowerCase()).toSet();
+  return [...kContentLanguages.where(set.contains), ...set.where((c) => !kContentLanguages.contains(c))];
+}
 
 /// Chọn bản ngôn ngữ để đọc trong các bản đã phát hành của chương: bản độc giả chọn, rồi ngôn ngữ gốc
 /// của Series, rồi bản đầu tiên. Chương chưa có bản nào thì giữ ngôn ngữ gốc (hoặc bản độc giả chọn).
