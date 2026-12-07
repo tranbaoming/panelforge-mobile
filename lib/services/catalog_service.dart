@@ -47,6 +47,12 @@ class CatalogService {
     }
   }
 
+  /// Danh mục ngôn ngữ nội dung (vi gốc, en, ja). GET /api/languages
+  Future<List<ContentLanguageDto>> getContentLanguages() async {
+    final response = await _client.get('/api/languages');
+    return (response.data as List).map((e) => ContentLanguageDto.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
   /// Lấy chi tiết Series và danh sách các chương đã Published
   /// GET /api/catalog/series/{seriesId}
   Future<PublicSeriesDetailDto> getSeriesDetail(String seriesId, {String? lang}) async {

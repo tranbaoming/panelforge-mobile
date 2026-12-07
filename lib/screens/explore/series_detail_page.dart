@@ -97,11 +97,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
       }
     }
     if (langs.isEmpty) return const ['vi'];
-    return [
-      if (langs.contains('vi')) 'vi',
-      if (langs.contains('en')) 'en',
-      ...langs.where((l) => l != 'vi' && l != 'en'),
-    ];
+    return orderContentLanguages(langs);
   }
 
   void _toggleBookmark() async {
@@ -297,6 +293,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(contentLanguagesProvider);
     if (_isLoading || _series == null) {
       return Scaffold(
         backgroundColor: ForgeColors.bg,
