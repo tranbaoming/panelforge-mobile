@@ -106,6 +106,22 @@ void main() {
     expect(resolveReaderLanguage(published: ['vi', 'ja'], preferred: 'en', original: 'vi'), 'vi');
   });
 
+  test('Tên và thứ tự ngôn ngữ lấy từ danh mục BE khi đã tải (TASK-56.4)', () {
+    final catalog = [
+      {'code': 'vi', 'nativeName': 'Tiếng Việt (gốc)', 'isOriginal': true},
+      {'code': 'ja', 'nativeName': 'Nihongo'},
+      {'code': 'EN', 'nativeName': 'English (US)'},
+    ].map(ContentLanguageDto.fromJson).toList();
+    rememberContentLanguages(catalog);
+    addTearDown(() => rememberContentLanguages(const []));
+
+    expect(catalog.first.isOriginal, isTrue);
+    expect(contentLanguageLabel('JA'), 'Nihongo');
+    expect(contentLanguageLabel('en'), 'English (US)');
+    expect(contentLanguageLabel('ko'), 'KO');
+    expect(orderContentLanguages(['en', 'ko', 'ja', 'vi']), ['vi', 'ja', 'en', 'ko']);
+  });
+
   test('Quyền mở khóa lưu riêng theo từng ấn bản ngôn ngữ (mua vi không tự mở en)', () async {
     await PreferencesService.addUnlockedChapterId('chap-10', language: 'vi');
     expect(PreferencesService.isChapterUnlocked('chap-10', language: 'vi'), isTrue);

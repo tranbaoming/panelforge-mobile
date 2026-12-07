@@ -659,6 +659,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(contentLanguagesProvider);
     if (_isLoading) {
       return Scaffold(
         backgroundColor: AppColors.darkBg,

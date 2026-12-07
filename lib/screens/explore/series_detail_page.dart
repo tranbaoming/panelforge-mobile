@@ -293,6 +293,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(contentLanguagesProvider);
     if (_isLoading || _series == null) {
       return Scaffold(
         backgroundColor: ForgeColors.bg,

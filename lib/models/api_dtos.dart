@@ -242,17 +242,44 @@ class PublicSeriesDto {
 /// Mua chương/trang theo từng ấn bản ngôn ngữ. Khớp `GET /api/languages` của BE.
 const List<String> kContentLanguages = ['vi', 'en', 'ja'];
 
-String contentLanguageLabel(String code) => switch (code.trim().toLowerCase()) {
-  'vi' => 'Tiếng Việt',
-  'en' => 'English',
-  'ja' => '日本語',
-  final other => other.toUpperCase(),
-};
+/// Một ngôn ngữ trong danh mục `GET /api/languages` (TASK-56.4).
+class ContentLanguageDto {
+  final String code;
+  final String nativeName;
+  final bool isOriginal;
 
-/// Sắp các mã ngôn ngữ theo thứ tự chuẩn (vi, en, ja), mã lạ đứng cuối.
+  const ContentLanguageDto({required this.code, required this.nativeName, this.isOriginal = false});
+
+  factory ContentLanguageDto.fromJson(Map<String, dynamic> json) => ContentLanguageDto(
+    code: json['code'].toString().toLowerCase(),
+    nativeName: json['nativeName']?.toString() ?? json['code'].toString().toUpperCase(),
+    isOriginal: json['isOriginal'] == true,
+  );
+}
+
+/// Danh mục đã tải từ BE; trống thì dùng tên và thứ tự dựng sẵn ở dưới (khi offline).
+List<ContentLanguageDto> _catalog = const [];
+
+void rememberContentLanguages(List<ContentLanguageDto> catalog) => _catalog = List.unmodifiable(catalog);
+
+String contentLanguageLabel(String code) {
+  final key = code.trim().toLowerCase();
+  for (final l in _catalog) {
+    if (l.code == key) return l.nativeName;
+  }
+  return switch (key) {
+    'vi' => 'Tiếng Việt',
+    'en' => 'English',
+    'ja' => '日本語',
+    final other => other.toUpperCase(),
+  };
+}
+
+/// Sắp các mã ngôn ngữ theo thứ tự danh mục (mặc định vi, en, ja), mã lạ đứng cuối.
 List<String> orderContentLanguages(Iterable<String> codes) {
   final set = codes.map((c) => c.trim().toLowerCase()).toSet();
-  return [...kContentLanguages.where(set.contains), ...set.where((c) => !kContentLanguages.contains(c))];
+  final order = _catalog.isEmpty ? kContentLanguages : _catalog.map((l) => l.code).toList();
+  return [...order.where(set.contains), ...set.where((c) => !order.contains(c))];
 }
 
 /// Chọn bản ngôn ngữ để đọc trong các bản đã phát hành của chương: bản độc giả chọn, rồi ngôn ngữ gốc
