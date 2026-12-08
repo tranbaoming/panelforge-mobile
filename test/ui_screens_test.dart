@@ -82,6 +82,8 @@ void main() {
 
       signInAsReader(tester);
       await tester.pump();
+      // LoginPage rời màn hình sau frame kế tiếp (đợi GoRouter làm mới xong) rồi mới chạy hiệu ứng chuyển trang.
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.byType(LoginPage), findsNothing);
