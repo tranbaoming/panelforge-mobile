@@ -1,0 +1,39 @@
+# CI: mỗi lần push / PR vào baominh hoặc main → analyze + test (giống quy tắc trước khi commit trong CLAUDE.md).
+name: CI
+
+on:
+  push:
+    branches: [baominh, main]
+  pull_request:
+    branches: [baominh, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze-test:
+    name: Analyze & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter analyze
+        run: flutter analyze
+
+      - name: flutter test
+        run: flutter test
