@@ -42,7 +42,16 @@
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return null;
       }
-      throw new Error((err && err.message) || 'Đăng nhập Google thất bại.');
+      const messages = {
+        'auth/popup-blocked':
+          'Trình duyệt đã chặn cửa sổ đăng nhập Google. Hãy cho phép cửa sổ bật lên (popup) rồi thử lại.',
+        'auth/network-request-failed': 'Không có kết nối mạng. Vui lòng thử lại.',
+        'auth/unauthorized-domain':
+          'Tên miền này chưa được phép đăng nhập Google (Firebase → Authentication → Authorized domains).',
+        'auth/account-exists-with-different-credential':
+          'Email này đã đăng ký bằng phương thức khác. Hãy đăng nhập bằng email và mật khẩu.',
+      };
+      throw new Error(messages[code] || (err && err.message) || 'Đăng nhập Google thất bại.');
     }
   };
 
