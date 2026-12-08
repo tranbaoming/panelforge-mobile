@@ -1,0 +1,131 @@
+# CD Android: đánh tag v* (vd. v1.4.1) hoặc chạy tay → build AAB đã ký → lưu artifact → (nếu có secret) đẩy lên Google Play.
+#
+# Secrets cần cấu hình (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64     nội dung upload keystore (.jks) mã hoá base64
+#   ANDROID_KEYSTORE_PASSWORD   storePassword
+#   ANDROID_KEY_PASSWORD        keyPassword
+#   ANDROID_KEY_ALIAS           (tuỳ chọn, mặc định "upload")
+#   API_BASE_URL                địa chỉ https của backend production (bắt buộc cho bản release)
+#   PLAY_SERVICE_ACCOUNT_JSON   (tuỳ chọn) JSON service account có quyền Release trên Play Console;
+#                               thiếu thì chỉ build + lưu AAB làm artifact, không upload.
+# Bản AAB đầu tiên phải upload tay trên Play Console; từ lần sau workflow mới đẩy tự động được.
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Kênh Google Play (internal / alpha / beta / production)'
+        required: true
+        default: internal
+        type: choice
+        options: [internal, alpha, beta, production]
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-publish:
+    name: Build & publish AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HAS_PLAY_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required secrets
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: |
+          missing=""
+          [ -z "$KEYSTORE" ] && missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -z "$STORE_PASSWORD" ] && missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$KEY_PASSWORD" ] && missing="$missing ANDROID_KEY_PASSWORD"
+          [ -z "$API_BASE_URL" ] && missing="$missing API_BASE_URL"
+          if [ -n "$missing" ]; then
+            echo "::error::Thiếu secret:$missing"
+            exit 1
+          fi
+          case "$API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::API_BASE_URL phải là https://"; exit 1 ;;
+          esac
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.1'
+          channel: stable
+          cache: true
+
+      - name: Restore upload keystore
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=${KEY_ALIAS:-upload}"
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+          } > android/key.properties
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: flutter analyze
+        run: flutter analyze
+
+      - name: flutter test
+        run: flutter test
+
+      # versionCode = số lần chạy workflow (luôn tăng); versionName lấy từ pubspec.yaml.
+      - name: Build AAB
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+        run: >
+          flutter build appbundle --release
+          --dart-define=API_BASE_URL="$API_BASE_URL"
+          --build-number=${{ github.run_number }}
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: panelforge-aab-${{ github.ref_name }}-${{ github.run_number }}
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: Publish to Google Play
+        if: env.HAS_PLAY_ACCOUNT == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.panelforge.reader
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          track: ${{ inputs.track || 'internal' }}
+          status: completed
+
+      - name: Skip Play upload notice
+        if: env.HAS_PLAY_ACCOUNT != 'true'
+        run: echo "::notice::Chưa có PLAY_SERVICE_ACCOUNT_JSON — AAB chỉ được lưu làm artifact, không đẩy lên Google Play."
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/upload.jks"
