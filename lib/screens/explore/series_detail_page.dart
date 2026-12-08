@@ -15,6 +15,7 @@ import '../../theme/app_theme.dart';
 import '../../services/catalog_service.dart';
 import '../../services/preferences_service.dart';
 import '../../widgets/forge_ui.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/series_rating_bar.dart';
 import '../../widgets/unlock_chapter_bottom_sheet.dart';
 
@@ -302,7 +303,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
         backgroundColor: ForgeColors.bg,
         appBar: _appBar(null),
         body: _isLoading
-            ? const Center(child: CircularProgressIndicator(color: ForgeColors.accent))
+            ? const SeriesDetailSkeleton()
             : Center(
                 child: ForgeEmptyState(
                   icon: _errorMessage != null ? Icons.cloud_off_rounded : Icons.menu_book_outlined,
@@ -352,7 +353,10 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
               SliverList.separated(
                 itemCount: ordered.length,
                 separatorBuilder: (_, _) => Divider(height: 1, indent: 150, color: ForgeColors.divider),
-                itemBuilder: (_, i) => _buildChapterRow(series, ordered[i], isLastRead: ordered[i].id == lastRead?.id),
+                itemBuilder: (_, i) => FadeSlideIn(
+                  index: i,
+                  child: _buildChapterRow(series, ordered[i], isLastRead: ordered[i].id == lastRead?.id),
+                ),
               ),
             const SliverToBoxAdapter(child: SizedBox(height: 16)),
           ],
@@ -386,10 +390,13 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
         ),
         IconButton(
           tooltip: _isFavorite ? 'Bỏ yêu thích' : 'Yêu thích',
-          icon: Icon(
-            _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-            color: _isFavorite ? ForgeColors.accent : ForgeColors.text,
-            size: 28,
+          icon: PopOnActivate(
+            active: _isFavorite,
+            child: Icon(
+              _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+              color: _isFavorite ? ForgeColors.accent : ForgeColors.text,
+              size: 28,
+            ),
           ),
           onPressed: _toggleFavorite,
         ),
@@ -505,7 +512,10 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 17, color: active ? ForgeColors.accent : ForgeColors.text),
+          PopOnActivate(
+            active: active,
+            child: Icon(icon, size: 17, color: active ? ForgeColors.accent : ForgeColors.text),
+          ),
           const SizedBox(width: 4),
           Text(
             label,
@@ -574,10 +584,14 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
           scrollDirection: Axis.horizontal,
           itemCount: list.length.clamp(0, 10),
           separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (_, i) => CoverTitleCard(
-            series: list[i],
-            width: 112,
-            onTap: () => context.pushReplacement('/series/${list[i].id}'),
+          itemBuilder: (_, i) => FadeSlideIn(
+            index: i,
+            horizontal: true,
+            child: CoverTitleCard(
+              series: list[i],
+              width: 112,
+              onTap: () => context.pushReplacement('/series/${list[i].id}'),
+            ),
           ),
         ),
       ),
