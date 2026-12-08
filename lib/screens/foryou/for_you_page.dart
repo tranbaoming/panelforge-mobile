@@ -7,6 +7,7 @@ import '../../providers/catalog_providers.dart';
 import '../../services/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
+import '../../widgets/motion.dart';
 import '../explore/series_grid_page.dart';
 
 /// Tab "Dành cho bạn": Phổ biến hôm nay, Đề xuất cho bạn, Đọc nhiều chương, Truyện mới.
@@ -39,7 +40,7 @@ class ForYouPage extends ConsumerWidget {
                   hasScrollBody: false,
                   child: Center(
                     child: catalog.isLoading && items == null
-                        ? const CircularProgressIndicator(color: ForgeColors.accent)
+                        ? const HomeSkeleton()
                         : catalog.hasError && items == null
                         ? ForgeEmptyState(
                             icon: Icons.cloud_off_rounded,
@@ -136,7 +137,9 @@ class _Block extends StatelessWidget {
               itemCount: list.length,
               itemBuilder: (context, i) {
                 final s = list[i];
-                return Align(
+                return FadeSlideIn(
+                  index: i,
+                  child: Align(
                   alignment: Alignment.topCenter,
                   child: CoverTitleCard(
                     series: s,
@@ -147,6 +150,7 @@ class _Block extends StatelessWidget {
                     pillIcon: Icons.menu_book_rounded,
                     onTap: () => context.push('/series/${s.id}'),
                   ),
+                ),
                 );
               },
             ),

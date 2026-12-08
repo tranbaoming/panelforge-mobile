@@ -7,6 +7,7 @@ import '../../services/catalog_service.dart';
 import '../../services/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
+import '../../widgets/motion.dart';
 
 /// Tab Tìm kiếm: ô tìm ở trên cùng, hàng bộ lọc (Sắp xếp / Thể loại / Trạng thái), lịch sử tìm kiếm,
 /// bên dưới là danh sách truyện. Có từ khóa → lọc realtime theo tên truyện, tác giả / Studio hoặc thể loại.
@@ -296,7 +297,7 @@ class _SearchPageState extends State<SearchPage> {
 
   Widget _buildBody() {
     if (_isLoading && _catalog == null) {
-      return const Center(child: CircularProgressIndicator(color: ForgeColors.accent));
+      return const SingleChildScrollView(physics: NeverScrollableScrollPhysics(), child: ListSkeleton());
     }
     if (_hasError && _catalog == null) {
       return Center(
@@ -347,14 +348,17 @@ class _SearchPageState extends State<SearchPage> {
             sliver: SliverList.separated(
               itemCount: results.length,
               separatorBuilder: (_, _) => Divider(height: 1, color: ForgeColors.divider),
-              itemBuilder: (_, i) => _SeriesRow(
-                series: results[i],
-                isNew: sections.isNew(results[i]),
-                isUpdated: sections.isUpdated(results[i]),
-                onTap: () {
-                  if (searching) _remember(_query);
-                  context.push('/series/${results[i].id}');
-                },
+              itemBuilder: (_, i) => FadeSlideIn(
+                index: i,
+                child: _SeriesRow(
+                  series: results[i],
+                  isNew: sections.isNew(results[i]),
+                  isUpdated: sections.isUpdated(results[i]),
+                  onTap: () {
+                    if (searching) _remember(_query);
+                    context.push('/series/${results[i].id}');
+                  },
+                ),
               ),
             ),
           ),

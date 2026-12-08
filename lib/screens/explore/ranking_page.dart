@@ -6,6 +6,7 @@ import '../../models/comic_model.dart';
 import '../../providers/catalog_providers.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
+import '../../widgets/motion.dart';
 
 /// Kỳ xếp hạng theo lượt đọc thật — giống tab "Xếp hạng" của bản web (catalogSections.ts).
 enum RankingPeriod {
@@ -93,11 +94,14 @@ class _RankingPageState extends ConsumerState<RankingPage> {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     itemCount: ranked.length,
                     separatorBuilder: (_, _) => Divider(height: 1, color: ForgeColors.border),
-                    itemBuilder: (context, i) => _RankRow(
-                      rank: i + 1,
-                      series: ranked[i],
-                      views: viewsInPeriod(ranked[i], _period),
-                      onTap: () => context.push('/series/${ranked[i].id}'),
+                    itemBuilder: (context, i) => FadeSlideIn(
+                      index: i,
+                      child: _RankRow(
+                        rank: i + 1,
+                        series: ranked[i],
+                        views: viewsInPeriod(ranked[i], _period),
+                        onTap: () => context.push('/series/${ranked[i].id}'),
+                      ),
                     ),
                   ),
           ),

@@ -4,6 +4,7 @@ import '../../models/comic_model.dart';
 import '../../services/catalog_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
+import '../../widgets/motion.dart';
 import 'series_grid_page.dart';
 
 /// Tab Khám phá: chỉ là lưới thể loại 2 cột (định dạng Comic/Manga/Webtoon trước, sau đó các thể loại có trong
@@ -116,18 +117,16 @@ class _BrowsePageState extends State<BrowsePage> {
                     mainAxisExtent: 52,
                   ),
                   delegate: SliverChildBuilderDelegate(
-                    (context, i) => _GenreTile(label: genreLabel(categories[i].label), onTap: () => _open(categories[i])),
+                    (context, i) => FadeSlideIn(
+                      index: i,
+                      child: _GenreTile(label: genreLabel(categories[i].label), onTap: () => _open(categories[i])),
+                    ),
                     childCount: categories.length,
                   ),
                 ),
               ),
               if (_isLoading)
-                const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator(color: ForgeColors.accent)),
-                  ),
-                )
+                const SliverToBoxAdapter(child: ListSkeleton(count: 4))
               else if (_hasError)
                 SliverToBoxAdapter(
                   child: ForgeEmptyState(

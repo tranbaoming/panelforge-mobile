@@ -4,6 +4,7 @@ import '../providers/api_providers.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/comic_model.dart';
 import '../theme/app_theme.dart';
+import 'motion.dart';
 
 /// Thành phần giao diện dùng chung cho trang chủ / khám phá / chi tiết truyện (Dark Mode, nhấn cam).
 
@@ -261,62 +262,64 @@ class ComicCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 3 / 4,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  SeriesCover(series: series),
-                  if (timeBadge != null)
+    return PressableScale(
+      child: SizedBox(
+        width: width,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(
+                aspectRatio: 3 / 4,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    SeriesCover(series: series),
+                    if (timeBadge != null)
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: _Badge(text: timeBadge!, color: Colors.black.withValues(alpha: 0.65)),
+                      ),
+                    if (isHot)
+                      const Positioned(
+                        top: 6,
+                        right: 6,
+                        child: _Badge(text: 'HOT', color: ForgeColors.hot),
+                      ),
                     Positioned(
-                      top: 6,
                       left: 6,
-                      child: _Badge(text: timeBadge!, color: Colors.black.withValues(alpha: 0.65)),
+                      bottom: 6,
+                      child: _Badge(
+                        text: formatViews(series.views),
+                        color: Colors.black.withValues(alpha: 0.6),
+                        icon: Icons.visibility_rounded,
+                      ),
                     ),
-                  if (isHot)
-                    const Positioned(
-                      top: 6,
-                      right: 6,
-                      child: _Badge(text: 'HOT', color: ForgeColors.hot),
-                    ),
-                  Positioned(
-                    left: 6,
-                    bottom: 6,
-                    child: _Badge(
-                      text: formatViews(series.views),
-                      color: Colors.black.withValues(alpha: 0.6),
-                      icon: Icons.visibility_rounded,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              series.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: ForgeColors.text,
-                height: 1.25,
+              const SizedBox(height: 6),
+              Text(
+                series.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: ForgeColors.text,
+                  height: 1.25,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Chapter ${series.totalChapters}',
-              style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: ForgeColors.muted),
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                'Chapter ${series.totalChapters}',
+                style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: ForgeColors.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -361,11 +364,14 @@ class ComicGrid extends StatelessWidget {
           itemCount: series.length,
           itemBuilder: (context, i) {
             final s = series[i];
-            return ComicCard(
-              series: s,
-              isHot: hotIds.contains(s.id),
-              timeBadge: showTimeBadge ? timeAgo(updatedAt?.call(s)) : null,
-              onTap: () => onOpen(s),
+            return FadeSlideIn(
+              index: i,
+              child: ComicCard(
+                series: s,
+                isHot: hotIds.contains(s.id),
+                timeBadge: showTimeBadge ? timeAgo(updatedAt?.call(s)) : null,
+                onTap: () => onOpen(s),
+              ),
             );
           },
         );
@@ -587,48 +593,50 @@ class CoverTitleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AspectRatio(
-                    aspectRatio: 3 / 4,
-                    child: SeriesCover(series: series, radius: 0),
-                  ),
-                  if (showStudio) StudioStrip(studio: series.author, fontSize: 9),
-                ],
+    return PressableScale(
+      child: SizedBox(
+        width: width,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 3 / 4,
+                      child: SeriesCover(series: series, radius: 0),
+                    ),
+                    if (showStudio) StudioStrip(studio: series.author, fontSize: 9),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                if (isNew) ...[const SeriesBadge.newSeries(), const SizedBox(width: 4)],
-                if (isUpdated) ...[const SeriesBadge.updated(), const SizedBox(width: 4)],
-                Expanded(
-                  child: Text(
-                    series.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: ForgeColors.text,
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  if (isNew) ...[const SeriesBadge.newSeries(), const SizedBox(width: 4)],
+                  if (isUpdated) ...[const SeriesBadge.updated(), const SizedBox(width: 4)],
+                  Expanded(
+                    child: Text(
+                      series.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: ForgeColors.text,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            if (pillLabel != null) ...[const SizedBox(height: 6), ChapterCountBar(label: pillLabel!, icon: pillIcon)],
-          ],
+                ],
+              ),
+              if (pillLabel != null) ...[const SizedBox(height: 6), ChapterCountBar(label: pillLabel!, icon: pillIcon)],
+            ],
+          ),
         ),
       ),
     );
@@ -682,39 +690,45 @@ class GenreAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(48),
-      child: SizedBox(
-        width: 96,
-        child: Column(
-          children: [
-            Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ForgeColors.border, width: 2),
+    return PressableScale(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(48),
+        child: SizedBox(
+          width: 96,
+          child: Column(
+            children: [
+              Container(
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: ForgeColors.border, width: 2),
+                ),
+                padding: const EdgeInsets.all(2),
+                child: ClipOval(
+                  child: cover == null
+                      ? Container(
+                          color: ForgeColors.chip,
+                          child: Icon(Icons.local_offer_rounded, color: ForgeColors.muted),
+                        )
+                      : SeriesCover(series: cover!, radius: 0),
+                ),
               ),
-              padding: const EdgeInsets.all(2),
-              child: ClipOval(
-                child: cover == null
-                    ? Container(
-                        color: ForgeColors.chip,
-                        child: Icon(Icons.local_offer_rounded, color: ForgeColors.muted),
-                      )
-                    : SeriesCover(series: cover!, radius: 0),
+              const SizedBox(height: 8),
+              Text(
+                genre,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: ForgeColors.text,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              genre,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w700, color: ForgeColors.text),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
