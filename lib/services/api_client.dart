@@ -268,7 +268,7 @@ class AuthInterceptor extends QueuedInterceptor {
           );
 
       // Đính kèm cùng CookieJar để tự động gửi cookie pf_refresh và lưu lại pf_access mới
-      if (!refreshDio.interceptors.any((i) => i is CookieManager)) {
+      if (!kIsWeb && !refreshDio.interceptors.any((i) => i is CookieManager)) {
         refreshDio.interceptors.add(CookieManager(cookieJar));
       }
 
@@ -391,8 +391,11 @@ class ApiClient {
         ),
       );
 
-      // Thêm CookieManager tự động xử lý cookie pf_access, pf_refresh, pf_2fa
-      _dio.interceptors.add(CookieManager(_cookieJarInstance));
+      // Thêm CookieManager tự động xử lý cookie pf_access, pf_refresh, pf_2fa.
+      // Web: trình duyệt tự quản lý cookie, dio_cookie_manager không hỗ trợ (assert !kIsWeb).
+      if (!kIsWeb) {
+        _dio.interceptors.add(CookieManager(_cookieJarInstance));
+      }
 
       // Thêm AuthInterceptor xử lý CSRF, 429 và Silent Refresh 401
       _dio.interceptors.add(
