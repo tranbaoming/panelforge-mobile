@@ -1280,8 +1280,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // Theme switchers: Đêm / Giấy Cổ / Sáng & Nút Khóa màn hình
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      // (Wrap: màn hình hẹp tự xuống dòng thay vì tràn phải)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        runSpacing: 6,
                         children: [
                           ...ReaderThemeMode.values.map((theme) {
                             final isSelected = _themeMode == theme;
@@ -1301,6 +1303,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                                     ),
                                   ),
                                   child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Container(
                                         width: 8,
@@ -1338,6 +1341,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                                   border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
                                 ),
                                 child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(Icons.lock_outline_rounded, size: 12, color: AppColors.primary),
                                     const SizedBox(width: 4),

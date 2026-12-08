@@ -15,6 +15,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Bộ 2 chương, mỗi chương 3 trang, miễn phí.
 class _FakeCatalog extends CatalogService {
+  _FakeCatalog({this.tallManga = false});
+
+  /// Bộ manga RTL có ảnh trang thật (ảnh dọc) — dùng cho test tràn khung.
+  final bool tallManga;
+
   final readRequests = <String>[];
 
   Map<String, dynamic> _chapter(int n) => {
@@ -39,8 +44,8 @@ class _FakeCatalog extends CatalogService {
         'studioName': 'Studio',
         'synopsis': '',
         'genre': 'Action',
-        'format': 'Comic',
-        'readingDirection': 'LeftToRight',
+        'format': tallManga ? 'Manga' : 'Comic',
+        'readingDirection': tallManga ? 'RightToLeft' : 'LeftToRight',
         'chapters': [_chapter(1), _chapter(2)],
       });
 
@@ -58,12 +63,12 @@ class _FakeCatalog extends CatalogService {
       'languages': const [
         {'language': 'vi'},
       ],
-      'readingDirection': 'LeftToRight',
+      'readingDirection': tallManga ? 'RightToLeft' : 'LeftToRight',
       'isFree': true,
       'isUnlocked': true,
       'priceVnd': 0,
       'pages': [
-        for (var p = 1; p <= 3; p++) {'id': 'p$p', 'pageNumber': p, 'isLocked': false},
+        for (var p = 1; p <= 3; p++) {'id': 'p$p', 'pageNumber': p, 'isLocked': false, if (tallManga) 'imageUrl': '/img/p$p'},
       ],
     });
   }
@@ -209,5 +214,27 @@ void main() {
     expect(ApiReadingDirection.fromDynamic('Vertical'), ApiReadingDirection.vertical);
     expect(ApiReadingDirection.fromDynamic(1), ApiReadingDirection.leftToRight);
     expect(ApiReadingDirection.fromDynamic('LTR'), ApiReadingDirection.leftToRight);
+  });
+
+  group('Reader layout không tràn khung (RenderFlex overflow)', () {
+    for (final size in const [Size(390, 844), Size(800, 400), Size(400, 300)]) {
+      testWidgets('manga RTL có ảnh trang ở cửa sổ $size', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [catalogServiceProvider.overrideWithValue(_FakeCatalog(tallManga: true))],
+            child: const MaterialApp(home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1')),
+          ),
+        );
+        // Ảnh mạng không bao giờ "settle" trong test → pump cố định.
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        // Lỗi overflow được báo qua FlutterError → test tự fail nếu còn tràn.
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
