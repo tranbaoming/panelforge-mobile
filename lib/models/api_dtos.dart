@@ -13,9 +13,16 @@ enum ApiReadingDirection {
       if (val == 1) return ApiReadingDirection.leftToRight;
       if (val == 2) return ApiReadingDirection.vertical;
     } else if (val is String) {
-      final lower = val.toLowerCase();
-      if (lower.contains('right') || lower == '0') return ApiReadingDirection.rightToLeft;
-      if (lower.contains('left') || lower == '1') return ApiReadingDirection.leftToRight;
+      final lower = val.toLowerCase().replaceAll(RegExp(r'[\s_-]'), '');
+      // Khớp chính xác trước: "LeftToRight" chứa cả "right" lẫn "left".
+      if (lower == 'lefttoright' || lower == 'ltr' || lower == '1') {
+        return ApiReadingDirection.leftToRight;
+      }
+      if (lower == 'righttoleft' || lower == 'rtl' || lower == '0') {
+        return ApiReadingDirection.rightToLeft;
+      }
+      if (lower.startsWith('left')) return ApiReadingDirection.leftToRight;
+      if (lower.startsWith('right')) return ApiReadingDirection.rightToLeft;
       if (lower.contains('vertical') || lower.contains('webtoon') || lower == '2') {
         return ApiReadingDirection.vertical;
       }

@@ -10,7 +10,9 @@ import '../../services/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
 import '../../widgets/wallet_chip.dart';
+import 'ranking_page.dart';
 import 'series_grid_page.dart';
+import 'updates_by_day_page.dart';
 
 /// Trang chủ: banner truyện nổi bật full-bleed, popup giới thiệu truyện mới, các hàng bìa lớn cuộn ngang,
 /// thể loại dạng ảnh tròn, khối "Đề xuất" nổi bật và hàng "Truyện mới".
@@ -131,7 +133,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           'Phổ biến',
           sections.byViews,
           sections,
-          onMore: () => _openGrid('Phổ biến', sections.byViews, sections),
+          // Giống tab "Xếp hạng" bản web: lượt đọc Ngày / Tuần / Tháng.
+          onMore: () => RankingPage.open(context),
         ),
       ),
       SliverToBoxAdapter(
@@ -139,7 +142,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           'Mới cập nhật',
           sections.recentlyUpdated,
           sections,
-          onMore: () => _openGrid('Mới cập nhật', sections.recentlyUpdated, sections),
+          // Giống tab "Mới cập nhật" bản web: nhóm theo ngày ra chương.
+          onMore: () => UpdatesByDayPage.open(context),
         ),
       ),
       if (genres.isNotEmpty)
