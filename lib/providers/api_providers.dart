@@ -123,11 +123,25 @@ final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService(client: client);
 });
 
+/// Tăng mỗi lần đăng nhập / xác thực thành công (kể cả khi trước đó đã đăng nhập).
+/// LoginPage nghe provider này để đóng màn hình ngay cả khi State của nó đã bị dựng lại
+/// trong lúc chờ (vd. popup Google trên Web làm cửa sổ mất focus) — lúc đó authStateProvider
+/// có thể không đổi giá trị nên `ref.listen(authStateProvider)` không bắn.
+class LoginSuccessTick extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state = state + 1;
+}
+
+final loginSuccessTickProvider = NotifierProvider<LoginSuccessTick, int>(LoginSuccessTick.new);
+
 class AuthNotifier extends Notifier<AuthState> {
   @override
   AuthState build() {
     AuthService.onAuthStateChanged = (newState) {
       state = newState;
+      if (newState.isAuthenticated) ref.read(loginSuccessTickProvider.notifier).bump();
     };
     ApiClient.onSessionExpiredCallback = () {
       unawaited(AuthService.handleSessionExpired());
@@ -164,6 +178,7 @@ class AuthNotifier extends Notifier<AuthState> {
 
   void updateState(AuthState newState) {
     state = newState;
+    if (newState.isAuthenticated) ref.read(loginSuccessTickProvider.notifier).bump();
   }
 
   /// Làm mới thông tin tài khoản hiện tại từ `GET /api/auth/me` (giữ nguyên role & landingContext).

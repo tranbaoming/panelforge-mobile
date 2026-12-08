@@ -510,6 +510,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         _finishLogin();
       }
     });
+    ref.listen<int>(loginSuccessTickProvider, (previous, next) {
+      if (mounted) _finishLogin();
+    });
 
     final onFirstStep = _mode == _LoginViewMode.emailInput;
     return Scaffold(

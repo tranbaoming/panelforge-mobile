@@ -10,8 +10,21 @@ external JSPromise<JSAny?> _pfFirebaseSignOut();
 
 /// Trả về Firebase ID token, hoặc null nếu người dùng đóng popup.
 Future<String?> firebaseGoogleSignInWeb() async {
-  final token = await _pfFirebaseGoogleSignIn().toDart;
-  return token?.toDart;
+  try {
+    final token = await _pfFirebaseGoogleSignIn().toDart;
+    return token?.toDart;
+  } catch (e) {
+    // Lỗi JS (`Error: <thông điệp>`) → chỉ giữ thông điệp tiếng Việt để hiện trên màn Đăng nhập.
+    throw FirebaseWebAuthException(e.toString().replaceFirst(RegExp(r'^Error:\s*'), ''));
+  }
+}
+
+class FirebaseWebAuthException implements Exception {
+  final String message;
+  const FirebaseWebAuthException(this.message);
+
+  @override
+  String toString() => message;
 }
 
 /// Đăng xuất phiên Firebase trên trình duyệt.
