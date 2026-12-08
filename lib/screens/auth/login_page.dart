@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../services/dev_accounts.dart';
 import '../../providers/api_providers.dart';
 import '../../services/api_client.dart' show ApiException;
 import '../../theme/app_theme.dart';
@@ -857,54 +856,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           label: Text('Tiếp tục với Google',
               style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600)),
         ),
-        if (DevAccounts.enabled) ...[
-          const SizedBox(height: 24),
-          _buildDevQuickLogin(),
-        ],
       ],
     );
-  }
-
-  /// Đăng nhập nhanh bằng tài khoản seed dev (chỉ bản debug trỏ máy chủ dev — xem [DevAccounts]).
-  Widget _buildDevQuickLogin() {
-    return Container(
-      key: const ValueKey('dev-quick-login'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.darkBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Tài khoản dev (chỉ bản debug)',
-              style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.darkTextSecondary)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final acc in DevAccounts.all)
-                Tooltip(
-                  message: '${acc.email} — ${acc.note}',
-                  child: ActionChip(
-                    key: ValueKey('dev-login-${acc.label.toLowerCase()}'),
-                    label: Text(acc.label, style: GoogleFonts.plusJakartaSans(fontSize: 12)),
-                    onPressed: _isLoading ? null : () => _quickLoginDev(acc),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _quickLoginDev(DevAccount account) async {
-    _emailController.text = account.email;
-    _passwordController.text = DevAccounts.seedPassword;
-    await _handleLogin();
   }
 
   // ─── Bước 2B: Nhập mật khẩu đăng nhập ────────────────────────────────────
