@@ -269,7 +269,9 @@ class AuthService {
   Future<AuthResponseModel?> _signInWithGoogleNative() async {
     final googleSignIn = GoogleSignIn(
       scopes: ['email', 'profile', 'openid'],
-      serverClientId: _googleClientId,
+      // Web: google_sign_in_web cần clientId và không hỗ trợ serverClientId.
+      clientId: kIsWeb ? _googleClientId : null,
+      serverClientId: kIsWeb ? null : _googleClientId,
     );
 
     final account = await googleSignIn.signIn();
