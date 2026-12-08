@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../models/auth_models.dart';
 import 'api_client.dart';
 import 'cbz_package_service.dart';
+import 'firebase_google_auth_stub.dart' if (dart.library.js_interop) 'firebase_google_auth_web.dart';
 import 'google_webview_auth_stub.dart' if (dart.library.ffi) 'google_webview_auth_io.dart';
 import 'preferences_service.dart';
 
@@ -174,7 +175,13 @@ class AuthService {
   /// - Đổi token Google sang Firebase ID Token thật và gửi lên Backend .NET 8 /api/auth/external-login.
   /// - Tuyệt đối không sinh dữ liệu giả lập. Nếu hủy chọn tài khoản thì trả về null.
   Future<AuthResponseModel?> signInWithGoogle() async {
-    if (!kIsWeb && Platform.isWindows) {
+    if (kIsWeb) {
+      // Web: giống panelforge-fe — Firebase signInWithPopup → Firebase ID token → external-login.
+      final firebaseIdToken = await firebaseGoogleSignInWeb();
+      if (firebaseIdToken == null) return null; // người dùng đóng popup
+      return await externalLogin(idToken: firebaseIdToken);
+    }
+    if (Platform.isWindows) {
       return await _signInWithGoogleWindows();
     } else {
       return await _signInWithGoogleNative();
@@ -574,6 +581,7 @@ class AuthService {
 
     // Xóa sạch cookie trong bộ nhớ và file storage của CookieJar
     await ApiClient.cookieJar.deleteAll();
+    if (kIsWeb) await firebaseSignOutWeb();
 
     // Xóa toàn bộ dữ liệu gắn với người dùng hiện tại (ví, quyền đọc, thư viện, lịch sử, tìm kiếm, thiết bị nhớ 2FA)
     await PreferencesService.clearUserScopedData();
