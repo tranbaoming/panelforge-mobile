@@ -341,7 +341,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
             panEnabled: _isZoomed,
             scaleEnabled: true,
             child: Center(
-              child: pageWidget,
+              child: _buildComicSinglePage(actualIndex, page, surfaceColor, textColor, fitHeight: true),
             ),
           ),
         );
@@ -349,12 +349,17 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
     );
   }
 
+  /// fitHeight: trang cao hơn màn hình (ảnh manga dọc trên cửa sổ thấp) thu nhỏ vừa khung
+  /// thay vì tràn đáy. Chỉ dùng khi cha giới hạn chiều cao (chế độ lật trang thường).
+  Widget _fitContent(bool fitHeight, Widget child) => fitHeight ? Flexible(child: child) : child;
+
   Widget _buildComicSinglePage(
     int pageIndex,
     ComicPageData page,
     Color surfaceColor,
-    Color textColor,
-  ) {
+    Color textColor, {
+    bool fitHeight = false,
+  }) {
     return Container(
       constraints: const BoxConstraints(maxWidth: 580),
       margin: const EdgeInsets.symmetric(horizontal: 12),
@@ -379,13 +384,17 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${widget.chapter.title.toUpperCase()} • ${page.title.toUpperCase()}',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: textColor.withValues(alpha: 0.5),
-                    letterSpacing: 1.2,
+                Flexible(
+                  child: Text(
+                    '${widget.chapter.title.toUpperCase()} • ${page.title.toUpperCase()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: textColor.withValues(alpha: 0.5),
+                      letterSpacing: 1.2,
+                    ),
                   ),
                 ),
                 if (widget.mode == ReadingMode.rtl)
@@ -409,7 +418,9 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
           ),
 
           // Content: Either real Page Image (network/local) or simulated panels
-          Padding(
+          _fitContent(
+            fitHeight,
+            Padding(
             padding: const EdgeInsets.all(12),
             child: page.isPaywalled
                 ? LockedPageTile(
@@ -527,6 +538,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
                       );
                     }).toList(),
                   ),
+          ),
           ),
         ],
       ),
