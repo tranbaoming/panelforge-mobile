@@ -117,7 +117,12 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     try {
       final response = await ref
           .read(walletNotifierProvider.notifier)
-          .unlockChapter(widget.chapter.id, seriesId: widget.series?.id, language: widget.language);
+          .unlockChapter(
+            widget.chapter.id,
+            seriesId: widget.series?.id,
+            language: widget.language,
+            expectedPriceVnd: _priceVnd,
+          );
       if (!mounted) return;
       _finishUnlocked(response.message ?? 'Mở khóa chương thành công!');
     } catch (e) {
@@ -208,11 +213,12 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     return currentChapterId == null || currentChapterId == chapterId;
   }
 
-  void _openTopupDialog() {
+  /// Ví không đủ → mở Ví với mệnh giá chọn sẵn đủ bù số còn thiếu (giống bản web).
+  void _openTopupDialog(int missingVnd) {
     final seriesId = widget.series?.id;
     final parentContext = Navigator.of(context).context;
     Navigator.of(context).pop();
-    WalletTopupDialog.show(parentContext, seriesId: seriesId);
+    WalletTopupDialog.show(parentContext, seriesId: seriesId, suggestedAmountVnd: missingVnd);
   }
 
   @override
@@ -269,6 +275,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
                 _buildInsufficientBanner(missingVnd),
               _buildPrimaryAction(
                 hasEnoughMoney,
+                missingVnd: missingVnd,
                 isBalanceLoading: isBalanceLoading,
                 isBalanceUnavailable: isBalanceUnavailable,
               ),
@@ -511,6 +518,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
 
   Widget _buildPrimaryAction(
     bool hasEnoughMoney, {
+    int missingVnd = 0,
     bool isBalanceLoading = false,
     bool isBalanceUnavailable = false,
   }) {
@@ -553,9 +561,10 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     }
     if (!hasEnoughMoney) {
       return ElevatedButton.icon(
-        onPressed: _openTopupDialog,
+        key: const ValueKey('unlock-topup-button'),
+        onPressed: () => _openTopupDialog(missingVnd),
         icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-        label: Text('Nạp thêm tiền vào Ví', style: labelStyle),
+        label: Text('Nạp thêm ${formatVnd(missingVnd)} vào Ví', style: labelStyle),
         style: style,
       );
     }

@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../models/api_dtos.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
+import '../services/vietqr_payload.dart';
 import '../theme/app_theme.dart';
 
 SnackBar _paymentSnackBar(String message, {required IconData icon, required Color color}) {
@@ -212,22 +214,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                child: CachedNetworkImage(
-                  imageUrl: order.qrCodeUrl!,
-                  width: 190,
-                  height: 190,
-                  fit: BoxFit.contain,
-                  placeholder: (context, url) => const SizedBox(
-                    width: 190,
-                    height: 190,
-                    child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                  ),
-                  errorWidget: (context, url, error) => const SizedBox(
-                    width: 190,
-                    height: 190,
-                    child: Center(child: Icon(Icons.broken_image_rounded, size: 40, color: Colors.grey)),
-                  ),
-                ),
+                child: _buildQr(order),
               ),
               const SizedBox(height: 14),
               _infoRow('Ngân hàng', order.bankName ?? '—', copyable: false),
@@ -396,6 +383,40 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Mã QR vẽ ngay trên máy (xem [VietQrPayload]); chỉ dùng ảnh mạng khi không đọc được `qrCodeUrl`.
+  Widget _buildQr(TopupResponse order) {
+    final payload = VietQrPayload.fromImageUrl(
+      order.qrCodeUrl,
+      amountVnd: order.amountVnd,
+      addInfo: order.requiredTransferContent,
+    );
+    if (payload != null) {
+      return QrImageView(
+        key: const ValueKey('vietqr-local-qr'),
+        data: payload.encode(),
+        size: 190,
+        backgroundColor: Colors.white,
+        padding: EdgeInsets.zero,
+      );
+    }
+    return CachedNetworkImage(
+      imageUrl: order.qrCodeUrl!,
+      width: 190,
+      height: 190,
+      fit: BoxFit.contain,
+      placeholder: (context, url) => const SizedBox(
+        width: 190,
+        height: 190,
+        child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+      ),
+      errorWidget: (context, url, error) => const SizedBox(
+        width: 190,
+        height: 190,
+        child: Center(child: Icon(Icons.broken_image_rounded, size: 40, color: Colors.grey)),
       ),
     );
   }
