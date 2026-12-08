@@ -476,6 +476,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   void _finishLogin() {
     if (_finished || !mounted) return;
     _finished = true;
+    // Đổi trạng thái đăng nhập làm GoRouter làm mới (refreshListenable) và dựng lại cấu hình
+    // điều hướng đang có — gồm cả /login. Điều hướng ngay lúc này thì bị lần làm mới đó ghi đè
+    // (màn Đăng nhập hiện lại dù đã đăng nhập). Chờ sau frame kế tiếp rồi mới rời màn này.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _navigateAfterLogin();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _navigateAfterLogin() {
     final target = widget.redirect;
     final canPop = context.canPop();
     if (target != null) {
