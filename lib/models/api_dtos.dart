@@ -1003,6 +1003,9 @@ class UnlockChapterRequest {
   /// Bản ngôn ngữ mua (mua theo từng ngôn ngữ).
   final String? language;
 
+  /// Giá người đọc đang thấy; server trả 409 PRICE_CHANGED nếu giá vừa đổi (giống bản web).
+  final int? expectedPriceVnd;
+
   const UnlockChapterRequest({
     required this.chapterId,
     this.priceVnd,
@@ -1010,6 +1013,7 @@ class UnlockChapterRequest {
     this.isPermanent = true,
     this.rentalViews,
     this.language,
+    this.expectedPriceVnd,
   });
 
   factory UnlockChapterRequest.fromJson(Map<String, dynamic> json) {
@@ -1029,6 +1033,7 @@ class UnlockChapterRequest {
     'isPermanent': isPermanent,
     if (rentalViews != null) 'rentalViews': rentalViews,
     if (language != null) 'language': language,
+    if (expectedPriceVnd != null) 'expectedPriceVnd': expectedPriceVnd,
   };
 }
 
