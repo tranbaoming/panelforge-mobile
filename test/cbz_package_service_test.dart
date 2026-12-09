@@ -256,14 +256,13 @@ void main() {
   });
 
   group('Reviewer & Feedback DTOs Test Suite', () {
-    test('PreviewFeedbackRequest serializes correctly with panel, textRegion, and bounds', () {
+    test('PreviewFeedbackRequest serializes the Swagger SubmitPreviewFeedbackRequest body', () {
       const req = PreviewFeedbackRequest(
         token: 'REV-TOKEN-123',
         message: '[Lỗi nét] Nét vẽ bị răng cưa',
         pageId: 'page-1',
         panelId: 'panel-99',
-        textRegionId: 'text-bubble-1',
-        bounds: NormalizedBounds(x: 0.1, y: 0.2, w: 0.3, h: 0.4),
+        reviewerName: '  Linh  ',
       );
 
       final json = req.toJson();
@@ -271,9 +270,8 @@ void main() {
       expect(json['message'], contains('[Lỗi nét]'));
       expect(json['pageId'], 'page-1');
       expect(json['panelId'], 'panel-99');
-      expect(json['textRegionId'], 'text-bubble-1');
-      expect(json['bounds']['x'], 0.1);
-      expect(json['bounds']['w'], 0.3);
+      expect(json['reviewerName'], 'Linh');
+      expect(json.keys, unorderedEquals(['token', 'message', 'pageId', 'panelId', 'reviewerName']));
     });
 
     test('PreviewChapterDto with textRegions and panels maps correctly to ReviewManuscript', () {
