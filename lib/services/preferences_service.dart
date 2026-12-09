@@ -296,28 +296,6 @@ class PreferencesService {
 
   static Future<void> clearRecentSearches() async => _prefs?.remove(_keyRecentSearches);
 
-  // ─── Recent Review Tokens ─────────────────────────────────────────────────
-  static List<String> getRecentReviewTokens() {
-    return _prefs?.getStringList(_keyRecentTokens) ?? [];
-  }
-
-  static Future<void> addRecentReviewToken(String token) async {
-    final clean = token.trim();
-    if (clean.isEmpty) return;
-    final current = getRecentReviewTokens().where((t) => t != clean).toList();
-    current.insert(0, clean);
-    if (current.length > 10) {
-      current.removeLast();
-    }
-    await _prefs?.setStringList(_keyRecentTokens, current);
-  }
-
-  static Future<void> removeRecentReviewToken(String token) async {
-    final clean = token.trim();
-    final current = getRecentReviewTokens().where((t) => t != clean).toList();
-    await _prefs?.setStringList(_keyRecentTokens, current);
-  }
-
   // ─── Offline Downloaded Chapters ──────────────────────────────────────────
   static Set<String> getOfflineChapterIds() {
     final list = _prefs?.getStringList(_keyOfflineChapters) ?? [];

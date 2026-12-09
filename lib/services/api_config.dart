@@ -27,9 +27,9 @@ class ApiConfig {
     if (url == null || url.trim().isEmpty) {
       _customBaseUrl = null;
     } else {
-      var trimmed = url.trim();
-      if (trimmed.endsWith('/')) {
-        trimmed = trimmed.substring(0, trimmed.length - 1);
+      var trimmed = _normalize(url);
+      if (kReleaseMode && !trimmed.startsWith('https://')) {
+        throw ArgumentError('Release build requires an https:// API base URL.');
       }
       _customBaseUrl = trimmed;
     }
@@ -40,7 +40,15 @@ class ApiConfig {
       return _customBaseUrl!;
     }
     final fromBuild = _normalize(_buildBaseUrl);
-    if (fromBuild.isNotEmpty) return fromBuild;
+    if (fromBuild.isNotEmpty) {
+      if (kReleaseMode && !fromBuild.startsWith('https://')) {
+        throw StateError('Release build requires API_BASE_URL with https://.');
+      }
+      return fromBuild;
+    }
+    if (kReleaseMode) {
+      throw StateError('Release build requires --dart-define=API_BASE_URL=https://...');
+    }
     if (kIsWeb) {
       return 'http://localhost:$defaultPort';
     }
