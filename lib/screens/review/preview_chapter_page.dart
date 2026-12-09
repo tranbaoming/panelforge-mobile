@@ -141,9 +141,9 @@ class _PreviewChapterPageState extends ConsumerState<PreviewChapterPage> {
       return;
     }
     if (result.sent) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(key: Key('preview-feedback-sent'), content: Text('Đã gửi góp ý')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(key: Key('preview-feedback-sent'), content: Text('Đã gửi góp ý')));
     }
   }
 
@@ -162,7 +162,9 @@ class _PreviewChapterPageState extends ConsumerState<PreviewChapterPage> {
       );
     }
 
-    final watermark = chapter.watermarkText.trim().isNotEmpty ? chapter.watermarkText.trim() : kPreviewWatermarkFallback;
+    final watermark = chapter.watermarkText.trim().isNotEmpty
+        ? chapter.watermarkText.trim()
+        : kPreviewWatermarkFallback;
     final chapterLabel = _chapterLabel(chapter);
 
     return Scaffold(
@@ -295,9 +297,7 @@ class _PreviewErrorScaffold extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                invalid
-                    ? 'Hãy liên hệ người đã gửi link để nhận link xem thử mới.'
-                    : 'Bản xem thử chưa tải được.',
+                invalid ? 'Hãy liên hệ người đã gửi link để nhận link xem thử mới.' : 'Bản xem thử chưa tải được.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white60, fontSize: 13),
               ),
@@ -374,18 +374,21 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
   void _watch(Future<Uint8List> future) {
     _bytes = null;
     _error = null;
-    future.then((bytes) {
-      if (!mounted || !identical(future, widget.image)) return;
-      setState(() => _bytes = bytes);
-      _resolveAspect(bytes);
-    }, onError: (Object e) {
-      if (!mounted || !identical(future, widget.image)) return;
-      final err = e is PreviewException
-          ? e
-          : const PreviewException(PreviewErrorKind.other, 'Không tải được ảnh trang.');
-      setState(() => _error = err);
-      widget.onImageError(err);
-    });
+    future.then(
+      (bytes) {
+        if (!mounted || !identical(future, widget.image)) return;
+        setState(() => _bytes = bytes);
+        _resolveAspect(bytes);
+      },
+      onError: (Object e) {
+        if (!mounted || !identical(future, widget.image)) return;
+        final err = e is PreviewException
+            ? e
+            : const PreviewException(PreviewErrorKind.other, 'Không tải được ảnh trang.');
+        setState(() => _error = err);
+        widget.onImageError(err);
+      },
+    );
   }
 
   void _resolveAspect(Uint8List bytes) {
@@ -458,10 +461,7 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
           onTap: widget.onTapPage,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(
-                color: widget.isCurrent ? const Color(0xFFF97316) : Colors.transparent,
-                width: 2,
-              ),
+              border: Border.all(color: widget.isCurrent ? const Color(0xFFF97316) : Colors.transparent, width: 2),
             ),
             child: AspectRatio(
               aspectRatio: _aspect,
@@ -473,19 +473,22 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
                       content,
                       for (final panel in page.panels) ..._panelBox(panel, box.biggest),
                       // Watermark bắt buộc (BR-16): luôn vẽ đè trên ảnh, bỏ qua thao tác chạm, không có nút tắt.
+                      // ClipRect: CustomPaint của watermark vẽ tràn ra ngoài trang nếu không cắt.
                       Positioned.fill(
-                        child: WatermarkOverlay(
-                          key: Key('preview-watermark-${page.pageId}'),
-                          text: widget.watermarkText,
-                          angle: -0.5,
-                          spacingX: 60,
-                          spacingY: 70,
-                          textStyle: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2,
-                            color: Color(0x5C8A8A8A),
-                            shadows: [Shadow(color: Color(0x33FFFFFF), offset: Offset(1, 1))],
+                        child: ClipRect(
+                          child: WatermarkOverlay(
+                            key: Key('preview-watermark-${page.pageId}'),
+                            text: widget.watermarkText,
+                            angle: -0.5,
+                            spacingX: 60,
+                            spacingY: 70,
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.2,
+                              color: Color(0x5C8A8A8A),
+                              shadows: [Shadow(color: Color(0x33FFFFFF), offset: Offset(1, 1))],
+                            ),
                           ),
                         ),
                       ),
@@ -570,7 +573,9 @@ Rect? parsePreviewPanelRect(String? raw, {double pageWidth = 1200, double pageHe
   if (norm is Map && num_(norm['x']) != null) {
     final x = num_(norm['x'])!, y = num_(norm['y']) ?? 0, w = num_(norm['w']) ?? 0, h = num_(norm['h']) ?? 0;
     final ratio = x <= 1 && w <= 1;
-    return ratio ? _clampRect(Rect.fromLTWH(x, y, w, h)) : _clampRect(Rect.fromLTWH(x / 100, y / 100, w / 100, h / 100));
+    return ratio
+        ? _clampRect(Rect.fromLTWH(x, y, w, h))
+        : _clampRect(Rect.fromLTWH(x / 100, y / 100, w / 100, h / 100));
   }
 
   final pW = num_(p['pageWidthPx']) ?? pageWidth;
@@ -653,8 +658,7 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
     super.dispose();
   }
 
-  PreviewPageDto? get _page =>
-      widget.chapter.pages.isEmpty ? null : widget.chapter.pages[_pageIndex];
+  PreviewPageDto? get _page => widget.chapter.pages.isEmpty ? null : widget.chapter.pages[_pageIndex];
 
   Future<void> _submit() async {
     if (_sending || !(_formKey.currentState?.validate() ?? false)) return;
@@ -669,13 +673,15 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
       _error = null;
     });
     try {
-      await widget.api.submitFeedback(PreviewFeedbackRequest(
-        token: widget.token,
-        message: _message.text,
-        pageId: pageId,
-        panelId: panelId,
-        reviewerName: _name.text,
-      ));
+      await widget.api.submitFeedback(
+        PreviewFeedbackRequest(
+          token: widget.token,
+          message: _message.text,
+          pageId: pageId,
+          panelId: panelId,
+          reviewerName: _name.text,
+        ),
+      );
       if (mounted) Navigator.of(context).pop(const _FeedbackResult(sent: true));
     } on PreviewException catch (e) {
       if (!mounted) return;
@@ -788,7 +794,11 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(_error!, key: const Key('preview-feedback-error'), style: const TextStyle(color: Colors.red)),
+                  child: Text(
+                    _error!,
+                    key: const Key('preview-feedback-error'),
+                    style: const TextStyle(color: Colors.red),
+                  ),
                 ),
               FilledButton.icon(
                 key: const Key('preview-feedback-submit'),
