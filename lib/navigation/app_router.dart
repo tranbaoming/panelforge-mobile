@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import '../screens/profile/legal_page.dart';
 import '../screens/profile/settings_page.dart';
 import '../screens/explore/series_detail_page.dart';
 import '../screens/reader/comic_reader_page.dart';
+import '../screens/review/preview_chapter_page.dart';
 import 'read_guard.dart';
 import 'scaffold_with_nav_bar.dart';
 
@@ -42,7 +44,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   late final GoRouter router;
   router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/',
+    initialLocation: webPreviewInitialLocation(Uri.base) ?? '/',
     refreshListenable: authNotifier,
     // Lazy Authentication: mọi màn hình lướt truyện mở tự do (kể cả chưa đăng nhập / Khách).
     // Chỉ màn đọc chương `/reader/...` cần tài khoản thật; điều hướng thẳng tới đó khi chưa đăng nhập
@@ -155,6 +157,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
 
+      // F-22: Xem thử chương cho người duyệt bên ngoài (link mời từ Producer > Preview links).
+      // Ngoài bottom nav, KHÔNG cần đăng nhập — redirect phía trên chỉ chặn `/reader/...`.
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/review/invite/:token',
+        builder: (context, state) => PreviewChapterPage(
+          key: ValueKey('preview-${state.pathParameters['token']}'),
+          token: state.pathParameters['token'] ?? '',
+        ),
+      ),
+
       // 2. Comic Reader Page: /reader/:id?chapterId=...
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
@@ -191,6 +204,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return router;
 });
+
+/// Flutter web dùng hash URL (`/#/...`). Link mời người duyệt của web lại có dạng đường dẫn thật
+/// `/review/invite/<token>`: khi trang web được mở thẳng bằng đường dẫn đó (không có `#/...`)
+/// thì lấy nó làm vị trí đầu tiên của router.
+String? webPreviewInitialLocation(Uri base) {
+  if (!kIsWeb) return null;
+  if (base.fragment.startsWith('/')) return null; // đã có hash route → GoRouter tự đọc
+  final match = RegExp(r'^/review/invite/([^/]+)/?$').firstMatch(base.path);
+  return match == null ? null : '/review/invite/${match.group(1)}';
+}
 
 /// Router dự phòng tương thích ngược nếu được gọi tĩnh
 final GoRouter appRouter = GoRouter(

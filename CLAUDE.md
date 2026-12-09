@@ -36,6 +36,7 @@ Backend API Base URL:
 - Đăng nhập Google: lỗi đổi token / backend thì báo lỗi, không tạo phiên chỉ có trên máy.
 - Catalog đầy đủ được lưu sau mỗi lần tải thành công; mất mạng (lỗi kết nối / 5xx) thì Trang chủ dùng bản đã lưu kèm dải "Không có kết nối".
 - Deep link: `panelforge://app/series/<id>` (Android intent-filter + iOS CFBundleURLTypes) → GoRouter mở `/series/<id>`.
+- Link mời người duyệt (F-22): `panelforge://app/review/invite/<token>` (Android) hoặc URL web `/review/invite/<token>` → `PreviewChapterPage`, không cần đăng nhập. Gọi `/api/preview/*` qua `PreviewService` (Dio riêng, không Authorization/cookie, ảnh chỉ giữ trong bộ nhớ).
 
 ## Project Structure & Navigation Map
 
@@ -61,7 +62,7 @@ lib/
 │   ├── api_config.dart                # Base URL detection and runtime config
 │   ├── auth_service.dart              # Login, register, token refresh
 │   ├── catalog_service.dart           # Public catalog & chapter reader queries (BR-23)
-│   ├── preview_service.dart           # Token inspection & feedback submission (BR-16, BR-17)
+│   ├── preview_service.dart           # F-22: /api/preview/open|images|feedback cho người duyệt ngoài (AllowAnonymous, Dio riêng không Authorization)
 │   ├── cbz_package_service.dart       # Offline CBZ caching & package extraction
 │   ├── library_sync_service.dart      # /api/users/me/library: merge, {read-later|following|favorites}/{id}, history
 │   ├── notification_service.dart      # /api/notifications: danh sách, {id}/read, read-all
@@ -88,10 +89,7 @@ lib/
 │   ├── reader/
 │   │   └── comic_reader_page.dart     # Multi-mode manga/comic/webtoon reader
 │   └── review/
-│       ├── review_hub_page.dart       # Review token entry & active preview sessions
-│       ├── review_canvas_page.dart    # Annotation canvas, audio note & sketch tools
-│       ├── review_invite_page.dart    # Invitation acceptor
-│       └── review_expired_page.dart   # Expired token fallback
+│       └── preview_chapter_page.dart  # /review/invite/:token — xem thử chương cuộn dọc, watermark bắt buộc (BR-16), chạm chọn khung, góp ý Cả chương/Trang/Khung; 403 → màn link không hợp lệ
 ├── widgets/
 │   ├── adaptive_webtoon_view.dart     # Continuous vertical scroll mode
 │   ├── guided_panel_viewer.dart       # Panel-by-panel guided reading
@@ -122,7 +120,7 @@ lib/
    - Parse JSON using typed factory constructors (`fromJson`) in `models/*.dart`.
 3. **Zero-Trust Security & Watermarking:**
    - Pre-release preview canvas MUST display `WatermarkOverlay` containing reviewer identity.
-   - Expired or revoked review tokens must immediately redirect to `review_expired_page.dart`.
+   - Expired or revoked review tokens (403) must immediately show the invalid-link screen of `preview_chapter_page.dart` with no page images.
 4. **Lazy Authentication:**
    - Mở app vào thẳng Trang chủ; Khám phá, Tìm kiếm, Chi tiết truyện, DS Chương mở tự do khi chưa đăng nhập.
    - Mọi lối mở chương (đọc / tải CBZ) đi qua `ensureLoggedInForReading` / `openReaderGuarded` (`navigation/read_guard.dart`):
