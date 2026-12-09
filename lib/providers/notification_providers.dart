@@ -11,8 +11,11 @@ final notificationServiceProvider = Provider<NotificationService>(
 );
 
 /// Thông báo của người dùng đang đăng nhập. Khách → [NotificationPage.empty], không gọi API.
-/// Tự tải lại khi đăng nhập / đăng xuất.
-final notificationsProvider = AsyncNotifierProvider<NotificationsNotifier, NotificationPage>(NotificationsNotifier.new);
+/// Tự tải lại khi đăng nhập / đăng xuất. Tắt retry tự động để hiện lỗi ngay khi mất mạng (TASK-437).
+final notificationsProvider = AsyncNotifierProvider<NotificationsNotifier, NotificationPage>(
+  NotificationsNotifier.new,
+  retry: (_, _) => null,
+);
 
 /// Số thông báo chưa đọc cho chấm đỏ trên chuông (0 khi chưa tải được).
 final unreadNotificationCountProvider = Provider<int>(

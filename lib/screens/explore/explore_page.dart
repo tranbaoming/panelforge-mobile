@@ -96,15 +96,15 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
-                  child: catalog.isLoading && items == null
-                      ? const HomeSkeleton()
-                      : catalog.hasError && items == null
+                  child: catalog.hasError && items == null
                       ? ForgeEmptyState(
                           icon: Icons.cloud_off_rounded,
                           message: 'Không thể kết nối đến máy chủ',
                           actionLabel: 'Thử lại',
                           onAction: _refresh,
                         )
+                      : catalog.isLoading && items == null
+                      ? const HomeSkeleton()
                       : const ForgeEmptyState(
                           icon: Icons.menu_book_outlined,
                           message: 'Chưa có bộ truyện nào được phát hành.',

@@ -89,19 +89,19 @@ final publicCatalogProvider = FutureProvider.family<PagedCatalogResult, ({String
 ) async {
   final catalogService = ref.watch(catalogServiceProvider);
   return await catalogService.getSeries(search: filter.search, genre: filter.genre);
-});
+}, retry: (_, _) => null);
 
 /// Provider tải chi tiết Series và danh sách chương
 final publicSeriesDetailProvider = FutureProvider.family<PublicSeriesDetailDto, String>((ref, seriesId) async {
   final catalogService = ref.watch(catalogServiceProvider);
   return await catalogService.getSeriesDetail(seriesId);
-});
+}, retry: (_, _) => null);
 
 /// Provider tải nội dung chương truyện để đọc
 final publicChapterReadProvider = FutureProvider.family<PublicChapterReadDto, String>((ref, chapterId) async {
   final catalogService = ref.watch(catalogServiceProvider);
   return await catalogService.readChapter(chapterId);
-});
+}, retry: (_, _) => null);
 
 /// Provider nạp gói Comic Package (CBZ / Online / Fallback) cho Reader
 final loadedComicPackageProvider =
@@ -115,7 +115,7 @@ final loadedComicPackageProvider =
         manifestUrl: args.manifestUrl,
         cbzUrl: args.cbzUrl,
       );
-    });
+    }, retry: (_, _) => null);
 
 // ─── Authentication & Session Providers ─────────────────────────────────────
 final authServiceProvider = Provider<AuthService>((ref) {
