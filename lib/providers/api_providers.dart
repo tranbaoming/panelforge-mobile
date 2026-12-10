@@ -40,6 +40,13 @@ final catalogServiceProvider = Provider<CatalogService>((ref) {
   return CatalogService(client: ref.watch(apiClientProvider));
 });
 
+/// Danh mục ngôn ngữ từ BE (TASK-56.4). Màn nào hiện tên ngôn ngữ thì watch để vẽ lại khi tải xong.
+final contentLanguagesProvider = FutureProvider<List<ContentLanguageDto>>((ref) async {
+  final catalog = await ref.watch(catalogServiceProvider).getContentLanguages();
+  rememberContentLanguages(catalog);
+  return catalog;
+});
+
 class ServerConnectedNotifier extends Notifier<bool> {
   @override
   bool build() => false;
