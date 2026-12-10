@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -31,6 +32,14 @@ class ScreenSecurityService {
   static const MethodChannel _channel = MethodChannel('com.panelforge/screen_security');
   static const EventChannel _eventChannel = EventChannel('com.panelforge/screen_security_events');
 
+  /// Native channel `screen_security` chỉ đăng ký trên Android (MainActivity) & iOS (AppDelegate).
+  /// Web / Desktop không có → bỏ qua thay vì gọi rồi nhận MissingPluginException.
+  static bool get hasNativeChannel =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// Luồng sự kiện `screen_security_events` chỉ có trên iOS.
+  static bool get hasNativeEvents => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
   static bool _isAwake = false;
   static bool _isNativeProtected = false;
   static Stream<ScreenSecurityEvent>? _eventsStream;
@@ -44,6 +53,7 @@ class ScreenSecurityService {
   /// Bật bảo vệ chống chụp/quay màn hình cấp OS (Android FLAG_SECURE).
   static Future<void> enableNativeProtection() async {
     _isNativeProtected = true;
+    if (!hasNativeChannel) return;
     try {
       await _channel.invokeMethod<bool>('setSecureFlag', {'enable': true});
     } on MissingPluginException {
@@ -54,6 +64,7 @@ class ScreenSecurityService {
   /// Tắt bảo vệ chống chụp/quay màn hình cấp OS khi rời màn hình đọc truyện.
   static Future<void> disableNativeProtection() async {
     _isNativeProtected = false;
+    if (!hasNativeChannel) return;
     try {
       await _channel.invokeMethod<bool>('setSecureFlag', {'enable': false});
     } on MissingPluginException {
@@ -63,6 +74,7 @@ class ScreenSecurityService {
 
   /// Kiểm tra xem màn hình có đang bị quay / phản chiếu không (iOS).
   static Future<bool> isScreenCaptured() async {
+    if (!hasNativeChannel) return false;
     try {
       return await _channel.invokeMethod<bool>('isScreenCaptured') ?? false;
     } catch (_) {
@@ -71,7 +83,10 @@ class ScreenSecurityService {
   }
 
   /// Luồng sự kiện quay/chụp màn hình từ Native (iOS).
+  /// Nền tảng không có luồng native (Web / Android / Desktop) trả về luồng rỗng — tránh lỗi
+  /// "MissingPluginException ... listen on channel com.panelforge/screen_security_events".
   static Stream<ScreenSecurityEvent> get securityEvents {
+    if (!hasNativeEvents) return const Stream<ScreenSecurityEvent>.empty();
     _eventsStream ??= _eventChannel
         .receiveBroadcastStream()
         .map(ScreenSecurityEvent.fromDynamic)

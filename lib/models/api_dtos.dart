@@ -23,9 +23,16 @@ enum ApiReadingDirection {
       if (val == 1) return ApiReadingDirection.leftToRight;
       if (val == 2) return ApiReadingDirection.vertical;
     } else if (val is String) {
-      final lower = val.toLowerCase();
-      if (lower.startsWith('right') || lower == 'rtl' || lower == '0') return ApiReadingDirection.rightToLeft;
-      if (lower.startsWith('left') || lower == 'ltr' || lower == '1') return ApiReadingDirection.leftToRight;
+      final lower = val.toLowerCase().replaceAll(RegExp(r'[\s_-]'), '');
+      // Khớp chính xác trước: "LeftToRight" chứa cả "right" lẫn "left".
+      if (lower == 'lefttoright' || lower == 'ltr' || lower == '1') {
+        return ApiReadingDirection.leftToRight;
+      }
+      if (lower == 'righttoleft' || lower == 'rtl' || lower == '0') {
+        return ApiReadingDirection.rightToLeft;
+      }
+      if (lower.startsWith('left')) return ApiReadingDirection.leftToRight;
+      if (lower.startsWith('right')) return ApiReadingDirection.rightToLeft;
       if (lower.contains('vertical') || lower.contains('webtoon') || lower == '2') {
         return ApiReadingDirection.vertical;
       }
@@ -859,22 +866,21 @@ class PreviewChapterDto {
   }
 }
 
-/// DTO gửi phản hồi/góp ý bản thảo cho backend .NET 8 (kèm tọa độ khung/vùng thoại)
+/// Body `POST /api/preview/feedback` (Swagger `SubmitPreviewFeedbackRequest`).
+/// pageId / panelId bỏ trống = góp ý cho cả chương / cả trang; reviewerName không bắt buộc.
 class PreviewFeedbackRequest {
   final String token;
   final String message;
   final String? pageId;
   final String? panelId;
-  final String? textRegionId;
-  final NormalizedBounds? bounds;
+  final String? reviewerName;
 
   const PreviewFeedbackRequest({
     required this.token,
     required this.message,
     this.pageId,
     this.panelId,
-    this.textRegionId,
-    this.bounds,
+    this.reviewerName,
   });
 
   Map<String, dynamic> toJson() => {
@@ -882,8 +888,7 @@ class PreviewFeedbackRequest {
     'message': message.trim(),
     if (pageId != null && pageId!.isNotEmpty) 'pageId': pageId,
     if (panelId != null && panelId!.isNotEmpty) 'panelId': panelId,
-    if (textRegionId != null && textRegionId!.isNotEmpty) 'textRegionId': textRegionId,
-    if (bounds != null) 'bounds': bounds!.toJson(),
+    if (reviewerName != null && reviewerName!.trim().isNotEmpty) 'reviewerName': reviewerName!.trim(),
   };
 }
 
@@ -897,6 +902,9 @@ class PreviewFeedbackDto {
   final String message;
   final String status;
   final DateTime createdAt;
+  final String? reviewerName;
+  final int? pageNumber;
+  final int? panelNumber;
 
   PreviewFeedbackDto({
     required this.id,
@@ -908,6 +916,9 @@ class PreviewFeedbackDto {
     required this.message,
     required this.status,
     required this.createdAt,
+    this.reviewerName,
+    this.pageNumber,
+    this.panelNumber,
   });
 
   factory PreviewFeedbackDto.fromJson(Map<String, dynamic> json) {
@@ -921,6 +932,9 @@ class PreviewFeedbackDto {
       message: json['message']?.toString() ?? '',
       status: json['status']?.toString() ?? 'Pending',
       createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt'].toString()) : DateTime.now(),
+      reviewerName: json['reviewerName']?.toString(),
+      pageNumber: (json['pageNumber'] as num?)?.toInt(),
+      panelNumber: (json['panelNumber'] as num?)?.toInt(),
     );
   }
 }
@@ -1050,6 +1064,9 @@ class UnlockChapterRequest {
   /// Bản ngôn ngữ mua (mua theo từng ngôn ngữ).
   final String? language;
 
+  /// Giá người đọc đang thấy; server trả 409 PRICE_CHANGED nếu giá vừa đổi (giống bản web).
+  final int? expectedPriceVnd;
+
   const UnlockChapterRequest({
     required this.chapterId,
     this.priceVnd,
@@ -1057,6 +1074,7 @@ class UnlockChapterRequest {
     this.isPermanent = true,
     this.rentalViews,
     this.language,
+    this.expectedPriceVnd,
   });
 
   factory UnlockChapterRequest.fromJson(Map<String, dynamic> json) {
@@ -1076,6 +1094,7 @@ class UnlockChapterRequest {
     'isPermanent': isPermanent,
     if (rentalViews != null) 'rentalViews': rentalViews,
     if (language != null) 'language': language,
+    if (expectedPriceVnd != null) 'expectedPriceVnd': expectedPriceVnd,
   };
 }
 

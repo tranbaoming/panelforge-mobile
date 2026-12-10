@@ -28,10 +28,22 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
   /// Ngữ cảnh bộ truyện đang đọc — giúp đơn nạp hiển thị đúng Studio trên màn hình Thanh toán của Producer.
   final String? seriesId;
 
-  const WalletTopupDialog({super.key, this.initialTab = 0, this.seriesId});
+  /// Số tiền còn thiếu (vd. để mở khóa chương) — chọn sẵn mệnh giá nhỏ nhất đủ bù, giống bản web
+  /// (`/wallet?amount=<số còn thiếu>`).
+  final int? suggestedAmountVnd;
+
+  const WalletTopupDialog({super.key, this.initialTab = 0, this.seriesId, this.suggestedAmountVnd});
+
+  /// Mệnh giá nhỏ nhất >= [shortfallVnd]; vượt mọi mệnh giá thì lấy mệnh giá lớn nhất.
+  static int presetFor(int shortfallVnd) {
+    for (final pkg in kTopupPackages) {
+      if (pkg.amount >= shortfallVnd) return pkg.amount;
+    }
+    return kTopupPackages.last.amount;
+  }
 
   /// Mở Ví. Guest sẽ được yêu cầu đăng nhập trước khi thanh toán.
-  static Future<void> show(BuildContext context, {int initialTab = 0, String? seriesId}) {
+  static Future<void> show(BuildContext context, {int initialTab = 0, String? seriesId, int? suggestedAmountVnd}) {
     final container = ProviderScope.containerOf(context, listen: false);
     if (!container.read(authStateProvider).isAuthenticated) {
       showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để nạp tiền vào Ví.');
@@ -41,7 +53,11 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
     return showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (context) => WalletTopupDialog(initialTab: initialTab, seriesId: seriesId),
+      builder: (context) => WalletTopupDialog(
+        initialTab: initialTab,
+        seriesId: seriesId,
+        suggestedAmountVnd: suggestedAmountVnd,
+      ),
     );
   }
 
@@ -66,6 +82,8 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this, initialIndex: widget.initialTab.clamp(0, 1));
+    final suggested = widget.suggestedAmountVnd;
+    if (suggested != null && suggested > 0) _selectedAmountVnd = WalletTopupDialog.presetFor(suggested);
     // Mở Ví từ bất kỳ đâu (Cài đặt, sheet mở khóa chương...) → lấy số dư & lịch sử mới nhất,
     // giữ dữ liệu đang hiện trong lúc tải để không nháy.
     Future.microtask(() {

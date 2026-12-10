@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:panelforge/services/api_client.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import '../../models/comic_package_models.dart';
 import '../../providers/api_providers.dart';
 import '../../services/catalog_service.dart';
 import '../../services/preferences_service.dart';
+import '../../services/reader_fullscreen_stub.dart' if (dart.library.js_interop) '../../services/reader_fullscreen_web.dart';
 import '../../services/reader_image_auth.dart';
 import '../../services/screen_security_service.dart';
 import '../../theme/app_theme.dart';
@@ -74,6 +76,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   late final ReadHeartbeatTracker _heartbeat;
 
   bool _isScreenLocked = false;
+  bool _isFullscreen = false;
+  /// Chương đã đóng thẻ "Hết chương" (không hiện lại cho tới khi đổi chương).
+  String? _endCardDismissedFor;
   bool _isPrivacyShieldActive = false;
   StreamSubscription<ScreenSecurityEvent>? _securityEventsSub;
 
@@ -182,6 +187,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     ScreenSecurityService.disableNativeProtection();
     ScreenSecurityService.keepScreenAwake(false);
     ScreenSecurityService.unlockOrientation();
+    if (_isFullscreen) platformExitFullscreen();
     super.dispose();
   }
 
@@ -217,7 +223,185 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       }
       return true;
     }
+    if (event is KeyDownEvent || event is KeyRepeatEvent) {
+      return _handleReaderShortcut(event);
+    }
     return false;
+  }
+
+  /// Phím tắt giống trình đọc bản web (ReaderChapterView): ←/→ lật trang (đảo chiều với Manga RTL),
+  /// ↑/↓, Space (Shift: lùi), PageUp/PageDown, Home/End, [ / ] chương trước/sau, V đổi lật trang ↔ cuộn dọc,
+  /// F toàn màn hình, H ẩn/hiện thanh công cụ, ? bảng phím tắt, Esc về trang bộ truyện.
+  bool _handleReaderShortcut(KeyEvent event) {
+    if (!mounted || _isLoading || _series == null || _currentChapter == null) return false;
+    // Chỉ khi trình đọc đang ở trên cùng (không có hộp thoại / sheet / mục lục đè lên).
+    if (ModalRoute.of(context)?.isCurrent != true) return false;
+    if (_scaffoldKey.currentState?.isEndDrawerOpen == true) return false;
+    if (_isScreenLocked) return false;
+
+    final key = event.logicalKey;
+    final isRepeat = event is KeyRepeatEvent;
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final total = _currentChapter!.pages.length;
+    final isRtl = _readingMode == ReadingMode.rtl;
+
+    void flip(int delta) {
+      if (total == 0) return;
+      final target = (_currentPage + delta).clamp(1, total);
+      if (target != _currentPage) _readerSwitcherKey.currentState?.jumpToPage(target);
+    }
+
+    if (key == LogicalKeyboardKey.arrowRight) {
+      flip(isRtl ? -1 : 1);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      flip(isRtl ? 1 : -1);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.pageDown) {
+      flip(1);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.pageUp) {
+      flip(-1);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.space) {
+      flip(shift ? -1 : 1);
+      return true;
+    }
+    if (isRepeat) return false; // Các phím dưới đây chỉ xử lý một lần mỗi lần nhấn.
+    if (key == LogicalKeyboardKey.home) {
+      if (total > 0) _readerSwitcherKey.currentState?.jumpToPage(1);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.end) {
+      if (total > 0) _readerSwitcherKey.currentState?.jumpToPage(total);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft || key == LogicalKeyboardKey.bracketRight) {
+      final target = key == LogicalKeyboardKey.bracketLeft
+          ? _prevChapterOf(_series!, _currentChapter!)
+          : _nextChapterOf(_series!, _currentChapter!);
+      if (target != null) _switchToChapter(target);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.keyV) {
+      _toggleScrollMode();
+      return true;
+    }
+    if (key == LogicalKeyboardKey.keyF) {
+      _toggleFullscreen();
+      return true;
+    }
+    if (key == LogicalKeyboardKey.keyH) {
+      _toggleHud();
+      return true;
+    }
+    if (key == LogicalKeyboardKey.slash && shift || key == LogicalKeyboardKey.question) {
+      _showShortcutsSheet();
+      return true;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      // Trình duyệt tự thoát toàn màn hình khi nhấn Esc; chỉ rời trình đọc khi không ở toàn màn hình.
+      if (_isFullscreen) {
+        setState(() => _isFullscreen = false);
+        platformExitFullscreen();
+      } else {
+        context.popOrGo('/series/${widget.seriesId}');
+      }
+      return true;
+    }
+    return false;
+  }
+
+  bool get _hasHardwareKeyboardPlatform =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.linux;
+
+  /// Chương liền trước theo số chương (null nếu đang ở chương đầu).
+  ChapterItem? _prevChapterOf(SeriesItem series, ChapterItem current) {
+    final sorted = [...series.chapters]..sort((a, b) => a.chapterNumber.compareTo(b.chapterNumber));
+    final idx = sorted.indexWhere((c) => c.id == current.id);
+    return idx > 0 ? sorted[idx - 1] : null;
+  }
+
+  /// V: đổi giữa lật trang (theo định dạng truyện: Manga RTL, còn lại LTR) và cuộn dọc Webtoon.
+  void _toggleScrollMode() {
+    if (_readingMode == ReadingMode.webtoon) {
+      _setReadingMode(_series?.format == ComicFormat.manga ? ReadingMode.rtl : ReadingMode.ltr);
+    } else {
+      _setReadingMode(ReadingMode.webtoon);
+    }
+  }
+
+  Future<void> _toggleFullscreen() async {
+    await platformToggleFullscreen();
+    if (mounted) setState(() => _isFullscreen = !_isFullscreen);
+  }
+
+  void _showShortcutsSheet() {
+    final rows = <(String, String)>[
+      (_readingMode == ReadingMode.rtl ? '→ / ←' : '← / →', 'Lật trang'),
+      ('↑ / ↓', 'Trang trước / trang kế'),
+      ('Space', 'Trang kế (Shift: trang trước)'),
+      ('Home / End', 'Trang đầu / trang cuối'),
+      ('[ / ]', 'Chương trước / sau'),
+      ('V', 'Đổi lật trang / cuộn dọc'),
+      ('F', 'Toàn màn hình'),
+      ('H', 'Ẩn / hiện thanh công cụ'),
+      ('Esc', 'Về trang bộ truyện'),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.darkSurface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Phím tắt',
+                style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+              ),
+              const SizedBox(height: 12),
+              for (final (keys, label) in rows)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 92),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.white24),
+                        ),
+                        child: Text(
+                          keys,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: Colors.white70)),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _enableScreenLock() {
@@ -1046,6 +1230,28 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                           },
                         ),
 
+                      // Toàn màn hình (phím F) — giống trình đọc bản web.
+                      IconButton(
+                        key: const ValueKey('reader-fullscreen-button'),
+                        icon: Icon(
+                          _isFullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                          size: 22,
+                        ),
+                        color: hudTextColor,
+                        tooltip: _isFullscreen ? 'Thoát toàn màn hình (F)' : 'Toàn màn hình (F)',
+                        onPressed: _toggleFullscreen,
+                      ),
+
+                      // Bảng phím tắt (?) — chỉ khi có bàn phím: Web / Desktop.
+                      if (_hasHardwareKeyboardPlatform)
+                        IconButton(
+                          key: const ValueKey('reader-shortcuts-button'),
+                          icon: const Icon(Icons.keyboard_rounded, size: 20),
+                          color: hudTextColor,
+                          tooltip: 'Phím tắt (?)',
+                          onPressed: _showShortcutsSheet,
+                        ),
+
                       // Lock Screen Button (Chống bấm nhầm & Cố định xoay)
                       IconButton(
                         icon: const Icon(Icons.lock_outline_rounded, size: 20),
@@ -1104,8 +1310,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // Theme switchers: Đêm / Giấy Cổ / Sáng & Nút Khóa màn hình
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      // (Wrap: màn hình hẹp tự xuống dòng thay vì tràn phải)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        runSpacing: 6,
                         children: [
                           ...ReaderThemeMode.values.map((theme) {
                             final isSelected = _themeMode == theme;
@@ -1125,6 +1333,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                                     ),
                                   ),
                                   child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Container(
                                         width: 8,
@@ -1162,6 +1371,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                                   border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
                                 ),
                                 child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(Icons.lock_outline_rounded, size: 12, color: AppColors.primary),
                                     const SizedBox(width: 4),
@@ -1343,6 +1553,20 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               ),
             ),
 
+          // Thẻ "Hết chương" ở trang cuối — giống màn kết thúc chương của trình đọc bản web.
+          if (_autoNextTarget == null &&
+              !_isScreenLocked &&
+              currentChapter.pages.isNotEmpty &&
+              _currentPage >= currentChapter.pages.length &&
+              _endCardDismissedFor != currentChapter.id)
+            Positioned(
+              key: const ValueKey('end-of-chapter-card'),
+              left: 16,
+              right: 16,
+              top: MediaQuery.of(context).size.height * 0.42,
+              child: _buildEndOfChapterCard(series, currentChapter),
+            ),
+
           // FLOATING LOCK PILL: Hiển thị khi đang khóa màn hình (Giữ 2s hoặc nhấn đúp để mở)
           if (_isScreenLocked)
             Positioned(
@@ -1403,6 +1627,83 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEndOfChapterCard(SeriesItem series, ChapterItem currentChapter) {
+    final next = _nextChapterOf(series, currentChapter);
+    final following = PreferencesService.isFollowing(series.id);
+    return Material(
+      color: AppColors.darkSurface.withValues(alpha: 0.96),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 6, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.flag_rounded, color: AppColors.primary, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Hết chương ${currentChapter.numberLabel}',
+                    style: GoogleFonts.plusJakartaSans(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Đóng',
+                  icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white70),
+                  onPressed: () => setState(() => _endCardDismissedFor = currentChapter.id),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: next != null
+                  ? ElevatedButton.icon(
+                      key: const ValueKey('end-card-next'),
+                      onPressed: () => _switchToChapter(next),
+                      icon: Icon(_isChapterUnlocked(next) ? Icons.skip_next_rounded : Icons.lock_rounded, size: 18),
+                      label: Text('Đọc tiếp Chương ${next.numberLabel}'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Bạn đã đọc tới chương mới nhất. Theo dõi bộ truyện để nhận thông báo chương mới.',
+                          style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12.5, height: 1.4),
+                        ),
+                        if (!following && !_isOfflinePackage) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            key: const ValueKey('end-card-follow'),
+                            onPressed: () async {
+                              await PreferencesService.toggleFollow(series.id);
+                              if (mounted) setState(() {});
+                            },
+                            icon: const Icon(Icons.notifications_active_rounded, size: 16),
+                            label: const Text('Theo dõi bộ truyện'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              side: const BorderSide(color: AppColors.primary),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -9,8 +9,11 @@ import '../../providers/catalog_providers.dart';
 import '../../services/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/wallet_chip.dart';
+import 'ranking_page.dart';
 import 'series_grid_page.dart';
+import 'updates_by_day_page.dart';
 
 /// Trang chủ: banner truyện nổi bật full-bleed, popup giới thiệu truyện mới, các hàng bìa lớn cuộn ngang,
 /// thể loại dạng ảnh tròn, khối "Đề xuất" nổi bật và hàng "Truyện mới".
@@ -94,7 +97,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                 hasScrollBody: false,
                 child: Center(
                   child: catalog.isLoading && items == null
-                      ? const CircularProgressIndicator(color: ForgeColors.accent)
+                      ? const HomeSkeleton()
                       : catalog.hasError && items == null
                       ? ForgeEmptyState(
                           icon: Icons.cloud_off_rounded,
@@ -131,7 +134,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           'Phổ biến',
           sections.byViews,
           sections,
-          onMore: () => _openGrid('Phổ biến', sections.byViews, sections),
+          // Giống tab "Xếp hạng" bản web: lượt đọc Ngày / Tuần / Tháng.
+          onMore: () => RankingPage.open(context),
         ),
       ),
       SliverToBoxAdapter(
@@ -139,7 +143,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           'Mới cập nhật',
           sections.recentlyUpdated,
           sections,
-          onMore: () => _openGrid('Mới cập nhật', sections.recentlyUpdated, sections),
+          // Giống tab "Mới cập nhật" bản web: nhóm theo ngày ra chương.
+          onMore: () => UpdatesByDayPage.open(context),
         ),
       ),
       if (genres.isNotEmpty)
@@ -155,10 +160,14 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
                   scrollDirection: Axis.horizontal,
                   itemCount: genres.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) => GenreAvatar(
-                    genre: genres[i].genre,
-                    cover: genres[i].series.first,
-                    onTap: () => _openGrid(genreLabel(genres[i].genre), genres[i].series, sections),
+                  itemBuilder: (_, i) => FadeSlideIn(
+                    index: i,
+                    horizontal: true,
+                    child: GenreAvatar(
+                      genre: genres[i].genre,
+                      cover: genres[i].series.first,
+                      onTap: () => _openGrid(genreLabel(genres[i].genre), genres[i].series, sections),
+                    ),
                   ),
                 ),
               ),
@@ -195,12 +204,16 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             scrollDirection: Axis.horizontal,
             itemCount: list.length.clamp(0, 12),
             separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, i) => CoverTitleCard(
-              series: list[i],
-              isNew: sections.isNew(list[i]),
-              isUpdated: sections.isUpdated(list[i]),
-              pillLabel: '${list[i].totalChapters} chương',
-              onTap: () => _openSeries(list[i]),
+            itemBuilder: (context, i) => FadeSlideIn(
+              index: i,
+              horizontal: true,
+              child: CoverTitleCard(
+                series: list[i],
+                isNew: sections.isNew(list[i]),
+                isUpdated: sections.isUpdated(list[i]),
+                pillLabel: '${list[i].totalChapters} chương',
+                onTap: () => _openSeries(list[i]),
+              ),
             ),
           ),
         ),

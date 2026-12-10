@@ -138,7 +138,8 @@ class AuthInterceptor extends QueuedInterceptor {
     options.headers['X-Requested-With'] = 'XMLHttpRequest';
 
     // 2. Nhận diện thiết bị: Gửi User-Agent rõ ràng theo hệ điều hành
-    options.headers['User-Agent'] = ApiClient.getUserAgent();
+    // Trình duyệt cấm đặt User-Agent (Refused to set unsafe header) → chỉ gửi trên app native.
+    if (!kIsWeb) options.headers['User-Agent'] = ApiClient.getUserAgent();
 
     // 3. Cập nhật baseUrl động nếu có cấu hình tuỳ chỉnh
     options.baseUrl = ApiConfig.baseUrl;
@@ -225,7 +226,7 @@ class AuthInterceptor extends QueuedInterceptor {
           final retryOptions = err.requestOptions;
           retryOptions.extra['is_retry'] = true;
           retryOptions.headers['X-Requested-With'] = 'XMLHttpRequest';
-          retryOptions.headers['User-Agent'] = ApiClient.getUserAgent();
+          if (!kIsWeb) retryOptions.headers['User-Agent'] = ApiClient.getUserAgent();
 
           final retryResponse = await dio.fetch(retryOptions);
           return handler.resolve(retryResponse);
@@ -256,19 +257,21 @@ class AuthInterceptor extends QueuedInterceptor {
           Dio(
             BaseOptions(
               baseUrl: ApiConfig.baseUrl,
+              // Web: gửi/nhận cookie phiên pf_access / pf_refresh qua CORS như panelforge-fe (withCredentials: true).
+              extra: kIsWeb ? const {'withCredentials': true} : null,
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 15),
               headers: {
                 'Accept': 'application/json',
                 'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
-                'User-Agent': ApiClient.getUserAgent(),
+                if (!kIsWeb) 'User-Agent': ApiClient.getUserAgent(),
               },
             ),
           );
 
       // Đính kèm cùng CookieJar để tự động gửi cookie pf_refresh và lưu lại pf_access mới
-      if (!refreshDio.interceptors.any((i) => i is CookieManager)) {
+      if (!kIsWeb && !refreshDio.interceptors.any((i) => i is CookieManager)) {
         refreshDio.interceptors.add(CookieManager(cookieJar));
       }
 
@@ -380,19 +383,24 @@ class ApiClient {
       _dio = Dio(
         BaseOptions(
           baseUrl: ApiConfig.baseUrl,
+          // Web: gửi/nhận cookie phiên pf_access / pf_refresh qua CORS như panelforge-fe (withCredentials: true).
+          extra: kIsWeb ? const {'withCredentials': true} : null,
           connectTimeout: const Duration(seconds: 15),
           receiveTimeout: const Duration(seconds: 15),
           headers: {
             'Accept': 'application/json',
             'Content-Type': 'application/json',
             'X-Requested-With': 'XMLHttpRequest',
-            'User-Agent': getUserAgent(),
+            if (!kIsWeb) 'User-Agent': getUserAgent(),
           },
         ),
       );
 
-      // Thêm CookieManager tự động xử lý cookie pf_access, pf_refresh, pf_2fa
-      _dio.interceptors.add(CookieManager(_cookieJarInstance));
+      // Thêm CookieManager tự động xử lý cookie pf_access, pf_refresh, pf_2fa.
+      // Web: trình duyệt tự quản lý cookie, dio_cookie_manager không hỗ trợ (assert !kIsWeb).
+      if (!kIsWeb) {
+        _dio.interceptors.add(CookieManager(_cookieJarInstance));
+      }
 
       // Thêm AuthInterceptor xử lý CSRF, 429 và Silent Refresh 401
       _dio.interceptors.add(

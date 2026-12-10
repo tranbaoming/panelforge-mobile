@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/connectivity_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/motion.dart';
 
 /// Thanh điều hướng dưới cùng: 5 tab biểu tượng + nhãn, tab đang mở có nền "viên thuốc" cam nhạt.
 /// Thứ tự tab khớp thứ tự `StatefulShellBranch` trong `app_router.dart`.
@@ -35,7 +36,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
       body: Column(
         children: [
           if (isOffline) const _OfflineBanner(),
-          Expanded(child: navigationShell),
+          Expanded(child: _TabFade(index: current, child: navigationShell)),
         ],
       ),
       bottomNavigationBar: Container(
@@ -139,31 +140,87 @@ class _NavItem extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 56,
+          duration: ForgeMotion.short,
+          curve: ForgeMotion.enterCurve,
+          width: active ? 56 : 40,
           height: 30,
           decoration: BoxDecoration(
             color: active ? ForgeColors.accentSoft : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Icon(icon, size: 23, color: color),
+          child: AnimatedScale(
+            scale: active ? 1.08 : 1,
+            duration: ForgeMotion.short,
+            curve: Curves.easeOutBack,
+            child: AnimatedSwitcher(
+              duration: ForgeMotion.short,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(anim), child: child),
+              ),
+              child: Icon(icon, key: ValueKey(icon), size: 23, color: color),
+            ),
+          ),
         ),
         const SizedBox(height: 4),
         // Màn hình hẹp (< 360dp): thu nhỏ nhãn thay vì cắt chữ.
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
+          child: AnimatedDefaultTextStyle(
+            duration: ForgeMotion.short,
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,
               fontWeight: active ? FontWeight.w800 : FontWeight.w600,
               color: color,
             ),
+            child: Text(label, maxLines: 1, softWrap: false),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Đổi tab: nội dung tab mới hiện dần + trượt nhẹ lên. Giữ nguyên trạng thái tab (không dựng lại navigationShell).
+class _TabFade extends StatefulWidget {
+  final int index;
+  final Widget child;
+  const _TabFade({required this.index, required this.child});
+
+  @override
+  State<_TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: ForgeMotion.short,
+    value: 1,
+  );
+  late final Animation<double> _curve = CurvedAnimation(parent: _controller, curve: ForgeMotion.enterCurve);
+
+  @override
+  void didUpdateWidget(covariant _TabFade oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index && !ForgeMotion.reduced(context)) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curve,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.015), end: Offset.zero).animate(_curve),
+        child: widget.child,
+      ),
     );
   }
 }

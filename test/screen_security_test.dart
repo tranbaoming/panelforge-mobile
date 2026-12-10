@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -191,6 +192,42 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(dismissed, isTrue);
+    });
+  });
+
+  group('Nền tảng không có native channel (Web / Desktop / Android events)', () {
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    test('Desktop: không gọi setSecureFlag (tránh MissingPluginException)', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final calls = <MethodCall>[];
+      const channel = MethodChannel('com.panelforge/screen_security');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return true;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+      });
+
+      expect(ScreenSecurityService.hasNativeChannel, isFalse);
+      await ScreenSecurityService.enableNativeProtection();
+      await ScreenSecurityService.disableNativeProtection();
+      expect(await ScreenSecurityService.isScreenCaptured(), isFalse);
+      expect(calls, isEmpty);
+    });
+
+    test('Android: luồng sự kiện rỗng, không lắng nghe EventChannel chỉ có trên iOS', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(ScreenSecurityService.hasNativeChannel, isTrue);
+      expect(ScreenSecurityService.hasNativeEvents, isFalse);
+      final events = await ScreenSecurityService.securityEvents.toList();
+      expect(events, isEmpty);
+    });
+
+    test('iOS: có luồng sự kiện native', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      expect(ScreenSecurityService.hasNativeEvents, isTrue);
     });
   });
 }

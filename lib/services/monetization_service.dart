@@ -36,10 +36,16 @@ class MonetizationService {
     required String chapterId,
     String? seriesId,
     String? language,
+    int? expectedPriceVnd,
   }) async {
     final response = await _client.post(
       '/api/wallet/unlock-chapter',
-      data: UnlockChapterRequest(chapterId: chapterId, seriesId: seriesId, language: language).toJson(),
+      data: UnlockChapterRequest(
+        chapterId: chapterId,
+        seriesId: seriesId,
+        language: language,
+        expectedPriceVnd: expectedPriceVnd,
+      ).toJson(),
     );
     final resp = UnlockChapterResponse.fromJson(response.data as Map<String, dynamic>);
     if (!resp.success) {
@@ -229,11 +235,18 @@ class WalletNotifier extends Notifier<AsyncValue<UserWalletDto>> {
   }
 
   /// Mở khóa chương bằng số dư Ví (hoặc VIP).
-  Future<UnlockChapterResponse> unlockChapter(String chapterId, {String? seriesId, String? language}) async {
+  /// [expectedPriceVnd]: giá đang hiển thị — server từ chối (409 PRICE_CHANGED) nếu Studio vừa đổi giá, như bản web.
+  Future<UnlockChapterResponse> unlockChapter(
+    String chapterId, {
+    String? seriesId,
+    String? language,
+    int? expectedPriceVnd,
+  }) async {
     final response = await _service.unlockChapterWithWallet(
       chapterId: chapterId,
       seriesId: seriesId,
       language: language,
+      expectedPriceVnd: expectedPriceVnd,
     );
     final editionKey = ChapterEntitlement.editionKey(chapterId, language);
     final current = state.asData?.value;
