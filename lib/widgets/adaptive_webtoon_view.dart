@@ -181,7 +181,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
           if (index == pages.length) {
             return Center(
               child: Container(
-                constraints: const BoxConstraints(maxWidth: 800),
+                constraints: const BoxConstraints(maxWidth: 576),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: widget.chapterEnd,
               ),
@@ -192,7 +192,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
 
           return Container(
             margin: EdgeInsets.only(
-              bottom: isLast ? 40.0 : widget.tileSpacing,
+              bottom: isLast ? 0 : widget.tileSpacing,
             ),
             child: Center(
               child: Container(
@@ -254,4 +254,3 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
     );
   }
 }
-

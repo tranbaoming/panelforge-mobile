@@ -89,20 +89,23 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
   @override
   Widget build(BuildContext context) {
     final soft = widget.textColor.withValues(alpha: 0.6);
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: Text(
-            _count > 0 ? 'Chương này: ${_average.toStringAsFixed(1)} ★ ($_count)' : 'Đánh giá chương này',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: widget.textColor),
+        Text(
+          _count > 0
+              ? 'Chương này: ${_average.toStringAsFixed(1)} ★ ($_count)'
+              : 'Đánh giá chương này',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: widget.textColor,
           ),
         ),
         Semantics(
           label: 'Đánh giá chương của bạn',
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Wrap(
+            alignment: WrapAlignment.center,
             children: List.generate(5, (i) {
               final stars = i + 1;
               final filled = (_mine ?? 0) >= stars;
