@@ -132,7 +132,9 @@ void main() {
     expect(catalog.recordedViews, ['ch-1']);
     expect(_page(tester), 1);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.bracketRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mở khóa Chương 2'));
     await tester.pumpAndSettle();
 
     expect(catalog.readRequests, ['ch-1', 'ch-2']);
@@ -188,7 +190,15 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.end);
       await tester.pumpAndSettle();
       expect(find.text('Hết chương 1'), findsOneWidget);
+      expect(find.text('Danh sách chương'), findsOneWidget);
 
+      await tester.tap(find.text('Đọc lại'));
+      await tester.pumpAndSettle();
+      expect(_page(tester), 1);
+      expect(find.byKey(const ValueKey('end-of-chapter-card')), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('end-card-next')));
       await tester.pumpAndSettle();
       expect(catalog.readRequests.last, 'ch-2');

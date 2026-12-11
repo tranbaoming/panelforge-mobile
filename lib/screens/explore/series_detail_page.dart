@@ -870,11 +870,16 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
     ),
   );
 
-  /// Nút đọc dính đáy, full-width: "Bắt đầu đọc" hoặc "Đọc tiếp • Chương N".
+  /// Nút đọc dính đáy hiển thị chương đích và trang đã lưu.
   Widget _buildStickyBar(SeriesItem series, List<ChapterItem> ascending, ChapterItem? lastRead) {
     final target = lastRead ?? (ascending.isEmpty ? null : ascending.first);
     final history = lastRead == null ? null : PreferencesService.getReadingHistoryFor(series.id);
-    final pageSuffix = (history != null && history.lastPageNumber > 1) ? ' (Trang ${history.lastPageNumber})' : '';
+    final pageSuffix = history != null && history.lastPageNumber > 1 ? ', trang ${history.lastPageNumber}' : '';
+    final label = switch (target) {
+      null => 'Chưa có chương',
+      _ when lastRead != null => 'Đọc tiếp · Chương ${target.numberLabel}$pageSuffix',
+      _ => 'Đọc từ Chương ${target.numberLabel}',
+    };
     return Container(
       color: ForgeColors.bg,
       child: SafeArea(
@@ -892,9 +897,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 textStyle: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800),
               ),
-              child: Text(
-                lastRead != null ? 'Đọc tiếp • Chương ${lastRead.numberLabel}$pageSuffix' : 'Bắt đầu đọc',
-              ),
+              child: Text(label, textAlign: TextAlign.center),
             ),
           ),
         ),

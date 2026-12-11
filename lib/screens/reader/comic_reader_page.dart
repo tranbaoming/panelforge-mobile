@@ -153,6 +153,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     return (idx >= 0 && idx < sorted.length - 1) ? sorted[idx + 1] : null;
   }
 
+  String _languageForChapter(ChapterItem chapter) => resolveReaderLanguage(
+    published: chapter.languages.map((option) => option.language).toList(),
+    preferred: _preferredLanguage,
+    original: _originalLanguage,
+  );
+
   /// Tới trang cuối → đếm ngược rồi sang chương sau. Không tự mở chương còn khóa (tránh bất ngờ trừ tiền / paywall).
   void _maybeScheduleAutoNext(SeriesItem series, ChapterItem current, int page) {
     final atEnd = current.pages.isNotEmpty && page >= current.pages.length;
@@ -162,7 +168,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     }
     if (!_autoNext || _autoNextTimer != null || _isScreenLocked) return;
     final next = _nextChapterOf(series, current);
-    if (next == null || !_isChapterUnlocked(next)) return;
+    if (next == null || !_isChapterUnlocked(next, _languageForChapter(next))) return;
     setState(() => _autoNextTarget = next);
     _autoNextTimer = Timer(autoNextDelay, () {
       _autoNextTimer = null;
@@ -664,12 +670,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   }) async {
     var languages = targetChapter.languages;
     // Bản ưu tiên chưa phát hành thì đọc bản gốc của Series, gốc cũng chưa có thì bản đầu tiên đã phát hành.
-    var activeLanguage = edition ??
-        resolveReaderLanguage(
-          published: languages.map((o) => o.language).toList(),
-          preferred: _preferredLanguage,
-          original: _originalLanguage,
-        );
+    var activeLanguage = edition ?? _languageForChapter(targetChapter);
     try {
       final chId = targetChapter.id;
       ChapterItem currentChapter = targetChapter;
@@ -863,6 +864,150 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   Future<void> _onSelectChapter(ChapterItem chapter) async {
     Navigator.of(context).pop(); // Close drawer
     await _switchToChapter(chapter);
+  }
+
+  void _showReadingSettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: 0.8,
+        child: StatefulBuilder(
+          builder: (context, updateSheet) => ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            children: [
+              Text('Cài đặt đọc', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              const Text('Chế độ đọc'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final mode in ReadingMode.values)
+                    ChoiceChip(
+                      label: Text(mode.title),
+                      selected: mode == _readingMode,
+                      onSelected: (_) => updateSheet(() => _setReadingMode(mode)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text('Màu nền'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final theme in ReaderThemeMode.values)
+                    ChoiceChip(
+                      label: Text(theme.label),
+                      selected: theme == _themeMode,
+                      onSelected: (_) => updateSheet(() => _setTheme(theme)),
+                    ),
+                ],
+              ),
+              if (_chapterLanguages.length > 1 && !_isOfflinePackage)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ấn bản ngôn ngữ'),
+                  trailing: EditionLanguageMenu(
+                    current: _activeLanguage,
+                    options: _chapterLanguages,
+                    onSelected: (language) {
+                      Navigator.of(context).pop();
+                      _changeEdition(language);
+                    },
+                  ),
+                ),
+              if (_loadedPackage case final package? when package.availableLanguages.isNotEmpty)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Bản dịch ngôn ngữ'),
+                  trailing: DropdownButton<String>(
+                    value: _selectedLanguage,
+                    items: [
+                      for (final language in package.availableLanguages)
+                        DropdownMenuItem(value: language, child: Text(language.toUpperCase())),
+                    ],
+                    onChanged: (language) => updateSheet(() => setState(() => _selectedLanguage = language)),
+                  ),
+                ),
+              if (_readingMode == ReadingMode.webtoon) ...[
+                const SizedBox(height: 8),
+                const Text('Khoảng cách khung'),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final spacing in [0.0, 8.0, 16.0, 24.0])
+                      ChoiceChip(
+                        label: Text('${spacing.toInt()} px'),
+                        selected: _webtoonTileSpacing == spacing,
+                        onSelected: (_) => updateSheet(() => setState(() => _webtoonTileSpacing = spacing)),
+                      ),
+                  ],
+                ),
+              ] else
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Đọc từng khung tranh'),
+                  value: _isGuidedPanelMode,
+                  onChanged: (enabled) => updateSheet(() => setState(() => _isGuidedPanelMode = enabled)),
+                ),
+              const SizedBox(height: 8),
+              Text('Độ sáng · ${(_seriesSettings.brightness * 100).round()}%'),
+              Slider(
+                key: const ValueKey('reader-brightness'),
+                value: _seriesSettings.brightness,
+                min: 0.2,
+                max: 1,
+                semanticFormatterCallback: (value) => 'Độ sáng ${(value * 100).round()}%',
+                onChanged: (value) => updateSheet(() => _setBrightness(value)),
+              ),
+              SwitchListTile(
+                key: const ValueKey('reader-auto-next'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Tự sang chương'),
+                value: _autoNext,
+                onChanged: (enabled) => updateSheet(() {
+                  setState(() => _autoNext = enabled);
+                  PreferencesService.setAutoNextChapter(enabled);
+                  if (!enabled) _cancelAutoNext();
+                }),
+              ),
+              ListTile(
+                key: const ValueKey('reader-fullscreen-button'),
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(_isFullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded),
+                title: Text(_isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _toggleFullscreen();
+                },
+              ),
+              if (_hasHardwareKeyboardPlatform)
+                ListTile(
+                  key: const ValueKey('reader-shortcuts-button'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.keyboard_rounded),
+                  title: const Text('Phím tắt'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _showShortcutsSheet();
+                  },
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.lock_outline_rounded),
+                title: const Text('Khóa thao tác màn hình'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _enableScreenLock();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1101,7 +1246,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                               ],
                             ),
                             Text(
-                              currentChapter.title,
+                              'Chương ${currentChapter.numberLabel} · ${currentChapter.title}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.plusJakartaSans(
@@ -1113,180 +1258,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                         ),
                       ),
 
-                      // Bản phát hành theo ngôn ngữ (ảnh trang riêng, mua theo từng ngôn ngữ)
-                      if (_chapterLanguages.length > 1 && !_isOfflinePackage)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: EditionLanguageMenu(
-                            current: _activeLanguage,
-                            options: _chapterLanguages,
-                            onSelected: _changeEdition,
-                          ),
-                        ),
-
-                      // Language Switcher (Dịch đa ngôn ngữ nếu có trong Comic Package)
-                      if (_loadedPackage != null && _loadedPackage!.availableLanguages.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: PopupMenuButton<String>(
-                            initialValue: _selectedLanguage,
-                            tooltip: 'Bản dịch ngôn ngữ',
-                            icon: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.translate_rounded, size: 14, color: AppColors.primary),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    _selectedLanguage?.toUpperCase() ?? 'GỐC',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            onSelected: (lang) {
-                              setState(() => _selectedLanguage = lang);
-                            },
-                            itemBuilder: (context) => _loadedPackage!.availableLanguages.map((lang) {
-                              final isSelected = _selectedLanguage == lang;
-                              return PopupMenuItem<String>(
-                                value: lang,
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                                      size: 16,
-                                      color: isSelected ? AppColors.primary : Colors.grey,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      lang.toUpperCase(),
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 13,
-                                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-
-                      // Reading Mode Popup
-                      PopupMenuButton<ReadingMode>(
-                        initialValue: _readingMode,
-                        tooltip: 'Chế độ đọc',
-                        icon: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.swap_horiz_rounded, size: 14, color: AppColors.primary),
-                              const SizedBox(width: 4),
-                              Text(
-                                _readingMode == ReadingMode.ltr
-                                    ? 'LTR'
-                                    : _readingMode == ReadingMode.rtl
-                                    ? 'RTL'
-                                    : 'CUỘN',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        onSelected: _setReadingMode,
-                        itemBuilder: (context) => ReadingMode.values.map((mode) {
-                          return PopupMenuItem<ReadingMode>(
-                            value: mode,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  mode == _readingMode ? Icons.check_circle_rounded : Icons.circle_outlined,
-                                  size: 16,
-                                  color: mode == _readingMode ? AppColors.primary : Colors.grey,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(mode.title, style: GoogleFonts.plusJakartaSans(fontSize: 13)),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                      ),
-
-                      // Guided Panel Mode Toggle Button
-                      if (_readingMode != ReadingMode.webtoon)
-                        IconButton(
-                          icon: Icon(
-                            _isGuidedPanelMode ? Icons.crop_free_rounded : Icons.crop_square_rounded,
-                            size: 20,
-                            color: _isGuidedPanelMode ? AppColors.primary : hudTextColor,
-                          ),
-                          tooltip: _isGuidedPanelMode
-                              ? 'Tắt đọc từng khung tranh'
-                              : 'Bật đọc từng khung tranh (Guided Panel Mode)',
-                          onPressed: () {
-                            setState(() {
-                              _isGuidedPanelMode = !_isGuidedPanelMode;
-                            });
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  _isGuidedPanelMode
-                                      ? 'Đã bật chế độ đọc từng khung tranh (Guided Panel Mode)'
-                                      : 'Đã chuyển về chế độ đọc trang toàn cảnh',
-                                ),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
-                        ),
-
-                      // Toàn màn hình (phím F) — giống trình đọc bản web.
                       IconButton(
-                        key: const ValueKey('reader-fullscreen-button'),
-                        icon: Icon(
-                          _isFullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
-                          size: 22,
-                        ),
+                        icon: const Icon(Icons.tune_rounded, size: 22),
                         color: hudTextColor,
-                        tooltip: _isFullscreen ? 'Thoát toàn màn hình (F)' : 'Toàn màn hình (F)',
-                        onPressed: _toggleFullscreen,
-                      ),
-
-                      // Bảng phím tắt (?) — chỉ khi có bàn phím: Web / Desktop.
-                      if (_hasHardwareKeyboardPlatform)
-                        IconButton(
-                          key: const ValueKey('reader-shortcuts-button'),
-                          icon: const Icon(Icons.keyboard_rounded, size: 20),
-                          color: hudTextColor,
-                          tooltip: 'Phím tắt (?)',
-                          onPressed: _showShortcutsSheet,
-                        ),
-
-                      // Lock Screen Button (Chống bấm nhầm & Cố định xoay)
-                      IconButton(
-                        icon: const Icon(Icons.lock_outline_rounded, size: 20),
-                        color: hudTextColor,
-                        tooltip: 'Khóa màn hình (Chống bấm nhầm & Cố định xoay)',
-                        onPressed: _enableScreenLock,
+                        tooltip: 'Cài đặt đọc',
+                        onPressed: _showReadingSettings,
                       ),
 
                       // Table of Contents Drawer Button
@@ -1338,175 +1314,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Theme switchers: Đêm / Giấy Cổ / Sáng & Nút Khóa màn hình
-                      // (Wrap: màn hình hẹp tự xuống dòng thay vì tràn phải)
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        runSpacing: 6,
-                        children: [
-                          ...ReaderThemeMode.values.map((theme) {
-                            final isSelected = _themeMode == theme;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4),
-                              child: InkWell(
-                                onTap: () => _setTheme(theme),
-                                borderRadius: BorderRadius.circular(16),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: Color(theme.bgColor),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: isSelected ? AppColors.primary : AppColors.darkBorder,
-                                      width: isSelected ? 2.0 : 1.0,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: BoxDecoration(
-                                          color: isSelected ? AppColors.primary : Colors.transparent,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        theme.label,
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
-                                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                                          color: Color(theme.textColor),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          }),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: InkWell(
-                              onTap: _enableScreenLock,
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.lock_outline_rounded, size: 12, color: AppColors.primary),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Khóa',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Cài đặt khoảng cách khung tranh Webtoon (Adaptive Webtoon Spacing)
-                      if (_readingMode == ReadingMode.webtoon) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Khoảng cách khung:',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                color: hudTextColor.withValues(alpha: 0.7),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            ...[0.0, 8.0, 16.0, 24.0].map((spacing) {
-                              final isSelected = _webtoonTileSpacing == spacing;
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 3),
-                                child: InkWell(
-                                  onTap: () => setState(() => _webtoonTileSpacing = spacing),
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: isSelected ? AppColors.primary : AppColors.darkCard,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: isSelected ? AppColors.primary : AppColors.darkBorder),
-                                    ),
-                                    child: Text(
-                                      '${spacing.toInt()}px',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 10,
-                                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                                        color: isSelected ? Colors.white : AppColors.darkTextSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }),
-                          ],
-                        ),
-                      ],
-
-                      // Độ sáng (riêng cho bộ này) + tự sang chương sau.
-                      Row(
-                        children: [
-                          Icon(Icons.brightness_low_rounded, size: 18, color: hudTextColor.withValues(alpha: 0.7)),
-                          Expanded(
-                            child: Slider(
-                              key: const ValueKey('reader-brightness'),
-                              value: _seriesSettings.brightness,
-                              min: 0.2,
-                              max: 1.0,
-                              activeColor: AppColors.primary,
-                              label: 'Độ sáng',
-                              semanticFormatterCallback: (v) => 'Độ sáng ${(v * 100).round()}%',
-                              onChanged: _setBrightness,
-                            ),
-                          ),
-                          Icon(Icons.brightness_high_rounded, size: 18, color: hudTextColor.withValues(alpha: 0.7)),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Tự sang chương',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: hudTextColor,
-                            ),
-                          ),
-                          Switch(
-                            key: const ValueKey('reader-auto-next'),
-                            value: _autoNext,
-                            activeThumbColor: Colors.white,
-                            activeTrackColor: AppColors.primary,
-                            onChanged: (v) {
-                              setState(() => _autoNext = v);
-                              PreferencesService.setAutoNextChapter(v);
-                              if (!v) _cancelAutoNext();
-                            },
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 4),
-
                       // INTERACTIVE SCRUBBER WITH TANGERINE CITRUS THEME
                       InteractiveScrubber(
                         currentPage: _currentPage,
@@ -1592,8 +1399,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               key: const ValueKey('end-of-chapter-card'),
               left: 16,
               right: 16,
-              top: MediaQuery.of(context).size.height * 0.42,
-              child: _buildEndOfChapterCard(series, currentChapter),
+              top: MediaQuery.sizeOf(context).height * 0.36,
+              bottom: MediaQuery.paddingOf(context).bottom + 16,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SingleChildScrollView(child: _buildEndOfChapterCard(series, currentChapter)),
+              ),
             ),
 
           // FLOATING LOCK PILL: Hiển thị khi đang khóa màn hình (Giữ 2s hoặc nhấn đúp để mở)
@@ -1662,6 +1473,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   Widget _buildEndOfChapterCard(SeriesItem series, ChapterItem currentChapter) {
     final next = _nextChapterOf(series, currentChapter);
+    final nextIsReadable = next != null && _isChapterUnlocked(next, _languageForChapter(next));
     final following = PreferencesService.isFollowing(series.id);
     return Material(
       color: AppColors.darkSurface.withValues(alpha: 0.96),
@@ -1695,8 +1507,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                   ? ElevatedButton.icon(
                       key: const ValueKey('end-card-next'),
                       onPressed: () => _switchToChapter(next),
-                      icon: Icon(_isChapterUnlocked(next) ? Icons.skip_next_rounded : Icons.lock_rounded, size: 18),
-                      label: Text('Đọc tiếp Chương ${next.numberLabel}'),
+                      icon: Icon(nextIsReadable ? Icons.skip_next_rounded : Icons.lock_rounded, size: 18),
+                      label: Text('${nextIsReadable ? 'Đọc tiếp' : 'Mở khóa'} Chương ${next.numberLabel}'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
@@ -1730,6 +1542,24 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                         ],
                       ],
                     ),
+            ),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+                  child: const Text('Danh sách chương'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    _cancelAutoNext();
+                    setState(() => _endCardDismissedFor = currentChapter.pages.length == 1 ? currentChapter.id : null);
+                    _readerSwitcherKey.currentState?.jumpToPage(1);
+                  },
+                  child: const Text('Đọc lại'),
+                ),
+              ],
             ),
           ],
         ),
@@ -1848,6 +1678,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final priceVnd = currentChapter.priceVnd;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppColors.darkBg,
       endDrawer: _buildTableOfContentsDrawer(series, currentChapter),
       appBar: AppBar(
