@@ -1,12 +1,22 @@
 import '../services/api_config.dart';
 import 'comic_package_models.dart';
 
-/// Hướng đọc chuẩn theo backend ReadingDirection
+/// Cách trình đọc hiển thị chương. Backend tách hướng sản xuất (readingDirection: trái/phải)
+/// khỏi kiểu hiển thị (readerLayout: Paged | VerticalScroll); ở mobile, VerticalScroll hiện thành [vertical].
 enum ApiReadingDirection {
   rightToLeft,
   leftToRight,
   vertical;
 
+  static ApiReadingDirection fromJson(Map<String, dynamic> json) {
+    final layout = json['readerLayout'];
+    if ((layout is String && layout.toLowerCase() == 'verticalscroll') || layout == 1) {
+      return ApiReadingDirection.vertical;
+    }
+    return fromDynamic(json['readingDirection']);
+  }
+
+  /// Nhận cả giá trị cũ 'Vertical' (cache, gói offline tải trước khi tách hướng/hiển thị).
   static ApiReadingDirection fromDynamic(dynamic val) {
     if (val is int) {
       if (val == 0) return ApiReadingDirection.rightToLeft;
@@ -30,16 +40,11 @@ enum ApiReadingDirection {
     return ApiReadingDirection.rightToLeft;
   }
 
-  String get apiValue {
-    switch (this) {
-      case ApiReadingDirection.rightToLeft:
-        return 'RightToLeft';
-      case ApiReadingDirection.leftToRight:
-        return 'LeftToRight';
-      case ApiReadingDirection.vertical:
-        return 'Vertical';
-    }
-  }
+  Map<String, String> toJson() => switch (this) {
+    ApiReadingDirection.rightToLeft => {'readingDirection': 'RightToLeft', 'readerLayout': 'Paged'},
+    ApiReadingDirection.leftToRight => {'readingDirection': 'LeftToRight', 'readerLayout': 'Paged'},
+    ApiReadingDirection.vertical => {'readingDirection': 'LeftToRight', 'readerLayout': 'VerticalScroll'},
+  };
 }
 
 /// Chính sách lượt xem cho từng Tập/Chapter
@@ -226,7 +231,7 @@ class PublicSeriesDto {
       ageRating: json['ageRating']?.toString(),
       genre: json['genre']?.toString() ?? 'Khác',
       format: json['format']?.toString() ?? 'Manga',
-      readingDirection: ApiReadingDirection.fromDynamic(json['readingDirection']),
+      readingDirection: ApiReadingDirection.fromJson(json),
       studioName: json['studioName']?.toString() ?? 'PanelForge Studio',
       publishedChapterCount: (json['publishedChapterCount'] as num?)?.toInt() ?? 0,
       latestPublishedAt: json['latestPublishedAt'] != null
@@ -504,7 +509,7 @@ class PublicSeriesDetailDto {
       ageRating: json['ageRating']?.toString(),
       genre: json['genre']?.toString() ?? 'Khác',
       format: json['format']?.toString() ?? 'Manga',
-      readingDirection: ApiReadingDirection.fromDynamic(json['readingDirection']),
+      readingDirection: ApiReadingDirection.fromJson(json),
       studioName: json['studioName']?.toString() ?? 'PanelForge Studio',
       baseChapterPriceVnd: (json['baseChapterPriceVnd'] as num?)?.toInt() ?? defaultBase,
       hotChapterPriceVnd: (json['hotChapterPriceVnd'] as num?)?.toInt() ?? 5000,
@@ -645,7 +650,7 @@ class PublicChapterReadDto {
       id: json['id']?.toString() ?? '',
       seriesId: json['seriesId']?.toString() ?? '',
       seriesTitle: json['seriesTitle']?.toString() ?? '',
-      readingDirection: ApiReadingDirection.fromDynamic(json['readingDirection']),
+      readingDirection: ApiReadingDirection.fromJson(json),
       chapterNumber: numVal,
       title: json['title']?.toString(),
       publishedAt: pubAt,
@@ -671,7 +676,7 @@ class PublicChapterReadDto {
     'seriesTitle': seriesTitle,
     'language': language,
     'languages': languages.map((l) => l.toJson()).toList(),
-    'readingDirection': readingDirection.apiValue,
+    ...readingDirection.toJson(),
     'chapterNumber': chapterNumber,
     if (title != null) 'title': title,
     if (publishedAt != null) 'publishedAt': publishedAt!.toIso8601String(),
@@ -838,7 +843,7 @@ class PreviewChapterDto {
       seriesTitle: json['seriesTitle']?.toString() ?? 'Bản Thảo Độc Quyền',
       chapterNumber: (json['chapterNumber'] as num?)?.toDouble() ?? 1.0,
       chapterTitle: json['chapterTitle']?.toString(),
-      readingDirection: ApiReadingDirection.fromDynamic(json['readingDirection']),
+      readingDirection: ApiReadingDirection.fromJson(json),
       recipientEmail: json['recipientEmail']?.toString() ?? '',
       watermarkText: json['watermarkText']?.toString() ?? '',
       expiresAt: json['expiresAt'] != null
