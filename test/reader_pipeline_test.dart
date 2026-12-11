@@ -6,14 +6,37 @@ import 'package:panelforge/models/api_dtos.dart';
 import 'package:panelforge/models/comic_model.dart';
 import 'package:panelforge/models/comic_package_models.dart';
 import 'package:panelforge/providers/api_providers.dart';
+import 'package:panelforge/providers/library_sync_provider.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
+import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/catalog_service.dart';
+import 'package:panelforge/services/library_sync_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/services/read_heartbeat_tracker.dart';
 import 'package:panelforge/services/reader_image_auth.dart';
+import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
 import 'package:panelforge/widgets/edition_language_menu.dart';
 import 'package:panelforge/widgets/reading_mode_switcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _OfflineReaderAuth extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(
+    role: MobileAuthRole.reader,
+    user: AuthUser(id: 'offline-reader', email: 'reader@example.com', fullName: 'Reader', isActive: true),
+  );
+}
+
+class _TestLibraryService extends LibrarySyncService {
+  _TestLibraryService() : super(ApiClient());
+
+  @override
+  Future<ServerLibrary> merge(LocalLibrarySnapshot local) async =>
+      const ServerLibrary(readLater: {}, following: {}, favorites: {}, history: []);
+
+  @override
+  Future<void> saveProgress(ReadingHistoryEntry entry) async {}
+}
 
 class _CountingCatalogService extends CatalogService {
   int readChapterCalls = 0;
@@ -91,6 +114,9 @@ class _CountingCatalogService extends CatalogService {
   Future<void> sendReadHeartbeat(String chapterId, ReadHeartbeat beat) async {
     heartbeats.add((chapterId, beat));
   }
+
+  @override
+  Future<List<ContentLanguageDto>> getContentLanguages() async => [];
 
   @override
   Future<({double average, int count, int? mine})> getChapterRating(String chapterId) async =>
@@ -282,14 +308,18 @@ void main() {
       ));
 
       await tester.pumpWidget(ProviderScope(
-        overrides: [catalogServiceProvider.overrideWithValue(catalog), cbzPackageServiceProvider.overrideWithValue(cbz)],
+        overrides: [
+          authStateProvider.overrideWith(_OfflineReaderAuth.new),
+          librarySyncServiceProvider.overrideWithValue(_TestLibraryService()),
+          catalogServiceProvider.overrideWithValue(catalog),
+          cbzPackageServiceProvider.overrideWithValue(cbz),
+        ],
         child: const MaterialApp(home: ComicReaderPage(seriesId: 'series-offline', chapterId: 'ch-offline')),
       ));
       await tester.pumpAndSettle();
 
-      final reader = tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher));
+      final reader = tester.widget<AdaptiveWebtoonView>(find.byType(AdaptiveWebtoonView));
       expect(reader.chapter.chapterNumber, 3.5);
-      expect(reader.mode, ReadingMode.ltr);
       expect(reader.chapter.pages.single.imageUrl, endsWith('1.png'));
       expect(PreferencesService.getReadingHistoryFor('series-offline')?.seriesTitle, 'Bộ đã tải');
       expect(catalog.seriesDetailCalls, 0);
@@ -304,16 +334,20 @@ void main() {
         child: const MaterialApp(home: ComicReaderPage(seriesId: 'series-online-1', chapterId: 'ch-online-1')),
       ));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Chương 2 ›'));
+      await tester.tap(find.byTooltip('Mục lục chương'));
       await tester.pumpAndSettle();
-      final reader = find.byType(ReadingModeSwitcher);
-      tester.state<ReadingModeSwitcherState>(reader).jumpToPage(2);
+      await tester.tap(find.descendant(of: find.byType(Drawer), matching: find.textContaining('Chương 2')));
+      await tester.pumpAndSettle();
+      final reader = find.byType(AdaptiveWebtoonView);
+      tester.state<AdaptiveWebtoonViewState>(reader).jumpToPage(2);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Cài đặt đọc'));
       await tester.pumpAndSettle();
       tester.widget<EditionLanguageMenu>(find.byType(EditionLanguageMenu)).onSelected('en');
       await tester.pumpAndSettle();
 
       expect(catalog.readRequests, [('ch-online-1', 'vi'), ('ch-online-2', 'vi'), ('ch-online-2', 'en')]);
-      expect(tester.widget<ReadingModeSwitcher>(reader).initialPage, 2);
+      expect(tester.widget<AdaptiveWebtoonView>(reader).initialPage, 2);
       expect(PreferencesService.getReadingHistoryFor('series-online-1')?.language, 'en');
     });
   });

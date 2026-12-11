@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:panelforge/services/api_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,12 +22,10 @@ import '../../theme/app_theme.dart';
 import '../../widgets/edition_language_menu.dart';
 import '../../widgets/chapter_rating_bar.dart';
 import '../../services/read_heartbeat_tracker.dart';
-import '../../widgets/interactive_scrubber.dart';
-import '../../widgets/reading_mode_switcher.dart';
+import '../../widgets/adaptive_webtoon_view.dart';
 import '../../widgets/security_blur_shield.dart';
 import '../../widgets/text_region_detail_sheet.dart';
 import '../../widgets/unlock_chapter_bottom_sheet.dart';
-import '../../widgets/vertical_page_slider.dart';
 import '../../widgets/wallet_topup_dialog.dart';
 import '../../widgets/watermark_overlay.dart';
 
@@ -43,7 +42,7 @@ class ComicReaderPage extends ConsumerStatefulWidget {
 
 class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  GlobalKey<ReadingModeSwitcherState> _readerSwitcherKey = GlobalKey<ReadingModeSwitcherState>();
+  GlobalKey<AdaptiveWebtoonViewState> _readerViewKey = GlobalKey<AdaptiveWebtoonViewState>();
 
   SeriesItem? _series;
   ChapterItem? _currentChapter;
@@ -66,10 +65,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   /// Backend trả 403/402 cho chương khóa (dữ liệu client cũ hơn server) → hiển thị Paywall thay vì màn lỗi.
   bool _lockedByServer = false;
 
-  ReadingMode _readingMode = ReadingMode.ltr;
   ReaderThemeMode _themeMode = ReaderThemeMode.night;
-  bool _isGuidedPanelMode = false;
-  double _webtoonTileSpacing = 0.0;
   bool _showHud = true;
   int _currentPage = 1;
 
@@ -80,20 +76,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   bool _isScreenLocked = false;
   bool _isFullscreen = false;
-  /// Chương đã đóng thẻ "Hết chương" (không hiện lại cho tới khi đổi chương).
-  String? _endCardDismissedFor;
   bool _isPrivacyShieldActive = false;
   StreamSubscription<ScreenSecurityEvent>? _securityEventsSub;
 
-  /// Cài đặt riêng của bộ truyện này (chế độ đọc, nền, độ sáng) — lưu ngay khi độc giả đổi.
+  /// Cài đặt hiển thị riêng của bộ truyện này (nền, độ sáng) — lưu ngay khi độc giả đổi.
   late ReaderSeriesSettings _seriesSettings = PreferencesService.getReaderSeriesSettings(widget.seriesId);
-  bool _autoNext = PreferencesService.getAutoNextChapter();
-
-  /// Đếm ngược tự sang chương sau khi đọc tới trang cuối; null = không chờ.
-  Timer? _autoNextTimer;
-  ChapterItem? _autoNextTarget;
-  static const autoNextDelay = Duration(seconds: 3);
-
   @override
   void initState() {
     super.initState();
@@ -125,17 +112,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     _loadData();
   }
 
-  ReadingMode? get _savedReadingMode =>
-      ReadingMode.values.where((m) => m.name == _seriesSettings.readingMode).firstOrNull;
-
   void _updateSeriesSettings(ReaderSeriesSettings next) {
     _seriesSettings = next;
     PreferencesService.saveReaderSeriesSettings(widget.seriesId, next);
-  }
-
-  void _setReadingMode(ReadingMode mode) {
-    setState(() => _readingMode = mode);
-    _updateSeriesSettings(_seriesSettings.copyWith(readingMode: mode.name));
   }
 
   void _setTheme(ReaderThemeMode theme) {
@@ -161,37 +140,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     original: _originalLanguage,
   );
 
-  /// Tới trang cuối → đếm ngược rồi sang chương sau. Không tự mở chương còn khóa (tránh bất ngờ trừ tiền / paywall).
-  void _maybeScheduleAutoNext(SeriesItem series, ChapterItem current, int page) {
-    final atEnd = current.pages.isNotEmpty && page >= current.pages.length;
-    if (!atEnd) {
-      _cancelAutoNext();
-      return;
-    }
-    if (!_autoNext || _autoNextTimer != null || _isScreenLocked) return;
-    final next = _nextChapterOf(series, current);
-    if (next == null || !_isChapterUnlocked(next, _languageForChapter(next))) return;
-    setState(() => _autoNextTarget = next);
-    _autoNextTimer = Timer(autoNextDelay, () {
-      _autoNextTimer = null;
-      if (!mounted || _autoNextTarget == null) return;
-      final target = _autoNextTarget!;
-      setState(() => _autoNextTarget = null);
-      _switchToChapter(target);
-    });
-  }
-
-  void _cancelAutoNext() {
-    _autoNextTimer?.cancel();
-    _autoNextTimer = null;
-    if (_autoNextTarget != null && mounted) setState(() => _autoNextTarget = null);
-  }
-
   @override
   void dispose() {
     _heartbeat.finish();
     _librarySync.flushReadingProgress(widget.seriesId);
-    _autoNextTimer?.cancel();
     _securityEventsSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
@@ -241,9 +193,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     return false;
   }
 
-  /// Phím tắt giống trình đọc bản web (ReaderChapterView): ←/→ lật trang (đảo chiều với Manga RTL),
-  /// ↑/↓, Space (Shift: lùi), PageUp/PageDown, Home/End, [ / ] chương trước/sau, V đổi lật trang ↔ cuộn dọc,
-  /// F toàn màn hình, H ẩn/hiện thanh công cụ, ? bảng phím tắt, Esc về trang bộ truyện.
+  /// Phím tắt điều hướng khi dùng bàn phím.
   bool _handleReaderShortcut(KeyEvent event) {
     if (!mounted || _isLoading || _series == null || _currentChapter == null) return false;
     // Chỉ khi trình đọc đang ở trên cùng (không có hộp thoại / sheet / mục lục đè lên).
@@ -255,41 +205,13 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final isRepeat = event is KeyRepeatEvent;
     final shift = HardwareKeyboard.instance.isShiftPressed;
     final total = _currentChapter!.pages.length;
-    final isRtl = _readingMode == ReadingMode.rtl;
-
-    void flip(int delta) {
-      if (total == 0) return;
-      final target = (_currentPage + delta).clamp(1, total);
-      if (target != _currentPage) _readerSwitcherKey.currentState?.jumpToPage(target);
-    }
-
-    if (key == LogicalKeyboardKey.arrowRight) {
-      flip(isRtl ? -1 : 1);
-      return true;
-    }
-    if (key == LogicalKeyboardKey.arrowLeft) {
-      flip(isRtl ? 1 : -1);
-      return true;
-    }
-    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.pageDown) {
-      flip(1);
-      return true;
-    }
-    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.pageUp) {
-      flip(-1);
-      return true;
-    }
-    if (key == LogicalKeyboardKey.space) {
-      flip(shift ? -1 : 1);
-      return true;
-    }
     if (isRepeat) return false; // Các phím dưới đây chỉ xử lý một lần mỗi lần nhấn.
     if (key == LogicalKeyboardKey.home) {
-      if (total > 0) _readerSwitcherKey.currentState?.jumpToPage(1);
+      if (total > 0) _readerViewKey.currentState?.jumpToPage(1);
       return true;
     }
     if (key == LogicalKeyboardKey.end) {
-      if (total > 0) _readerSwitcherKey.currentState?.jumpToPage(total);
+      if (total > 0) _readerViewKey.currentState?.jumpToPage(total);
       return true;
     }
     if (key == LogicalKeyboardKey.bracketLeft || key == LogicalKeyboardKey.bracketRight) {
@@ -297,10 +219,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           ? _prevChapterOf(_series!, _currentChapter!)
           : _nextChapterOf(_series!, _currentChapter!);
       if (target != null) _switchToChapter(target);
-      return true;
-    }
-    if (key == LogicalKeyboardKey.keyV) {
-      _toggleScrollMode();
       return true;
     }
     if (key == LogicalKeyboardKey.keyF) {
@@ -341,15 +259,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     return idx > 0 ? sorted[idx - 1] : null;
   }
 
-  /// V: đổi giữa lật trang (theo định dạng truyện: Manga RTL, còn lại LTR) và cuộn dọc Webtoon.
-  void _toggleScrollMode() {
-    if (_readingMode == ReadingMode.webtoon) {
-      _setReadingMode(_series?.format == ComicFormat.manga ? ReadingMode.rtl : ReadingMode.ltr);
-    } else {
-      _setReadingMode(ReadingMode.webtoon);
-    }
-  }
-
   Future<void> _toggleFullscreen() async {
     await platformToggleFullscreen();
     if (mounted) setState(() => _isFullscreen = !_isFullscreen);
@@ -357,12 +266,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   void _showShortcutsSheet() {
     final rows = <(String, String)>[
-      (_readingMode == ReadingMode.rtl ? '→ / ←' : '← / →', 'Lật trang'),
-      ('↑ / ↓', 'Trang trước / trang kế'),
-      ('Space', 'Trang kế (Shift: trang trước)'),
       ('Home / End', 'Trang đầu / trang cuối'),
       ('[ / ]', 'Chương trước / sau'),
-      ('V', 'Đổi lật trang / cuộn dọc'),
       ('F', 'Toàn màn hình'),
       ('H', 'Ẩn / hiện thanh công cụ'),
       ('Esc', 'Về trang bộ truyện'),
@@ -549,7 +454,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   }
 
   Future<void> _loadData({String? chapterId, String? edition, int? page, SeriesItem? seriesHint}) async {
-    _cancelAutoNext();
     _heartbeat.finish();
     _retryLoad = () => _loadData(chapterId: chapterId, edition: edition, page: page, seriesHint: seriesHint);
     setState(() {
@@ -674,13 +578,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     try {
       final chId = targetChapter.id;
       ChapterItem currentChapter = targetChapter;
-      var direction = ApiReadingDirection.leftToRight;
       Map<String, String>? imageHeaders;
 
       if (package != null) {
         // Nạp các trang trực tiếp từ file offline (0 request mạng)
         activeLanguage = 'vi';
-        direction = _offlineDirection(package.manifest);
         final offlinePages = <ComicPageData>[];
         for (int i = 0; i < package.manifest.pageFiles.length; i++) {
           final filePath = package.getPageFilePath(i);
@@ -720,7 +622,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           });
           return;
         }
-        direction = readDto.readingDirection;
 
         // DEC-04: lấy Cookie headers từ CookieJar cho ảnh trang truyện (1 helper tập trung).
         final firstNetworkUrl = currentChapter.pages
@@ -731,13 +632,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           imageHeaders = await ReaderImageAuth.headersForUrl(firstNetworkUrl);
         }
       }
-      // Độc giả đã chọn chế độ đọc riêng cho bộ này → ưu tiên hơn hướng đọc mặc định của server.
-      final defaultMode = switch ((package, direction)) {
-        (null, _) || (_, ApiReadingDirection.vertical) => ReadingMode.webtoon,
-        (_, ApiReadingDirection.rightToLeft) => ReadingMode.rtl,
-        (_, ApiReadingDirection.leftToRight) => ReadingMode.ltr,
-      };
-
       if (mounted) {
         final history = PreferencesService.getReadingHistoryFor(series.id);
         final sameEdition = history?.chapterId == currentChapter.id && history?.language == activeLanguage;
@@ -745,7 +639,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         final initialPage = currentChapter.pages.isEmpty ? 1 : savedPage.clamp(1, currentChapter.pages.length);
 
         setState(() {
-          _readerSwitcherKey = GlobalKey<ReadingModeSwitcherState>();
+          _readerViewKey = GlobalKey<AdaptiveWebtoonViewState>();
           _series = series;
           _currentChapter = currentChapter;
           _loadedPackage = package;
@@ -754,8 +648,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           _isOfflinePackage = package != null;
           _activeLanguage = activeLanguage;
           _chapterLanguages = languages;
-          _readingMode = _savedReadingMode ?? defaultMode;
-          _webtoonTileSpacing = package?.manifest.webtoonTileSpacing ?? 0.0;
           _isLoading = false;
           _currentPage = initialPage;
         });
@@ -881,19 +773,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             children: [
               Text('Cài đặt đọc', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 16),
-              const Text('Chế độ đọc'),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final mode in ReadingMode.values)
-                    ChoiceChip(
-                      label: Text(mode.title),
-                      selected: mode == _readingMode,
-                      onSelected: (_) => updateSheet(() => _setReadingMode(mode)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
               const Text('Màu nền'),
               Wrap(
                 spacing: 8,
@@ -932,27 +811,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     onChanged: (language) => updateSheet(() => setState(() => _selectedLanguage = language)),
                   ),
                 ),
-              if (_readingMode == ReadingMode.webtoon) ...[
-                const SizedBox(height: 8),
-                const Text('Khoảng cách khung'),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final spacing in [0.0, 8.0, 16.0, 24.0])
-                      ChoiceChip(
-                        label: Text('${spacing.toInt()} px'),
-                        selected: _webtoonTileSpacing == spacing,
-                        onSelected: (_) => updateSheet(() => setState(() => _webtoonTileSpacing = spacing)),
-                      ),
-                  ],
-                ),
-              ] else
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Đọc từng khung tranh'),
-                  value: _isGuidedPanelMode,
-                  onChanged: (enabled) => updateSheet(() => setState(() => _isGuidedPanelMode = enabled)),
-                ),
               const SizedBox(height: 8),
               Text('Độ sáng · ${(_seriesSettings.brightness * 100).round()}%'),
               Slider(
@@ -962,17 +820,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 max: 1,
                 semanticFormatterCallback: (value) => 'Độ sáng ${(value * 100).round()}%',
                 onChanged: (value) => updateSheet(() => _setBrightness(value)),
-              ),
-              SwitchListTile(
-                key: const ValueKey('reader-auto-next'),
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Tự sang chương'),
-                value: _autoNext,
-                onChanged: (enabled) => updateSheet(() {
-                  setState(() => _autoNext = enabled);
-                  PreferencesService.setAutoNextChapter(enabled);
-                  if (!enabled) _cancelAutoNext();
-                }),
               ),
               ListTile(
                 key: const ValueKey('reader-fullscreen-button'),
@@ -1109,7 +956,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final isDarkTheme = _themeMode == ReaderThemeMode.night;
     final topBarBg = Color(_themeMode.surfaceColor).withValues(alpha: 0.96);
     final hudTextColor = Color(_themeMode.textColor);
-    final scrollReader = _readingMode == ReadingMode.webtoon;
     final chapterEnd = currentChapter.pages.isNotEmpty && _isChapterUnlocked(currentChapter)
         ? _buildEndOfChapterCard(series, currentChapter)
         : null;
@@ -1120,36 +966,29 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       endDrawer: _buildTableOfContentsDrawer(series, currentChapter),
       body: Stack(
         children: [
-          // FULL-BLEED IMMERSIVE READING AREA WITH 3 MODES (LTR, RTL, WEBTOON)
-          // Bấm đè ở mép phải → thanh trượt trang dọc hiện ra để tua; bình thường ẩn, lướt như cũ.
           Positioned.fill(
-            child: VerticalPageScrubber(
-              currentPage: _currentPage,
-              totalPages: currentChapter.pages.isEmpty ? 1 : currentChapter.pages.length,
-              enabled: !_isScreenLocked,
-              trackMargin: EdgeInsets.only(
-                top: MediaQuery.of(context).padding.top + 90,
-                bottom: MediaQuery.of(context).padding.bottom + 110,
-              ),
-              onPageSelected: (page) => _readerSwitcherKey.currentState?.jumpToPage(page),
-              child: ReadingModeSwitcher(
-                key: _readerSwitcherKey,
+            child: NotificationListener<UserScrollNotification>(
+              onNotification: (notification) {
+                if (notification.depth != 0 || notification.direction == ScrollDirection.idle || _isScreenLocked) {
+                  return false;
+                }
+                final showHud = notification.direction == ScrollDirection.forward;
+                if (_showHud != showHud) setState(() => _showHud = showHud);
+                return false;
+              },
+              child: AdaptiveWebtoonView(
+                key: _readerViewKey,
                 chapter: currentChapter,
-                mode: _readingMode,
                 themeMode: _themeMode,
                 initialPage: _currentPage,
                 package: _loadedPackage,
                 selectedLanguage: _selectedLanguage,
-                isGuidedPanelMode: _isGuidedPanelMode,
-                webtoonTileSpacing: _webtoonTileSpacing,
-                chapterEnd: scrollReader ? chapterEnd : null,
-                onChapterEndVisibilityChanged: (visible) {
-                  if (visible) {
-                    _maybeScheduleAutoNext(series, currentChapter, currentChapter.pages.length);
-                  } else {
-                    _cancelAutoNext();
-                  }
-                },
+                tileSpacing: _loadedPackage?.manifest.webtoonTileSpacing ?? 0,
+                scrollPadding: EdgeInsets.only(
+                  top: MediaQuery.paddingOf(context).top + 64,
+                  bottom: MediaQuery.paddingOf(context).bottom + 24,
+                ),
+                chapterEnd: chapterEnd,
                 onRegionTap: (region) {
                   if (_isScreenLocked) return;
                   TextRegionDetailSheet.show(
@@ -1162,7 +1001,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 onPageChanged: (newPage) {
                   setState(() => _currentPage = newPage);
                   _heartbeat.onPage(newPage - 1);
-                  if (!scrollReader) _maybeScheduleAutoNext(series, currentChapter, newPage);
                   PreferencesService.saveReadingProgress(
                     ReadingHistoryEntry(
                       seriesId: series.id,
@@ -1306,84 +1144,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             ),
           ),
 
-          // BOTTOM HUD: Theme Switcher & Interactive Scrubber
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            // Trượt ra ngoài đúng bằng chiều cao thật của khung (cao hơn khi phóng to cỡ chữ).
-            child: IgnorePointer(
-              ignoring: !_showHud,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeOutCubic,
-                offset: _showHud ? Offset.zero : const Offset(0, 1.05),
-                child: Container(
-                  padding: EdgeInsets.only(
-                    left: 16,
-                    right: 16,
-                    top: 12,
-                    bottom: MediaQuery.of(context).padding.bottom + 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: topBarBg,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 18,
-                        offset: const Offset(0, -4),
-                      ),
-                    ],
-                    border: Border(top: BorderSide(color: isDarkTheme ? AppColors.darkBorder : AppColors.lightBorder)),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // INTERACTIVE SCRUBBER WITH TANGERINE CITRUS THEME
-                      InteractiveScrubber(
-                        currentPage: _currentPage,
-                        totalPages: currentChapter.pages.isEmpty ? 1 : currentChapter.pages.length,
-                        isDark: isDarkTheme,
-                        onPageSelected: (page) {
-                          _readerSwitcherKey.currentState?.jumpToPage(page);
-                        },
-                        onPrevPage: () {
-                          if (_currentPage > 1) {
-                            _readerSwitcherKey.currentState?.jumpToPage(_currentPage - 1);
-                          }
-                        },
-                        onNextPage: () {
-                          if (_currentPage < currentChapter.pages.length) {
-                            _readerSwitcherKey.currentState?.jumpToPage(_currentPage + 1);
-                          }
-                        },
-                      ),
-
-                      // ĐÁNH GIÁ CHƯƠNG khi đã tới trang cuối (RDR-04)
-                      if (!_isOfflinePackage &&
-                          currentChapter.pages.isNotEmpty &&
-                          _currentPage >= currentChapter.pages.length) ...[
-                        const SizedBox(height: 4),
-                        ChapterRatingBar(
-                          series: series,
-                          chapterId: currentChapter.id,
-                          language: _activeLanguage,
-                          textColor: hudTextColor,
-                        ),
-                      ],
-
-                      // THANH CHUYỂN CHƯƠNG NHANH (CHƯƠNG TRƯỚC / CHƯƠNG TIẾP)
-                      if (series.chapters.length > 1) ...[
-                        const SizedBox(height: 8),
-                        _buildQuickChapterNav(series, currentChapter, hudTextColor),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
           if (currentChapter.pages.isNotEmpty)
             Positioned(
               top: MediaQuery.paddingOf(context).top,
@@ -1397,56 +1157,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                   backgroundColor: Colors.transparent,
                   semanticsLabel: 'Tiến độ đọc chương',
                 ),
-              ),
-            ),
-
-          // Đếm ngược tự sang chương sau (key để test tìm được).
-          if (_autoNextTarget != null)
-            Positioned(
-              key: const ValueKey('auto-next-banner'),
-              left: 16,
-              right: 16,
-              // Giữa vùng đọc, vẽ sau khung điều khiển nên không bị che (khung cao hơn khi chữ to).
-              top: MediaQuery.of(context).size.height * 0.42,
-              child: Material(
-                color: AppColors.darkSurface.withValues(alpha: 0.96),
-                borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.skip_next_rounded, color: AppColors.primary),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Sang Chương ${_autoNextTarget!.numberLabel} sau ${autoNextDelay.inSeconds} giây',
-                          style: GoogleFonts.plusJakartaSans(color: Colors.white, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      TextButton(onPressed: _cancelAutoNext, child: const Text('Hủy')),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-          // Thẻ "Hết chương" ở trang cuối — giống màn kết thúc chương của trình đọc bản web.
-          if (!scrollReader &&
-              chapterEnd != null &&
-              _autoNextTarget == null &&
-              !_isScreenLocked &&
-              currentChapter.pages.isNotEmpty &&
-              _currentPage >= currentChapter.pages.length &&
-              _endCardDismissedFor != currentChapter.id)
-            Positioned(
-              key: const ValueKey('end-of-chapter-card'),
-              left: 16,
-              right: 16,
-              top: MediaQuery.sizeOf(context).height * 0.36,
-              bottom: MediaQuery.paddingOf(context).bottom + 16,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: SingleChildScrollView(child: chapterEnd),
               ),
             ),
 
@@ -1519,6 +1229,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final nextIsReadable = next != null && _isChapterUnlocked(next, _languageForChapter(next));
     final following = PreferencesService.isFollowing(series.id);
     return Material(
+      key: const ValueKey('end-of-chapter-card'),
       color: AppColors.darkSurface.withValues(alpha: 0.96),
       borderRadius: BorderRadius.circular(14),
       child: Padding(
@@ -1537,13 +1248,18 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     style: GoogleFonts.plusJakartaSans(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
                   ),
                 ),
-                if (_readingMode != ReadingMode.webtoon) IconButton(
-                  tooltip: 'Đóng',
-                  icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white70),
-                  onPressed: () => setState(() => _endCardDismissedFor = currentChapter.id),
-                ),
               ],
             ),
+            if (!_isOfflinePackage) ...[
+              const SizedBox(height: 12),
+              ChapterRatingBar(
+                series: series,
+                chapterId: currentChapter.id,
+                language: _activeLanguage,
+                textColor: Colors.white,
+              ),
+            ],
+            const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: next != null
@@ -1595,13 +1311,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                   child: const Text('Danh sách chương'),
                 ),
                 TextButton(
-                  onPressed: () {
-                    _cancelAutoNext();
-                    if (_readingMode != ReadingMode.webtoon) {
-                      setState(() => _endCardDismissedFor = currentChapter.pages.length == 1 ? currentChapter.id : null);
-                    }
-                    _readerSwitcherKey.currentState?.jumpToPage(1);
-                  },
+                  onPressed: () => _readerViewKey.currentState?.jumpToPage(1),
                   child: const Text('Đọc lại'),
                 ),
               ],
@@ -1613,69 +1323,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   }
 
   Future<void> _switchToChapter(ChapterItem chapter) async {
+    _showHud = true;
     await _loadData(chapterId: chapter.id, seriesHint: _isOfflinePackage ? null : _series);
-  }
-
-  Widget _buildQuickChapterNav(SeriesItem series, ChapterItem currentChapter, Color hudTextColor) {
-    final sorted = [...series.chapters]..sort((a, b) => a.chapterNumber.compareTo(b.chapterNumber));
-    final idx = sorted.indexWhere((c) => c.id == currentChapter.id);
-    final prev = idx > 0 ? sorted[idx - 1] : null;
-    final next = (idx >= 0 && idx < sorted.length - 1) ? sorted[idx + 1] : null;
-    final isAtLastPage = currentChapter.pages.isNotEmpty && _currentPage >= currentChapter.pages.length;
-
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: prev == null ? null : () => _switchToChapter(prev),
-            icon: const Icon(Icons.skip_previous_rounded, size: 16),
-            label: Text(
-              prev == null ? 'Đầu truyện' : 'Chương ${prev.numberLabel}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: hudTextColor,
-              side: BorderSide(color: hudTextColor.withValues(alpha: 0.25)),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: next == null ? null : () => _switchToChapter(next),
-            icon: Icon(
-              next != null && !_isChapterUnlocked(next) ? Icons.lock_rounded : Icons.skip_next_rounded,
-              size: 16,
-            ),
-            label: Text(
-              next == null ? 'Chương mới nhất' : 'Chương ${next.numberLabel} ›',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: (next != null && isAtLastPage)
-                  ? AppColors.primary
-                  : AppColors.primary.withValues(alpha: 0.2),
-              foregroundColor: (next != null && isAtLastPage) ? Colors.white : AppColors.primary,
-              disabledBackgroundColor: Colors.transparent,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-                side: BorderSide(
-                  color: next == null ? hudTextColor.withValues(alpha: 0.15) : AppColors.primary.withValues(alpha: 0.6),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
   }
 
   /// Màn hình Paywall khóa chương truyện giao diện Dark Obsidian
@@ -1971,12 +1620,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
                   return Container(
                     decoration: BoxDecoration(
-                      color: isCurrent ? AppColors.primary.withValues(alpha: 0.12) : Colors.transparent,
                       border: Border(
                         left: BorderSide(color: isCurrent ? AppColors.primary : Colors.transparent, width: 4),
                       ),
                     ),
                     child: ListTile(
+                      tileColor: isCurrent ? AppColors.primary.withValues(alpha: 0.12) : Colors.transparent,
                       title: Text(
                         ch.title,
                         style: GoogleFonts.newsreader(

@@ -21,7 +21,7 @@ class AdaptiveWebtoonView extends StatefulWidget {
   final VoidCallback onTapScreen;
   final ValueChanged<TextRegion>? onRegionTap;
   final Widget? chapterEnd;
-  final ValueChanged<bool>? onChapterEndVisibilityChanged;
+  final EdgeInsets scrollPadding;
 
   /// Bấm "Mở khóa trang" trên trang trả phí lẻ chưa mua.
   final ValueChanged<ComicPageData>? onUnlockPage;
@@ -41,7 +41,7 @@ class AdaptiveWebtoonView extends StatefulWidget {
     required this.onTapScreen,
     this.onRegionTap,
     this.chapterEnd,
-    this.onChapterEndVisibilityChanged,
+    this.scrollPadding = const EdgeInsets.symmetric(vertical: 24),
     this.onUnlockPage,
     this.imageHttpHeaders,
   });
@@ -51,11 +51,11 @@ class AdaptiveWebtoonView extends StatefulWidget {
 }
 
 class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
-  static const _pageAlignment = 0.08;
   final _items = ItemPositionsListener.create();
   final _scrollController = ItemScrollController();
   late int _currentPage = widget.initialPage;
-  bool _chapterEndVisible = false;
+
+  double get _pageAlignment => (widget.scrollPadding.top / MediaQuery.sizeOf(context).height).clamp(0.0, 0.3);
 
   @override
   void initState() {
@@ -81,17 +81,16 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
       _currentPage = page;
       widget.onPageChanged(page);
     }
-    if (endVisible != _chapterEndVisible) {
-      _chapterEndVisible = endVisible;
-      widget.onChapterEndVisibilityChanged?.call(endVisible);
-    }
   }
 
   void jumpToPage(int page) {
     if (widget.chapter.pages.isEmpty || !_scrollController.isAttached) return;
     final clampedPage = page.clamp(1, widget.chapter.pages.length);
-    _currentPage = clampedPage;
-    _scrollController.jumpTo(index: clampedPage - 1, alignment: clampedPage == 1 ? 0 : _pageAlignment);
+    if (_currentPage != clampedPage) {
+      _currentPage = clampedPage;
+      widget.onPageChanged(clampedPage);
+    }
+    _scrollController.jumpTo(index: clampedPage - 1, alignment: _pageAlignment);
   }
 
   Widget _buildImageContent(BuildContext context, String pathOrUrl) {
@@ -174,7 +173,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
         itemPositionsListener: _items,
         initialScrollIndex: pages.isEmpty ? 0 : widget.initialPage.clamp(1, pages.length) - 1,
         initialAlignment: widget.initialPage > 1 ? _pageAlignment : 0,
-        padding: const EdgeInsets.only(top: 64, bottom: 240),
+        padding: widget.scrollPadding,
         physics: const BouncingScrollPhysics(),
         addAutomaticKeepAlives: false,
         itemCount: pages.length + (widget.chapterEnd == null ? 0 : 1),

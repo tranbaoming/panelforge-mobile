@@ -23,8 +23,6 @@ class ReadingModeSwitcher extends StatefulWidget {
   final bool isGuidedPanelMode;
   final double webtoonTileSpacing;
   final ValueChanged<TextRegion>? onRegionTap;
-  final Widget? chapterEnd;
-  final ValueChanged<bool>? onChapterEndVisibilityChanged;
 
   /// Bấm "Mở khóa trang" trên trang trả phí lẻ chưa mua.
   final ValueChanged<ComicPageData>? onUnlockPage;
@@ -66,8 +64,6 @@ class ReadingModeSwitcher extends StatefulWidget {
     this.isGuidedPanelMode = false,
     this.webtoonTileSpacing = 0.0,
     this.onRegionTap,
-    this.chapterEnd,
-    this.onChapterEndVisibilityChanged,
     this.onUnlockPage,
     this.imageHttpHeaders,
   });
@@ -258,13 +254,12 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
           selectedLanguage: widget.selectedLanguage,
           initialPage: widget.initialPage,
           onPageChanged: (page) {
+            if (page == _currentPage) return;
             setState(() => _currentPage = page);
             widget.onPageChanged(page);
           },
           onTapScreen: widget.onTapScreen,
           onRegionTap: widget.onRegionTap,
-          chapterEnd: widget.chapterEnd,
-          onChapterEndVisibilityChanged: widget.onChapterEndVisibilityChanged,
           onUnlockPage: widget.onUnlockPage,
           imageHttpHeaders: widget.imageHttpHeaders,
         ),

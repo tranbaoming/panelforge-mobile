@@ -13,7 +13,9 @@ import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/services/read_heartbeat_tracker.dart';
-import 'package:panelforge/widgets/reading_mode_switcher.dart';
+import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
+import 'package:panelforge/widgets/interactive_scrubber.dart';
+import 'package:panelforge/widgets/vertical_page_slider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Bộ 2 chương, mỗi chương 3 trang, miễn phí.
@@ -85,14 +87,7 @@ class _FakeCatalog extends CatalogService {
       (average: 0.0, count: 0, mine: null);
 }
 
-Future<_FakeCatalog> _openReader(
-  WidgetTester tester, {
-  bool paidSecondChapter = false,
-  bool useDefaultMode = false,
-}) async {
-  if (!useDefaultMode) {
-    await PreferencesService.saveReaderSeriesSettings('s1', const ReaderSeriesSettings(readingMode: 'ltr'));
-  }
+Future<_FakeCatalog> _openReader(WidgetTester tester, {bool paidSecondChapter = false}) async {
   final catalog = _FakeCatalog(paidSecondChapter: paidSecondChapter);
   await tester.pumpWidget(
     ProviderScope(
@@ -104,8 +99,15 @@ Future<_FakeCatalog> _openReader(
   return catalog;
 }
 
-/// Trang hiện tại = trang được lưu vào lịch sử đọc mỗi lần lật.
+/// Trang hiện tại lấy từ tiến độ đọc đã lưu.
 int _page(WidgetTester tester) => PreferencesService.getReadingHistoryFor('s1')?.lastPageNumber ?? 0;
+
+Future<void> _scrollPastLastPage(WidgetTester tester) async {
+  await tester.sendKeyEvent(LogicalKeyboardKey.end);
+  await tester.pumpAndSettle();
+  await tester.drag(find.byType(AdaptiveWebtoonView), const Offset(0, -550));
+  await tester.pumpAndSettle();
+}
 
 SeriesItem _series(String id, {int day = 0, int week = 0, int month = 0, DateTime? updated}) => SeriesItem(
   id: id,
@@ -133,18 +135,26 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await PreferencesService.init();
-    await PreferencesService.setAutoNextChapter(false);
   });
 
-  testWidgets('online reader scrolls by default and shows the chapter actions after the pages', (tester) async {
-    await _openReader(tester, useDefaultMode: true);
-    expect(tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher)).mode, ReadingMode.webtoon);
-    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+  testWidgets('reader only scrolls, even with older flip and auto-next preferences', (tester) async {
+    await PreferencesService.saveReaderSeriesSettings('s1', const ReaderSeriesSettings(readingMode: 'rtl'));
+    await PreferencesService.setAutoNextChapter(true);
+    await _openReader(tester);
+    expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
+    expect(find.byType(InteractiveScrubber), findsNothing);
+    expect(find.byType(VerticalPageScrubber), findsNothing);
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('Hết chương 1').hitTestable(), findsNothing);
+
+    await tester.drag(find.byType(AdaptiveWebtoonView), const Offset(0, -450));
     await tester.pumpAndSettle();
+    expect(_page(tester), greaterThan(1));
+    await _scrollPastLastPage(tester);
     expect(_page(tester), 3);
-    await tester.drag(find.byType(ReadingModeSwitcher), const Offset(0, -550));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
     expect(find.text('Hết chương 1').hitTestable(), findsOneWidget);
+    expect(find.text('Đánh giá chương này').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Đọc lại'));
     await tester.pumpAndSettle();
     expect(_page(tester), 1);
@@ -163,26 +173,25 @@ void main() {
         readAt: DateTime(2026, 12, 11),
       ),
     );
-    final catalog = await _openReader(tester, useDefaultMode: true);
+    final catalog = await _openReader(tester);
     expect(catalog.readRequests, ['ch-1']);
-    expect(tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher)).initialPage, 2);
+    expect(tester.widget<AdaptiveWebtoonView>(find.byType(AdaptiveWebtoonView)).initialPage, 2);
     expect(PreferencesService.getReadingHistoryFor('s1')?.language, 'ja');
   });
 
   testWidgets('a guest reads a free chapter and must sign in for the paid next chapter', (tester) async {
     final catalog = await _openReader(tester, paidSecondChapter: true);
-    expect(find.byType(ReadingModeSwitcher), findsOneWidget);
+    expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
     expect(catalog.recordedViews, ['ch-1']);
     expect(_page(tester), 1);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.end);
-    await tester.pumpAndSettle();
+    await _scrollPastLastPage(tester);
     await tester.tap(find.text('Mở khóa Chương 2'));
     await tester.pumpAndSettle();
 
     expect(catalog.readRequests, ['ch-1', 'ch-2']);
     expect(find.text('Đăng nhập để mở khóa Chương 2.'), findsOneWidget);
-    expect(find.byType(ReadingModeSwitcher), findsNothing);
+    expect(find.byType(AdaptiveWebtoonView), findsNothing);
     expect(catalog.recordedViews, ['ch-1']);
     expect(PreferencesService.getReadingHistoryFor('s1')?.chapterId, 'ch-1');
   });
@@ -197,77 +206,47 @@ void main() {
       UncontrolledProviderScope(container: container, child: MaterialApp.router(routerConfig: router)),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(ReadingModeSwitcher), findsOneWidget);
+    expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
 
     router.go(readerPath('s1', 'ch-2', language: 'vi'));
     await tester.pumpAndSettle();
 
     expect(catalog.readRequests, ['ch-1', 'ch-2']);
     expect(find.text('Đăng nhập để mở khóa Chương 2.'), findsOneWidget);
-    expect(find.byType(ReadingModeSwitcher), findsNothing);
+    expect(find.byType(AdaptiveWebtoonView), findsNothing);
   });
 
-  group('Reader keyboard shortcuts (giống trình đọc bản web)', () {
-    testWidgets('→ / ← / End / Home flip pages', (tester) async {
-      await _openReader(tester);
-      expect(_page(tester), 1);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
-      expect(_page(tester), 2);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.end);
-      await tester.pumpAndSettle();
-      expect(_page(tester), 3);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.pumpAndSettle();
-      expect(_page(tester), 2);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.home);
-      await tester.pumpAndSettle();
-      expect(_page(tester), 1);
-    });
-
-    testWidgets('] opens the next chapter, V toggles vertical scroll', (tester) async {
-      final catalog = await _openReader(tester);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.bracketRight);
-      await tester.pumpAndSettle();
-      expect(catalog.readRequests.last, 'ch-2');
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher)).mode, ReadingMode.webtoon);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher)).mode, ReadingMode.ltr);
-    });
+  testWidgets('Home and End navigate within the same scrolling reader', (tester) async {
+    await _openReader(tester);
+    expect(_page(tester), 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(_page(tester), 3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pumpAndSettle();
+    expect(_page(tester), 1);
   });
 
   group('End-of-chapter card', () {
     testWidgets('last page shows "Hết chương" with a CTA to the next chapter', (tester) async {
       final catalog = await _openReader(tester);
-      expect(find.byKey(const ValueKey('end-of-chapter-card')), findsNothing);
+      expect(find.byKey(const ValueKey('end-of-chapter-card')).hitTestable(), findsNothing);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.end);
-      await tester.pumpAndSettle();
+      await _scrollPastLastPage(tester);
       expect(find.text('Hết chương 1'), findsOneWidget);
       expect(find.text('Danh sách chương'), findsOneWidget);
 
       await tester.tap(find.text('Đọc lại'));
       await tester.pumpAndSettle();
       expect(_page(tester), 1);
-      expect(find.byKey(const ValueKey('end-of-chapter-card')), findsNothing);
+      expect(find.byKey(const ValueKey('end-of-chapter-card')).hitTestable(), findsNothing);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.end);
-      await tester.pumpAndSettle();
+      await _scrollPastLastPage(tester);
       await tester.tap(find.byKey(const ValueKey('end-card-next')));
       await tester.pumpAndSettle();
       expect(catalog.readRequests.last, 'ch-2');
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.end);
-      await tester.pumpAndSettle();
+      await _scrollPastLastPage(tester);
       expect(find.text('Hết chương 2'), findsOneWidget);
       expect(find.textContaining('Bạn đã đọc tới chương mới nhất'), findsOneWidget);
 
@@ -312,7 +291,7 @@ void main() {
 
   group('Reader layout không tràn khung (RenderFlex overflow)', () {
     for (final size in const [Size(390, 844), Size(800, 400), Size(400, 300)]) {
-      testWidgets('manga RTL có ảnh trang ở cửa sổ $size', (tester) async {
+      testWidgets('truyện cuộn dọc có ảnh ở cửa sổ $size', (tester) async {
         await PreferencesService.saveReaderSeriesSettings('s1', const ReaderSeriesSettings(readingMode: 'rtl'));
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
