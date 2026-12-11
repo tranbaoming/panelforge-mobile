@@ -10,6 +10,7 @@ import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/explore/ranking_page.dart';
 import 'package:panelforge/screens/explore/updates_by_day_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
+import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/services/read_heartbeat_tracker.dart';
@@ -20,14 +21,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Bộ 2 chương, mỗi chương 3 trang, miễn phí.
 class _FakeCatalog extends CatalogService {
-  _FakeCatalog({this.tallManga = false, this.paidSecondChapter = false, this.hasPaidPreview = false});
+  _FakeCatalog({this.tallManga = false, this.paidSecondChapter = false, this.hasPaidPreview = false, this.editionError});
 
   /// Bộ manga RTL có ảnh trang thật (ảnh dọc) — dùng cho test tràn khung.
   final bool tallManga;
   final bool paidSecondChapter;
   final bool hasPaidPreview;
+  final String? editionError;
 
   final readRequests = <String>[];
+  final readEditions = <(String, String?)>[];
   final recordedViews = <String>[];
 
   Map<String, dynamic> _chapter(int n) => {
@@ -60,6 +63,10 @@ class _FakeCatalog extends CatalogService {
   @override
   Future<PublicChapterReadDto> readChapter(String chapterId, {String? lang}) async {
     readRequests.add(chapterId);
+    readEditions.add((chapterId, lang));
+    if (chapterId == 'ch-1' && lang == 'ja' && editionError != null) {
+      throw ApiException('Không tìm thấy ấn bản.', statusCode: 404, data: {'code': editionError});
+    }
     final n = chapterId == 'ch-2' ? 2 : 1;
     return PublicChapterReadDto.fromJson({
       ..._chapter(n),
@@ -194,7 +201,7 @@ void main() {
     expect(_page(tester), 1);
 
     await _scrollPastLastPage(tester);
-    await tester.tap(find.text('Mở khóa Chương 2'));
+    await tester.tap(find.text('Đọc tiếp Chương 2'));
     await tester.pumpAndSettle();
 
     expect(catalog.readRequests, ['ch-1', 'ch-2']);
@@ -241,6 +248,31 @@ void main() {
     expect(PreferencesService.getReadingHistoryFor('s1')?.chapterId, 'ch-1');
   });
 
+  for (final code in ['EDITION_NOT_PUBLISHED', 'CHAPTER_NOT_FOUND']) {
+    testWidgets('Reader handles $code without losing the preferred edition', (tester) async {
+      final catalog = _FakeCatalog(editionError: code);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [catalogServiceProvider.overrideWithValue(catalog)],
+          child: const MaterialApp(home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1', language: 'ja')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      if (code == 'EDITION_NOT_PUBLISHED') {
+        expect(catalog.readEditions, [('ch-1', 'ja'), ('ch-1', 'vi')]);
+        expect(find.text('Đang đọc bản Tiếng Việt'), findsOneWidget);
+        await _scrollPastLastPage(tester);
+        await tester.tap(find.byKey(const ValueKey('end-card-next')));
+        await tester.pumpAndSettle();
+        expect(catalog.readEditions.last, ('ch-2', 'ja'));
+      } else {
+        expect(catalog.readEditions, [('ch-1', 'ja')]);
+        expect(find.text('Không tìm thấy ấn bản.'), findsOneWidget);
+      }
+    });
+  }
+
   testWidgets('Home and End navigate within the same scrolling reader', (tester) async {
     await _openReader(tester);
     expect(_page(tester), 1);
@@ -277,7 +309,8 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('end-card-follow')));
       await tester.pumpAndSettle();
-      expect(PreferencesService.isFollowing('s1'), isTrue);
+      expect(find.text('Tiếp Theo'), findsOneWidget);
+      expect(PreferencesService.isFollowing('s1'), isFalse);
     });
   });
 

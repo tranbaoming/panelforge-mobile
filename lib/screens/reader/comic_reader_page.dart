@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:panelforge/services/api_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../navigation/back_navigation.dart';
 import '../../navigation/read_guard.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -14,6 +15,7 @@ import '../../models/comic_model.dart';
 import '../../models/comic_package_models.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/library_sync_provider.dart';
+import '../../providers/notification_providers.dart';
 import '../../services/preferences_service.dart';
 import '../../services/reader_fullscreen_stub.dart' if (dart.library.js_interop) '../../services/reader_fullscreen_web.dart';
 import '../../services/reader_image_auth.dart';
@@ -64,6 +66,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   /// Backend trả 403/402 cho chương khóa (dữ liệu client cũ hơn server) → hiển thị Paywall thay vì màn lỗi.
   bool _lockedByServer = false;
+  bool _followBusy = false;
 
   ReaderThemeMode _themeMode = ReaderThemeMode.night;
   bool _showHud = true;
@@ -555,15 +558,17 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   /// Độc giả đổi bản ngôn ngữ: lưu lựa chọn (thiết bị + tài khoản nếu đã đăng nhập) và tải lại.
   Future<void> _changeEdition(String language) async {
     final chapter = _currentChapter;
-    if (chapter == null || _isLoading || language == _activeLanguage) return;
-    _preferredLanguage = language;
+    if (chapter == null || _isLoading || language == _preferredLanguage) return;
+    setState(() => _preferredLanguage = language);
     unawaited(PreferencesService.setContentLanguage(language));
     if (ref.read(authStateProvider).isAuthenticated) {
       ref.read(catalogServiceProvider).updatePreferredReadingLanguage(language).catchError((Object e) {
         debugPrint('[ReadingLanguage] $e');
       });
     }
-    await _loadData(chapterId: chapter.id, edition: language, page: _currentPage);
+    if (language != _activeLanguage) {
+      await _loadData(chapterId: chapter.id, edition: language, page: _currentPage, seriesHint: _series);
+    }
   }
 
   Future<void> _reloadUnlockedPages() async {
@@ -599,20 +604,18 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         }
         currentChapter = targetChapter.copyWith(pageCount: offlinePages.length, pages: offlinePages);
       } else {
-        // Nạp online qua duy nhất 1 request metadata từ Catalog API (AUD-FL-06).
-        // D9b: 404 EDITION_NOT_PUBLISHED tuyệt đối không tự động fallback sang ngôn ngữ khác.
         final catalogService = ref.read(catalogServiceProvider);
         PublicChapterReadDto readDto;
         try {
           readDto = await catalogService.readChapter(chId, lang: activeLanguage);
         } on ApiException catch (e) {
-          if (e.statusCode == 404) {
-            throw ApiException(
-              'Ấn bản ${contentLanguageLabel(activeLanguage)} chưa được phát hành cho chương này.',
-              statusCode: 404,
-            );
+          final original = _originalLanguage ?? 'vi';
+          final error = e.data;
+          if (e.statusCode != 404 || error is! Map || error['code'] != 'EDITION_NOT_PUBLISHED' ||
+              activeLanguage == original) {
+            rethrow;
           }
-          rethrow;
+          readDto = await catalogService.readChapter(chId, lang: original);
         }
         if (readDto.languages.isNotEmpty) languages = readDto.languages;
         activeLanguage = readDto.language;
@@ -642,7 +645,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             .map((p) => p.imageUrl)
             .whereType<String>()
             .firstWhere((u) => u.startsWith('http://') || u.startsWith('https://'), orElse: () => '');
-        if (firstNetworkUrl.isNotEmpty) {
+        if (firstNetworkUrl.isNotEmpty && ref.read(authStateProvider).isAuthenticated) {
           imageHeaders = await ReaderImageAuth.headersForUrl(firstNetworkUrl);
         }
       }
@@ -801,19 +804,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     ),
                 ],
               ),
-              if (_chapterLanguages.length > 1 && !_isOfflinePackage)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Ấn bản ngôn ngữ'),
-                  trailing: EditionLanguageMenu(
-                    current: _activeLanguage,
-                    options: _chapterLanguages,
-                    onSelected: (language) {
-                      Navigator.of(context).pop();
-                      _changeEdition(language);
-                    },
-                  ),
-                ),
               if (_loadedPackage case final package? when package.availableLanguages.isNotEmpty)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -1135,10 +1125,18 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                                 color: hudTextColor.withValues(alpha: 0.7),
                               ),
                             ),
+                            if (!_isOfflinePackage && _activeLanguage != _preferredLanguage)
+                              Text(
+                                'Đang đọc bản ${contentLanguageLabel(_activeLanguage)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11, color: hudTextColor),
+                              ),
                           ],
                         ),
                       ),
 
+                      if (_chapterLanguages.length > 1 && !_isOfflinePackage) _editionMenu(),
                       IconButton(
                         icon: const Icon(Icons.tune_rounded, size: 22),
                         color: hudTextColor,
@@ -1278,6 +1276,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               ),
             ],
             const SizedBox(height: 12),
+            if (next != null && next.title != 'Chương ${next.numberLabel}') ...[
+              Text('Chương tiếp theo · ${next.title}', style: const TextStyle(color: Colors.white70)),
+              const SizedBox(height: 8),
+            ],
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: next != null
@@ -1285,7 +1287,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                       key: const ValueKey('end-card-next'),
                       onPressed: () => _switchToChapter(next),
                       icon: Icon(nextIsReadable ? Icons.skip_next_rounded : Icons.lock_rounded, size: 18),
-                      label: Text('${nextIsReadable ? 'Đọc tiếp' : 'Mở khóa'} Chương ${next.numberLabel}'),
+                      label: Text('Đọc tiếp Chương ${next.numberLabel}'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
@@ -1300,16 +1302,13 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                           'Bạn đã đọc tới chương mới nhất. Theo dõi bộ truyện để nhận thông báo chương mới.',
                           style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12.5, height: 1.4),
                         ),
-                        if (!following && !_isOfflinePackage) ...[
+                        if (!_isOfflinePackage) ...[
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
                             key: const ValueKey('end-card-follow'),
-                            onPressed: () async {
-                              await PreferencesService.toggleFollow(series.id);
-                              if (mounted) setState(() {});
-                            },
-                            icon: const Icon(Icons.notifications_active_rounded, size: 16),
-                            label: const Text('Theo dõi bộ truyện'),
+                            onPressed: _followBusy ? null : () => _toggleFollow(series),
+                            icon: Icon(following ? Icons.notifications_active_rounded : Icons.notifications_none, size: 16),
+                            label: Text(following ? 'Đang theo dõi' : 'Theo dõi bộ truyện'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.primary,
                               side: const BorderSide(color: AppColors.primary),
@@ -1332,6 +1331,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                   onPressed: () => _readerViewKey.currentState?.jumpToPage(1),
                   child: const Text('Đọc lại'),
                 ),
+                TextButton(
+                  onPressed: () => context.go('/series/${series.id}'),
+                  child: const Text('Về bộ truyện'),
+                ),
               ],
             ),
           ],
@@ -1345,6 +1348,23 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     await _loadData(chapterId: chapter.id, seriesHint: _isOfflinePackage ? null : _series);
   }
 
+  Widget _editionMenu() => EditionLanguageMenu(
+    current: _activeLanguage,
+    options: _chapterLanguages,
+    onSelected: _changeEdition,
+  );
+
+  Future<void> _toggleFollow(SeriesItem series) async {
+    setState(() => _followBusy = true);
+    try {
+      if (!await ensureLoggedInForReading(context, ref, series: series) || !mounted) return;
+      await PreferencesService.toggleFollow(series.id);
+      if (mounted) ref.read(followUpdatesProvider.notifier).recompute();
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
+    }
+  }
+
   /// Màn hình Paywall khóa chương truyện giao diện Dark Obsidian
   Widget _buildPaywallView(SeriesItem series, ChapterItem currentChapter) {
     if (!ref.watch(authStateProvider).isAuthenticated) {
@@ -1355,6 +1375,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         appBar: AppBar(
           title: Text(series.title),
           leading: BackButton(onPressed: () => context.popOrGo('/series/${widget.seriesId}')),
+          actions: [if (_chapterLanguages.length > 1) _editionMenu()],
         ),
         body: Center(
           child: Padding(
@@ -1405,6 +1426,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           style: GoogleFonts.newsreader(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
         ),
         actions: [
+          if (_chapterLanguages.length > 1) _editionMenu(),
           IconButton(
             icon: const Icon(Icons.menu_book_rounded, color: Colors.white),
             tooltip: 'Mục lục chương',

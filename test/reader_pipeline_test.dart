@@ -341,8 +341,6 @@ void main() {
       final reader = find.byType(AdaptiveWebtoonView);
       tester.state<AdaptiveWebtoonViewState>(reader).jumpToPage(2);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Cài đặt đọc'));
-      await tester.pumpAndSettle();
       tester.widget<EditionLanguageMenu>(find.byType(EditionLanguageMenu)).onSelected('en');
       await tester.pumpAndSettle();
 
