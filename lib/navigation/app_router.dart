@@ -28,6 +28,43 @@ final GlobalKey<NavigatorState> _forYouNavigatorKey = GlobalKey<NavigatorState>(
 final GlobalKey<NavigatorState> _searchNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _profileNavigatorKey = GlobalKey<NavigatorState>();
 
+final appRouterConfigProvider = Provider<RouterConfig<RouteMatchList>>((ref) {
+  final router = ref.watch(appRouterProvider);
+  return RouterConfig(
+    routeInformationProvider: router.routeInformationProvider,
+    routeInformationParser: _ReaderRouteInformationParser(router.routeInformationParser),
+    routerDelegate: router.routerDelegate,
+    backButtonDispatcher: router.backButtonDispatcher,
+  );
+});
+
+/// Let reader links reflect the visible chapter even when opened from the in-app stack.
+class _ReaderRouteInformationParser extends RouteInformationParser<RouteMatchList> {
+  const _ReaderRouteInformationParser(this.parser);
+
+  final GoRouteInformationParser parser;
+
+  @override
+  Future<RouteMatchList> parseRouteInformationWithDependencies(
+    RouteInformation routeInformation,
+    BuildContext context,
+  ) => parser.parseRouteInformationWithDependencies(routeInformation, context);
+
+  @override
+  RouteInformation? restoreRouteInformation(RouteMatchList configuration) {
+    final information = parser.restoreRouteInformation(configuration);
+    if (information == null) return null;
+
+    for (final match in configuration.matches.reversed.whereType<ImperativeRouteMatch>()) {
+      final uri = match.matches.uri;
+      if (uri.pathSegments.length == 2 && uri.pathSegments.first == 'reader') {
+        return RouteInformation(uri: uri, state: information.state);
+      }
+    }
+    return information;
+  }
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   late final GoRouter router;
   router = GoRouter(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:panelforge/models/api_dtos.dart';
 import 'package:panelforge/models/comic_model.dart';
 import 'package:panelforge/navigation/app_router.dart';
@@ -229,6 +230,41 @@ void main() {
     expect(catalog.readRequests, ['ch-1', 'ch-2']);
     expect(find.text('Đăng nhập để mở khóa Chương 2.'), findsOneWidget);
     expect(find.byType(AdaptiveWebtoonView), findsNothing);
+  });
+
+  testWidgets('the visible reader route is reported while its series remains on the stack', (tester) async {
+    final catalog = _FakeCatalog();
+    final container = ProviderContainer(overrides: [catalogServiceProvider.overrideWithValue(catalog)]);
+    addTearDown(container.dispose);
+    final router = container.read(appRouterProvider);
+    final seriesLocation = Uri.parse('/series/s1');
+    final firstLocation = Uri.parse(readerPath('s1', 'ch-1', language: 'ja'));
+    final nextLocation = Uri.parse(readerPath('s1', 'ch-2', language: 'ja'));
+    router.go(seriesLocation.toString());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: container.read(appRouterConfigProvider)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    router.push<void>(firstLocation.toString());
+    await tester.pumpAndSettle();
+    final config = container.read(appRouterConfigProvider);
+    final parser = config.routeInformationParser!;
+    expect(parser.restoreRouteInformation(router.routerDelegate.currentConfiguration)?.uri, firstLocation);
+
+    final readerContext = tester.element(find.byType(ComicReaderPage));
+    Router.neglect(readerContext, () => readerContext.replace(nextLocation.toString()));
+    await tester.pumpAndSettle();
+    expect(parser.restoreRouteInformation(router.routerDelegate.currentConfiguration)?.uri, nextLocation);
+    expect(catalog.readEditions.last, ('ch-2', 'ja'));
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(ComicReaderPage), findsNothing);
+    expect(parser.restoreRouteInformation(router.routerDelegate.currentConfiguration)?.uri, seriesLocation);
   });
 
   testWidgets('a guest scrolls through the public preview without saving paid reading progress', (tester) async {

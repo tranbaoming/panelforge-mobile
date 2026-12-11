@@ -86,7 +86,7 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
-    final router = ref.watch(appRouterProvider);
+    final router = ref.watch(appRouterConfigProvider);
     // Giữ đồng bộ thư viện cá nhân chạy suốt vòng đời app (không dựng lại MaterialApp khi trạng thái đổi).
     ref.listen(librarySyncProvider, (_, _) {});
     // Đăng nhập xong thì gửi lại giao dịch Google Play còn dang dở.

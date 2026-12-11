@@ -1344,6 +1344,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   }
 
   Future<void> _switchToChapter(ChapterItem chapter) async {
+    if (kIsWeb && GoRouter.maybeOf(context) != null && chapter.id != _currentChapter?.id) {
+      final location = readerPath(widget.seriesId, chapter.id, language: _preferredLanguage);
+      Router.neglect(context, () => context.replace(location));
+      return;
+    }
     _showHud = true;
     await _loadData(chapterId: chapter.id, seriesHint: _isOfflinePackage ? null : _series);
   }
