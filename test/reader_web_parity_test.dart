@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/models/api_dtos.dart';
 import 'package:panelforge/models/comic_model.dart';
+import 'package:panelforge/navigation/app_router.dart';
+import 'package:panelforge/navigation/read_guard.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/explore/ranking_page.dart';
 import 'package:panelforge/screens/explore/updates_by_day_page.dart';
@@ -183,6 +185,26 @@ void main() {
     expect(find.byType(ReadingModeSwitcher), findsNothing);
     expect(catalog.recordedViews, ['ch-1']);
     expect(PreferencesService.getReadingHistoryFor('s1')?.chapterId, 'ch-1');
+  });
+
+  testWidgets('changing the Reader URL opens the new chapter and rechecks its access', (tester) async {
+    final catalog = _FakeCatalog(paidSecondChapter: true);
+    final container = ProviderContainer(overrides: [catalogServiceProvider.overrideWithValue(catalog)]);
+    addTearDown(container.dispose);
+    final router = container.read(appRouterProvider);
+    router.go(readerPath('s1', 'ch-1'));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: MaterialApp.router(routerConfig: router)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ReadingModeSwitcher), findsOneWidget);
+
+    router.go(readerPath('s1', 'ch-2', language: 'vi'));
+    await tester.pumpAndSettle();
+
+    expect(catalog.readRequests, ['ch-1', 'ch-2']);
+    expect(find.text('Đăng nhập để mở khóa Chương 2.'), findsOneWidget);
+    expect(find.byType(ReadingModeSwitcher), findsNothing);
   });
 
   group('Reader keyboard shortcuts (giống trình đọc bản web)', () {

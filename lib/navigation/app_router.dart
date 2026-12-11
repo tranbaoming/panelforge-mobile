@@ -151,7 +151,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final seriesId = state.pathParameters['id'] ?? '';
           final chapterId = state.uri.queryParameters['chapterId'];
-          return ComicReaderPage(seriesId: seriesId, chapterId: chapterId, language: state.uri.queryParameters['lang']);
+          final language = state.uri.queryParameters['lang'];
+          return ComicReaderPage(
+            key: ValueKey((seriesId, chapterId, language)),
+            seriesId: seriesId,
+            chapterId: chapterId,
+            language: language,
+          );
         },
       ),
     ],
