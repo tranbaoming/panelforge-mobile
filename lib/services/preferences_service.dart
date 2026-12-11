@@ -97,7 +97,7 @@ class PreferencesService {
 
   // ─── Chế độ Sáng / Tối của ứng dụng ─────────────────────────────────────
   /// 'dark' (mặc định) | 'light' | 'system'.
-  static String getAppThemeMode() => _prefs?.getString(_keyAppThemeMode) ?? 'dark';
+  static String getAppThemeMode() => _prefs?.getString(_keyAppThemeMode) ?? 'light';
 
   static Future<void> setAppThemeMode(String mode) async => _prefs?.setString(_keyAppThemeMode, mode);
 

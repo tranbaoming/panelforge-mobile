@@ -13,14 +13,8 @@ import '../theme/app_theme.dart';
 import 'vietqr_payment_panel.dart';
 import 'wallet_history.dart';
 
-/// Mệnh giá nạp Ví VietQR (dùng chung cho hộp thoại Ví và tab Cửa hàng). Không có thưởng thêm — Backend không hỗ trợ.
-const List<({int amount, String tag})> kTopupPackages = [
-  (amount: 10000, tag: 'Cơ bản'),
-  (amount: 20000, tag: '7 chương'),
-  (amount: 50000, tag: 'Phổ biến'),
-  (amount: 100000, tag: 'Tiết kiệm'),
-  (amount: 200000, tag: 'VIP Độc giả'),
-];
+/// Mệnh giá nạp Ví dùng trong màn Ví và hộp thoại nạp.
+const kTopupAmounts = [10000, 20000, 50000, 100000, 200000];
 
 class WalletTopupDialog extends ConsumerStatefulWidget {
   static const minTopupVnd = 1000;
@@ -46,10 +40,10 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
 
   /// Mệnh giá nhỏ nhất >= [shortfallVnd]; vượt mọi mệnh giá thì lấy mệnh giá lớn nhất.
   static int presetFor(int shortfallVnd) {
-    for (final pkg in kTopupPackages) {
-      if (pkg.amount >= shortfallVnd) return pkg.amount;
+    for (final amount in kTopupAmounts) {
+      if (amount >= shortfallVnd) return amount;
     }
-    return kTopupPackages.last.amount;
+    return kTopupAmounts.last;
   }
 
   /// Mở Ví. Guest sẽ được yêu cầu đăng nhập trước khi thanh toán.
@@ -93,9 +87,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   String? _hiddenOrderId;
   StreamSubscription<BillingEvent>? _billingSub;
 
-  static bool get _useGooglePlayBilling => GooglePlayBillingService.isSupportedPlatform;
-
-  List<({int amount, String tag})> get _vndPackages => kTopupPackages;
+  static bool get _useGooglePlayBilling => GooglePlayBillingService.usesPlayForTopups;
 
   @override
   void initState() {
@@ -349,14 +341,14 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
           const SizedBox(height: 12),
 
           // Danh sách các gói mệnh giá VNĐ
-          ..._vndPackages.map((pkg) {
-            final isSelected = _selectedAmountVnd == pkg.amount;
+          ...kTopupAmounts.map((amount) {
+            final isSelected = _selectedAmountVnd == amount;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: InkWell(
                 onTap: () {
-                  setState(() => _selectedAmountVnd = pkg.amount);
-                  _amountController.text = pkg.amount.toString();
+                  setState(() => _selectedAmountVnd = amount);
+                  _amountController.text = amount.toString();
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
@@ -382,7 +374,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            formatVnd(pkg.amount),
+                            formatVnd(amount),
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
@@ -390,28 +382,6 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary.withValues(alpha: 0.2)
-                                : Colors.white.withValues(alpha: 0.05),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            pkg.tag,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: isSelected ? AppColors.primary : AppColors.darkTextSecondary,
-                            ),
-                          ),
-                        ),
                       ),
                     ],
                   ),

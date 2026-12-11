@@ -17,7 +17,8 @@ import '../../providers/api_providers.dart';
 import '../../providers/library_sync_provider.dart';
 import '../../providers/notification_providers.dart';
 import '../../services/preferences_service.dart';
-import '../../services/reader_fullscreen_stub.dart' if (dart.library.js_interop) '../../services/reader_fullscreen_web.dart';
+import '../../services/reader_fullscreen_stub.dart'
+    if (dart.library.js_interop) '../../services/reader_fullscreen_web.dart';
 import '../../services/reader_image_auth.dart';
 import '../../services/screen_security_service.dart';
 import '../../theme/app_theme.dart';
@@ -307,7 +308,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                         child: Text(
                           keys,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -431,8 +436,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             pages: const [],
           ),
     ];
-    final title = metadata[chapterId]?.seriesTitle ??
-        PreferencesService.getReadingHistoryFor(widget.seriesId)?.seriesTitle;
+    final title =
+        metadata[chapterId]?.seriesTitle ?? PreferencesService.getReadingHistoryFor(widget.seriesId)?.seriesTitle;
     return SeriesItem(
       id: widget.seriesId,
       title: title != null && title.isNotEmpty ? title : 'Truyện đã tải',
@@ -478,7 +483,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       } else if (seriesHint != null) {
         series = seriesHint;
       } else {
-        final detail = await ref.read(catalogServiceProvider).getSeriesDetail(widget.seriesId, lang: _preferredLanguage);
+        final detail = await ref
+            .read(catalogServiceProvider)
+            .getSeriesDetail(widget.seriesId, lang: _preferredLanguage);
         if (!mounted) return;
         series = SeriesItem.fromPublicDetailDto(detail);
         _originalLanguage = detail.originalLanguage;
@@ -488,7 +495,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       if (!mounted) return;
       final history = PreferencesService.getReadingHistoryFor(series.id);
       final ordered = [...series.chapters]..sort((a, b) => a.chapterNumber.compareTo(b.chapterNumber));
-      final chId = requestedId ??
+      final chId =
+          requestedId ??
           (ordered.any((chapter) => chapter.id == history?.chapterId) ? history?.chapterId : null) ??
           ordered.firstOrNull?.id;
       if (chId == null) {
@@ -510,7 +518,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
       final package = localPackage ?? (requestedId == null ? await _tryLoadOffline(chId) : null);
       if (!mounted) return;
-      final resumeLanguage = chapterId == null && history?.chapterId == chId &&
+      final resumeLanguage =
+          chapterId == null &&
+              history?.chapterId == chId &&
               (targetChapter.languages.isEmpty || targetChapter.optionFor(history!.language) != null)
           ? history?.language
           : null;
@@ -611,7 +621,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         } on ApiException catch (e) {
           final original = _originalLanguage ?? 'vi';
           final error = e.data;
-          if (e.statusCode != 404 || error is! Map || error['code'] != 'EDITION_NOT_PUBLISHED' ||
+          if (e.statusCode != 404 ||
+              error is! Map ||
+              error['code'] != 'EDITION_NOT_PUBLISHED' ||
               activeLanguage == original) {
             rethrow;
           }
@@ -669,7 +681,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           _currentPage = initialPage;
         });
         final canReadFullChapter = package != null || currentChapter.isFree || currentChapter.isUnlocked;
-        if (canReadFullChapter && currentChapter.pages.isNotEmpty &&
+        if (canReadFullChapter &&
+            currentChapter.pages.isNotEmpty &&
             (!sameEdition || initialPage != history?.lastPageNumber)) {
           PreferencesService.saveReadingProgress(
             ReadingHistoryEntry(
@@ -686,7 +699,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         }
         if (package != null || !canReadFullChapter) return;
         // Lượt xem thật trên catalog; lỗi mạng không ảnh hưởng việc đọc.
-        ref.read(catalogServiceProvider).recordChapterView(currentChapter.id, lang: _activeLanguage).catchError((Object e) {
+        ref.read(catalogServiceProvider).recordChapterView(currentChapter.id, lang: _activeLanguage).catchError((
+          Object e,
+        ) {
           debugPrint('[ChapterView] $e');
         });
         _heartbeat.start(
@@ -946,12 +961,6 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final series = _series!;
     final currentChapter = _currentChapter!;
     final chapterLabel = 'Chương ${currentChapter.numberLabel}';
-    final chapterTitle = currentChapter.title;
-    final readerHeading =
-        chapterTitle == chapterLabel || chapterTitle.startsWith('$chapterLabel:') || chapterTitle.startsWith('$chapterLabel ·')
-        ? chapterTitle
-        : '$chapterLabel · $chapterTitle';
-
     // Chương trả phí chưa mua: đọc trang xem trước, trang khác hiện ô khóa (mở khóa cả chương).
     // Chỉ hiện paywall toàn màn hình khi server từ chối hẳn hoặc chương không có trang nào xem được.
     final canReadFullChapter = _isOfflinePackage || currentChapter.isFree || currentChapter.isUnlocked;
@@ -963,6 +972,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final isDarkTheme = _themeMode == ReaderThemeMode.night;
     final topBarBg = Color(_themeMode.surfaceColor).withValues(alpha: 0.96);
     final hudTextColor = Color(_themeMode.textColor);
+    final scale = MediaQuery.textScalerOf(context);
+    final alternateEdition = !_isOfflinePackage && _activeLanguage != _preferredLanguage;
+    final titleHeight = scale.scale(21) * 1.05 + scale.scale(13) * 1.25 + 3;
+    final headerSpace =
+        26 + (titleHeight + (alternateEdition ? scale.scale(12) * 1.25 : 0)).clamp(48.0, double.infinity);
     final chapterEnd = currentChapter.pages.isNotEmpty && canReadFullChapter
         ? _buildEndOfChapterCard(series, currentChapter)
         : null;
@@ -992,7 +1006,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 selectedLanguage: _selectedLanguage,
                 tileSpacing: _loadedPackage?.manifest.webtoonTileSpacing ?? 0,
                 scrollPadding: EdgeInsets.only(
-                  top: MediaQuery.paddingOf(context).top + 64,
+                  top: MediaQuery.paddingOf(context).top + headerSpace,
                   bottom: MediaQuery.paddingOf(context).bottom + 24,
                 ),
                 chapterEnd: chapterEnd,
@@ -1072,70 +1086,41 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     children: [
                       IconButton(
                         tooltip: 'Quay lại',
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 24),
                         color: hudTextColor,
                         onPressed: () => context.popOrGo('/series/${widget.seriesId}'),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 12),
+
                       Expanded(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    series.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.newsreader(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                      color: hudTextColor,
-                                    ),
-                                  ),
-                                ),
-                                if (_isOfflinePackage) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.mint.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      'OFFLINE',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 8.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.mint,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
                             Text(
-                              readerHeading,
+                              series.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 11,
-                                color: hudTextColor.withValues(alpha: 0.7),
-                              ),
+                              textAlign: TextAlign.center,
+                              style: ForgeText.heading(size: 21, color: hudTextColor),
                             ),
-                            if (!_isOfflinePackage && _activeLanguage != _preferredLanguage)
+                            const SizedBox(height: 3),
+                            Text(
+                              _isOfflinePackage ? '$chapterLabel · Ngoại tuyến' : chapterLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 13, color: hudTextColor.withValues(alpha: 0.78)),
+                            ),
+                            if (alternateEdition)
                               Text(
                                 'Đang đọc bản ${contentLanguageLabel(_activeLanguage)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11, color: hudTextColor),
+                                style: TextStyle(fontSize: 12, color: hudTextColor),
                               ),
                           ],
                         ),
                       ),
-
                       if (_chapterLanguages.length > 1 && !_isOfflinePackage) _editionMenu(),
                       IconButton(
                         icon: const Icon(Icons.tune_rounded, size: 22),
@@ -1146,7 +1131,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
                       // Table of Contents Drawer Button
                       IconButton(
-                        icon: const Icon(Icons.menu_book_rounded),
+                        icon: const Icon(Icons.menu_book_outlined),
                         color: hudTextColor,
                         tooltip: 'Mục lục chương',
                         onPressed: () {
@@ -1168,9 +1153,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               child: IgnorePointer(
                 child: LinearProgressIndicator(
                   value: (_currentPage / currentChapter.pages.length).clamp(0.0, 1.0),
-                  minHeight: 2,
-                  color: AppColors.primary,
-                  backgroundColor: Colors.transparent,
+                  minHeight: 3,
+                  color: ForgeColors.accentText,
+                  backgroundColor: hudTextColor.withValues(alpha: 0.10),
                   semanticsLabel: 'Tiến độ đọc chương',
                 ),
               ),
@@ -1244,101 +1229,90 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final next = _nextChapterOf(series, currentChapter);
     final nextIsReadable = next != null && _isChapterUnlocked(next, _languageForChapter(next));
     final following = PreferencesService.isFollowing(series.id);
-    return Material(
+    final ink = Color(_themeMode.textColor);
+    final secondary = OutlinedButton.styleFrom(
+      foregroundColor: ink,
+      side: BorderSide(color: ink.withValues(alpha: 0.68)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+    );
+
+    return Padding(
       key: const ValueKey('end-of-chapter-card'),
-      color: AppColors.darkSurface.withValues(alpha: 0.96),
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 6, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.flag_rounded, color: AppColors.primary, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Hết chương ${currentChapter.numberLabel}',
-                    style: GoogleFonts.plusJakartaSans(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
-                  ),
-                ),
-              ],
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Hết chương ${currentChapter.numberLabel}',
+            textAlign: TextAlign.center,
+            style: ForgeText.heading(size: 32, color: ink),
+          ),
+          if (!_isOfflinePackage)
+            ChapterRatingBar(
+              key: ValueKey(currentChapter.id),
+              series: series,
+              chapterId: currentChapter.id,
+              language: _activeLanguage,
+              textColor: ink,
             ),
-            if (!_isOfflinePackage) ...[
-              const SizedBox(height: 12),
-              ChapterRatingBar(
-                series: series,
-                chapterId: currentChapter.id,
-                language: _activeLanguage,
-                textColor: Colors.white,
+          const SizedBox(height: 10),
+          if (next != null)
+            FilledButton.icon(
+              key: const ValueKey('end-card-next'),
+              onPressed: () => _switchToChapter(next),
+              icon: Icon(nextIsReadable ? Icons.arrow_forward_rounded : Icons.lock_outline_rounded, size: 18),
+              label: Text('Đọc tiếp chương ${next.numberLabel}'),
+              style: FilledButton.styleFrom(
+                backgroundColor: ForgeColors.action,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+              ),
+            )
+          else ...[
+            Text(
+              'Bạn đã đọc tới chương mới nhất.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: ink.withValues(alpha: 0.76)),
+            ),
+            if (!_isOfflinePackage)
+              OutlinedButton.icon(
+                key: const ValueKey('end-card-follow'),
+                onPressed: _followBusy ? null : () => _toggleFollow(series),
+                icon: Icon(following ? Icons.notifications_active_rounded : Icons.notifications_none, size: 18),
+                label: Text(following ? 'Đang theo dõi' : 'Theo dõi bộ truyện'),
+                style: secondary,
+              ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 2,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+                icon: const Icon(Icons.format_list_bulleted_rounded, size: 19),
+                label: const Text('Danh sách chương'),
+                style: secondary,
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _readerViewKey.currentState?.jumpToPage(1),
+                icon: const Icon(Icons.replay_rounded, size: 19),
+                label: const Text('Đọc lại'),
+                style: secondary,
               ),
             ],
-            const SizedBox(height: 12),
-            if (next != null && next.title != 'Chương ${next.numberLabel}') ...[
-              Text('Chương tiếp theo · ${next.title}', style: const TextStyle(color: Colors.white70)),
-              const SizedBox(height: 8),
-            ],
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: next != null
-                  ? ElevatedButton.icon(
-                      key: const ValueKey('end-card-next'),
-                      onPressed: () => _switchToChapter(next),
-                      icon: Icon(nextIsReadable ? Icons.skip_next_rounded : Icons.lock_rounded, size: 18),
-                      label: Text('Đọc tiếp Chương ${next.numberLabel}'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Bạn đã đọc tới chương mới nhất. Theo dõi bộ truyện để nhận thông báo chương mới.',
-                          style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12.5, height: 1.4),
-                        ),
-                        if (!_isOfflinePackage) ...[
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            key: const ValueKey('end-card-follow'),
-                            onPressed: _followBusy ? null : () => _toggleFollow(series),
-                            icon: Icon(following ? Icons.notifications_active_rounded : Icons.notifications_none, size: 16),
-                            label: Text(following ? 'Đang theo dõi' : 'Theo dõi bộ truyện'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              side: const BorderSide(color: AppColors.primary),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-            ),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              children: [
-                TextButton(
-                  onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
-                  child: const Text('Danh sách chương'),
-                ),
-                TextButton(
-                  onPressed: () => _readerViewKey.currentState?.jumpToPage(1),
-                  child: const Text('Đọc lại'),
-                ),
-                TextButton(
-                  onPressed: () => context.go('/series/${series.id}'),
-                  child: const Text('Về bộ truyện'),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+          TextButton(
+            onPressed: () => context.go('/series/${series.id}'),
+            style: TextButton.styleFrom(foregroundColor: ink.withValues(alpha: 0.78)),
+            child: const Text('Về bộ truyện'),
+          ),
+        ],
       ),
     );
   }
@@ -1353,11 +1327,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     await _loadData(chapterId: chapter.id, seriesHint: _isOfflinePackage ? null : _series);
   }
 
-  Widget _editionMenu() => EditionLanguageMenu(
-    current: _activeLanguage,
-    options: _chapterLanguages,
-    onSelected: _changeEdition,
-  );
+  Widget _editionMenu() =>
+      EditionLanguageMenu(current: _activeLanguage, options: _chapterLanguages, onSelected: _changeEdition);
 
   Future<void> _toggleFollow(SeriesItem series) async {
     setState(() => _followBusy = true);
@@ -1370,29 +1341,39 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     }
   }
 
-  /// Màn hình Paywall khóa chương truyện giao diện Dark Obsidian
+  /// Màn hình dành cho chương cần mở khóa.
   Widget _buildPaywallView(SeriesItem series, ChapterItem currentChapter) {
     if (!ref.watch(authStateProvider).isAuthenticated) {
+      final ink = Color(ReaderThemeMode.night.textColor);
       return Scaffold(
         key: _scaffoldKey,
-        backgroundColor: AppColors.darkBg,
+        backgroundColor: Color(ReaderThemeMode.night.bgColor),
         endDrawer: _buildTableOfContentsDrawer(series, currentChapter),
         appBar: AppBar(
-          title: Text(series.title),
+          title: Text(series.title, style: ForgeText.heading(size: 24, color: ink)),
+          backgroundColor: Color(ReaderThemeMode.night.surfaceColor),
+          foregroundColor: ink,
+          systemOverlayStyle: SystemUiOverlayStyle.light,
+          centerTitle: true,
           leading: BackButton(onPressed: () => context.popOrGo('/series/${widget.seriesId}')),
           actions: [if (_chapterLanguages.length > 1) _editionMenu()],
         ),
         body: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.lock_rounded, color: AppColors.primary, size: 40),
+                const Icon(Icons.lock_outline_rounded, color: ForgeColors.accentText, size: 40),
                 const SizedBox(height: 16),
-                Text('Đăng nhập để mở khóa Chương ${currentChapter.numberLabel}.', textAlign: TextAlign.center),
+                Text(
+                  'Đăng nhập để mở khóa Chương ${currentChapter.numberLabel}.',
+                  style: TextStyle(color: ink),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 16),
-                ElevatedButton(
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: ForgeColors.action, foregroundColor: Colors.white),
                   onPressed: () async {
                     if (!await ensureLoggedInForReading(context, ref, series: series) || !mounted) return;
                     await _loadData(chapterId: currentChapter.id, edition: _activeLanguage);
@@ -1401,6 +1382,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 ),
                 TextButton(
                   onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+                  style: TextButton.styleFrom(foregroundColor: ink),
                   child: const Text('Chọn chương khác'),
                 ),
               ],

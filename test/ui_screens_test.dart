@@ -44,19 +44,17 @@ void main() {
           );
     }
 
-    testWidgets('App opens straight to Home with 5 tabs when not signed in', (WidgetTester tester) async {
+    testWidgets('App opens straight to Home with four destinations when not signed in', (WidgetTester tester) async {
       await openApp(tester);
 
       expect(find.byType(LoginPage), findsNothing);
-      expect(find.byType(ForgeBrandLogo), findsOneWidget);
-      for (final tab in ['Trang chủ', 'Dành cho bạn', 'Tìm kiếm', 'Cửa hàng', 'Cá nhân']) {
+      expect(find.text('PanelForge'), findsOneWidget);
+      for (final tab in ['Trang chủ', 'Tìm kiếm', 'Ví', 'Cá nhân']) {
         expect(find.byTooltip(tab), findsOneWidget);
       }
     });
 
-    testWidgets('A chapter link opens the Reader for guests and can return to browsing', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('A chapter link opens the Reader for guests and can return to browsing', (WidgetTester tester) async {
       await openApp(tester);
 
       final router = containerOf(tester).read(appRouterProvider);
@@ -92,13 +90,15 @@ void main() {
       expect(reader.chapterId, 'c1');
     });
 
-    testWidgets('Home top bar shows only the brand logo (no sign-in / theme buttons) and offline error state', (
+    testWidgets('Home shows catalog navigation and an offline retry without requiring sign-in', (
       WidgetTester tester,
     ) async {
       await openApp(tester);
 
-      expect(find.text('PANEL'), findsOneWidget);
-      expect(find.text('FORGE'), findsOneWidget);
+      expect(find.text('PanelForge'), findsOneWidget);
+      expect(find.byTooltip('Tìm truyện'), findsOneWidget);
+      expect(find.text('Mới cập nhật'), findsOneWidget);
+      expect(find.text('Xếp hạng'), findsOneWidget);
       expect(find.text('Đăng nhập'), findsNothing);
       expect(find.byType(ThemeToggleButton), findsNothing);
 
@@ -107,24 +107,27 @@ void main() {
       expect(find.text('Thử lại'), findsOneWidget);
     });
 
-    testWidgets('For You tab renders without VIP banner', (WidgetTester tester) async {
+    testWidgets('For You remains available without a VIP banner', (WidgetTester tester) async {
       await openApp(tester);
 
-      await tester.tap(find.byTooltip('Dành cho bạn'));
+      containerOf(tester).read(appRouterProvider).go('/for-you');
       await tester.pumpAndSettle();
       expect(find.text('VIP PANELFORGE'), findsNothing);
       expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
     });
 
-    testWidgets('Shop tab shows the balance card and the top-up packages', (WidgetTester tester) async {
+    testWidgets('Wallet presents presets and a custom VietQR amount without a guest balance', (
+      WidgetTester tester,
+    ) async {
       await openApp(tester);
 
-      await tester.tap(find.byTooltip('Cửa hàng'));
+      await tester.tap(find.byTooltip('Ví'));
       await tester.pumpAndSettle();
       expect(find.text('Đăng nhập để xem số dư Ví và nạp tiền.'), findsOneWidget);
-      expect(find.text('NẠP VÍ'), findsOneWidget);
-      expect(find.text('GÓI VIP'), findsNothing);
-      expect(find.text('+10.000đ'), findsOneWidget);
+      expect(find.text('Nạp tiền vào Ví'), findsOneWidget);
+      expect(find.text('20.000đ'), findsOneWidget);
+      expect(find.text('Tạo mã VietQR'), findsOneWidget);
+      expect(find.text('0đ'), findsNothing);
     });
 
     testWidgets('Genres page is a genre grid; tapping a genre opens its series grid', (WidgetTester tester) async {
@@ -176,7 +179,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await openApp(tester);
-      expect(ForgeColors.isDark, isTrue);
+      expect(ForgeColors.isDark, isFalse);
 
       Future<void> pickTheme(String label) async {
         await openSettings(tester);
@@ -186,13 +189,13 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await pickTheme('Sáng');
-      expect(ForgeColors.isDark, isFalse);
-      expect(PreferencesService.getAppThemeMode(), 'light');
-
       await pickTheme('Tối');
       expect(ForgeColors.isDark, isTrue);
       expect(PreferencesService.getAppThemeMode(), 'dark');
+
+      await pickTheme('Sáng');
+      expect(ForgeColors.isDark, isFalse);
+      expect(PreferencesService.getAppThemeMode(), 'light');
     });
 
     testWidgets('Profile tab shows the create-account card, my lists and History / Favorites tabs', (
@@ -321,9 +324,7 @@ void main() {
       expect(PreferencesService.getKeepScreenOn(), isTrue);
     });
 
-    testWidgets('Notifications page (from Profile) lists activity without Review center', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Notifications page (from Profile) lists activity without Review center', (WidgetTester tester) async {
       await openApp(tester);
       await tester.tap(find.byTooltip('Cá nhân'));
       await tester.pumpAndSettle();
