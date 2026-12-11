@@ -686,7 +686,8 @@ class GenreAvatar extends StatelessWidget {
   final String genre;
   final SeriesItem? cover;
   final VoidCallback onTap;
-  const GenreAvatar({super.key, required this.genre, required this.cover, required this.onTap});
+  final Color? labelColor;
+  const GenreAvatar({super.key, required this.genre, required this.cover, required this.onTap, this.labelColor});
 
   @override
   Widget build(BuildContext context) {
@@ -724,7 +725,7 @@ class GenreAvatar extends StatelessWidget {
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: ForgeColors.text,
+                  color: labelColor ?? ForgeColors.text,
                 ),
               ),
             ],

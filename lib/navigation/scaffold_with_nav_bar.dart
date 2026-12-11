@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/theme/web_reader_colors.dart';
 import '../providers/connectivity_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/motion.dart';
 
-/// Thanh điều hướng dưới cùng: 5 tab biểu tượng + nhãn, tab đang mở có nền "viên thuốc" cam nhạt.
-/// Thứ tự tab khớp thứ tự `StatefulShellBranch` trong `app_router.dart`.
+/// Thanh điều hướng dưới cùng theo Catalog và Ví. Dành cho bạn mở từ Catalog.
 /// Khi mất kết nối mạng, hiển thị banner ngoại tuyến cho phép nhảy thẳng tới `/downloads`.
 class ScaffoldWithNavBar extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
@@ -15,11 +15,10 @@ class ScaffoldWithNavBar extends ConsumerWidget {
   const ScaffoldWithNavBar({super.key, required this.navigationShell});
 
   static const tabs = [
-    (Icons.home_outlined, Icons.home_rounded, 'Trang chủ'),
-    (Icons.auto_stories_outlined, Icons.auto_stories_rounded, 'Dành cho bạn'),
-    (Icons.search_rounded, Icons.search_rounded, 'Tìm kiếm'),
-    (Icons.storefront_outlined, Icons.storefront_rounded, 'Cửa hàng'),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Cá nhân'),
+    (0, Icons.home_outlined, 'Trang chủ'),
+    (2, Icons.search_rounded, 'Tìm kiếm'),
+    (3, Icons.account_balance_wallet_outlined, 'Ví'),
+    (4, Icons.person_outline_rounded, 'Cá nhân'),
   ];
 
   void _onTap(int index) {
@@ -41,28 +40,28 @@ class ScaffoldWithNavBar extends ConsumerWidget {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: ForgeColors.navBar,
-          border: Border(top: BorderSide(color: ForgeColors.divider, width: 0.8)),
+          color: WebCatalogColors.panel,
+          border: const Border(top: BorderSide(color: WebCatalogColors.edge)),
         ),
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 68,
+            height: 60,
             child: Row(
               children: [
-                for (var i = 0; i < tabs.length; i++)
+                for (final (branch, icon, label) in tabs)
                   Expanded(
                     child: Tooltip(
-                      message: tabs[i].$3,
+                      message: label,
                       child: InkWell(
-                        onTap: () => _onTap(i),
+                        onTap: () => _onTap(branch),
                         child: Semantics(
-                          selected: i == current,
+                          selected: branch == current || branch == 0 && current == 1,
                           button: true,
                           child: _NavItem(
-                            icon: i == current ? tabs[i].$2 : tabs[i].$1,
-                            label: tabs[i].$3,
-                            active: i == current,
+                            icon: icon,
+                            label: label,
+                            active: branch == current || branch == 0 && current == 1,
                           ),
                         ),
                       ),
@@ -135,33 +134,11 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? ForgeColors.accent : ForgeColors.muted;
+    final color = active ? WebCatalogColors.primary : WebCatalogColors.ink;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        AnimatedContainer(
-          duration: ForgeMotion.short,
-          curve: ForgeMotion.enterCurve,
-          width: active ? 56 : 40,
-          height: 30,
-          decoration: BoxDecoration(
-            color: active ? ForgeColors.accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: AnimatedScale(
-            scale: active ? 1.08 : 1,
-            duration: ForgeMotion.short,
-            curve: Curves.easeOutBack,
-            child: AnimatedSwitcher(
-              duration: ForgeMotion.short,
-              transitionBuilder: (child, anim) => FadeTransition(
-                opacity: anim,
-                child: ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(anim), child: child),
-              ),
-              child: Icon(icon, key: ValueKey(icon), size: 23, color: color),
-            ),
-          ),
-        ),
+        Icon(icon, size: 23, color: color),
         const SizedBox(height: 4),
         // Màn hình hẹp (< 360dp): thu nhỏ nhãn thay vì cắt chữ.
         FittedBox(
@@ -169,7 +146,7 @@ class _NavItem extends StatelessWidget {
           child: AnimatedDefaultTextStyle(
             duration: ForgeMotion.short,
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: active ? FontWeight.w800 : FontWeight.w600,
               color: color,
             ),

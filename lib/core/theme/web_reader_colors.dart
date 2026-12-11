@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 abstract final class WebCatalogColors {
   static const night = Color(0xFF19171C);
   static const stage = Color(0xFF221C25);
+  static const header = Color(0xFF30202A);
   static const paper = Color(0xFFF4EFED);
   static const panel = Color(0xFFFFFCFA);
   static const ink = Color(0xFF241E22);
@@ -13,11 +14,13 @@ abstract final class WebCatalogColors {
   static const edge = Color(0xFFE9DFDC);
   static const edgeDark = Color(0xFF484049);
   static const primary = Color(0xFFBA3C0A);
+  static const inset = Color(0xFFF2E7DD);
 }
 
 /// Palette used by the web Wallet and other Studio-themed Reader screens.
 class WebStudioColors {
   const WebStudioColors(this.dark);
+  static const paper = WebStudioColors(false);
 
   factory WebStudioColors.of(BuildContext context) =>
       WebStudioColors(Theme.of(context).brightness == Brightness.dark);

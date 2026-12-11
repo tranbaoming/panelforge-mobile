@@ -44,12 +44,12 @@ void main() {
           );
     }
 
-    testWidgets('App opens straight to Home with 5 tabs when not signed in', (WidgetTester tester) async {
+    testWidgets('App opens straight to Home with four navigation destinations when not signed in', (WidgetTester tester) async {
       await openApp(tester);
 
       expect(find.byType(LoginPage), findsNothing);
-      expect(find.byType(ForgeBrandLogo), findsOneWidget);
-      for (final tab in ['Trang chủ', 'Dành cho bạn', 'Tìm kiếm', 'Cửa hàng', 'Cá nhân']) {
+      expect(find.text('PanelForge'), findsOneWidget);
+      for (final tab in ['Trang chủ', 'Tìm kiếm', 'Ví', 'Cá nhân']) {
         expect(find.byTooltip(tab), findsOneWidget);
       }
     });
@@ -97,8 +97,8 @@ void main() {
     ) async {
       await openApp(tester);
 
-      expect(find.text('PANEL'), findsOneWidget);
-      expect(find.text('FORGE'), findsOneWidget);
+      expect(find.text('PanelForge'), findsOneWidget);
+      expect(find.byTooltip('Tìm truyện'), findsOneWidget);
       expect(find.text('Đăng nhập'), findsNothing);
       expect(find.byType(ThemeToggleButton), findsNothing);
 
@@ -110,7 +110,7 @@ void main() {
     testWidgets('For You tab renders without VIP banner', (WidgetTester tester) async {
       await openApp(tester);
 
-      await tester.tap(find.byTooltip('Dành cho bạn'));
+      containerOf(tester).read(appRouterProvider).go('/for-you');
       await tester.pumpAndSettle();
       expect(find.text('VIP PANELFORGE'), findsNothing);
       expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
@@ -119,7 +119,7 @@ void main() {
     testWidgets('Shop tab shows the balance card and the top-up packages', (WidgetTester tester) async {
       await openApp(tester);
 
-      await tester.tap(find.byTooltip('Cửa hàng'));
+      await tester.tap(find.byTooltip('Ví'));
       await tester.pumpAndSettle();
       expect(find.text('Đăng nhập để xem số dư Ví và nạp tiền.'), findsOneWidget);
       expect(find.text('Ví PanelForge'), findsOneWidget);
