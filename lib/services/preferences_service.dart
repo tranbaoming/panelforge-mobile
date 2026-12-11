@@ -28,6 +28,7 @@ class PreferencesService {
   static const String _keyWalletBalance = 'panelforge_wallet_balance';
   static const String _keyWalletBalanceVnd = 'panelforge_wallet_balance_vnd';
   static const String _keyWalletTransactions = 'panelforge_wallet_transactions';
+  static const String _pendingTopupPrefix = 'panelforge_pending_topup_';
   static const String _keyCatalogCache = 'panelforge_catalog_cache';
   static const String _keyCrashLog = 'panelforge_crash_log';
   static const String _keyTextScale = 'panelforge_text_scale';
@@ -39,6 +40,35 @@ class PreferencesService {
   static const String _keyRestrictionNotice = 'panelforge_restriction_notice';
 
   static SharedPreferences? _prefs;
+
+  static TopupResponse? getPendingTopup(String userId) {
+    final raw = _prefs?.getString('$_pendingTopupPrefix$userId');
+    if (raw == null) return null;
+    try {
+      final order = TopupResponse.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return order.orderId.isNotEmpty && !order.isCompleted ? order : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> savePendingTopup(String userId, TopupResponse order) async {
+    try {
+      await _prefs?.setString('$_pendingTopupPrefix$userId', jsonEncode(order.toJson()));
+    } catch (_) {
+      // The open wallet can still use the order returned by the API.
+    }
+  }
+
+  static Future<void> clearPendingTopup(String userId, String orderId) async {
+    try {
+      if (getPendingTopup(userId)?.orderId == orderId) {
+        await _prefs?.remove('$_pendingTopupPrefix$userId');
+      }
+    } catch (_) {
+      // The API remains the source of truth for the saved order's status.
+    }
+  }
 
   /// Được gọi mỗi khi độc giả đổi thư viện cá nhân trên máy (Đọc sau / Theo dõi / Yêu thích / Lịch sử),
   /// để `LibrarySyncNotifier` gửi thay đổi lên server khi đã đăng nhập. Ghi dữ liệu tải từ server thì không gọi.

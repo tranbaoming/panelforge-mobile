@@ -89,7 +89,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   int _selectedAmountVnd = 50000;
   late final TextEditingController _amountController;
   bool _isLoadingQr = false;
-  TopupResponse? _topupData;
+  ({String userId, TopupResponse order})? _topupData;
   String? _hiddenOrderId;
   StreamSubscription<BillingEvent>? _billingSub;
 
@@ -156,6 +156,8 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   }
 
   Future<void> _generateVietQR() async {
+    final auth = ref.read(authStateProvider);
+    final userId = auth.isAuthenticated ? auth.user?.id : null;
     setState(() {
       _isLoadingQr = true;
       _topupData = null;
@@ -165,7 +167,14 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
       final order = await ref
           .read(monetizationServiceProvider)
           .createVietQrOrder(purpose: PaymentPurpose.topup, amountVnd: _selectedAmountVnd, seriesId: widget.seriesId);
+      if (userId != null && !order.isCompleted) {
+        unawaited(PreferencesService.savePendingTopup(userId, order));
+      }
       if (mounted) {
+        if (ref.read(authStateProvider).user?.id != userId) {
+          setState(() => _isLoadingQr = false);
+          return;
+        }
         if (order.isCompleted) {
           await _onTopupApproved(TransactionStatusDto(
             orderCode: order.orderId, status: order.status, isCompleted: true, amountVnd: order.amountVnd,
@@ -175,7 +184,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
         setState(() {
           _isLoadingQr = false;
           _hiddenOrderId = null;
-          _topupData = order;
+          _topupData = userId == null ? null : (userId: userId, order: order);
         });
       }
     } catch (e) {
@@ -318,9 +327,14 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
   // ─── TAB 1: NẠP TIỀN VÀO VÍ ────────────────────────────────────────────────
   Widget _buildTopupTab() {
+    final auth = ref.watch(authStateProvider);
+    final userId = auth.isAuthenticated ? auth.user?.id : null;
     final sharedOrder = ref.watch(walletNotifierProvider).asData?.value.pendingTopup;
-    final pending = _topupData ?? sharedOrder;
-    if (!_useGooglePlayBilling && !_isLoadingQr && pending != null && pending.orderId != _hiddenOrderId) {
+    final local = _topupData;
+    final pending = userId == null
+        ? null
+        : (local?.userId == userId ? local?.order : null) ?? PreferencesService.getPendingTopup(userId) ?? sharedOrder;
+    if (userId != null && !_useGooglePlayBilling && !_isLoadingQr && pending != null && pending.orderId != _hiddenOrderId) {
       final order = pending;
       return SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -328,11 +342,22 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
           key: ValueKey(order.orderId),
           order: order,
           title: 'Quét mã VietQR để nạp ${formatVnd(order.amountVnd)} vào Ví',
-          onApproved: _onTopupApproved,
-          onCancel: () => setState(() {
-            _hiddenOrderId = order.orderId;
-            _topupData = null;
-          }),
+          onApproved: (status) async {
+            await PreferencesService.clearPendingTopup(userId, order.orderId);
+            if (mounted) await _onTopupApproved(status);
+          },
+          onRejectedOrExpired: (_) {
+            // Keep the result in the open dialog, but do not reopen a finished order next time.
+            _topupData = (userId: userId, order: order);
+            unawaited(PreferencesService.clearPendingTopup(userId, order.orderId));
+          },
+          onCancel: () {
+            unawaited(PreferencesService.clearPendingTopup(userId, order.orderId));
+            setState(() {
+              _hiddenOrderId = order.orderId;
+              _topupData = null;
+            });
+          },
         ),
       );
     }

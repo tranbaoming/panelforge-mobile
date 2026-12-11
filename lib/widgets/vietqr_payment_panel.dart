@@ -70,6 +70,7 @@ class VietQrPaymentPanel extends ConsumerStatefulWidget {
 
   /// Gọi đúng 1 lần khi Producer duyệt đơn (status = Approved).
   final Future<void> Function(TransactionStatusDto status) onApproved;
+  final void Function(TransactionStatusDto status)? onRejectedOrExpired;
 
   /// Huỷ / chọn lại (đơn Pending cũ sẽ được Producer từ chối hoặc hết hạn).
   final VoidCallback onCancel;
@@ -80,6 +81,7 @@ class VietQrPaymentPanel extends ConsumerStatefulWidget {
     required this.title,
     required this.onApproved,
     required this.onCancel,
+    this.onRejectedOrExpired,
   });
 
   @override
@@ -147,6 +149,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
       } else if (status.isRejected || status.isExpired) {
         _handledFinalStatus = true;
         _timer?.cancel();
+        widget.onRejectedOrExpired?.call(status);
         _showSnack(
           status.isRejected
               ? 'Giao dịch bị từ chối'

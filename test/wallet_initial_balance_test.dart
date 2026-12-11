@@ -7,7 +7,9 @@ import 'package:panelforge/providers/api_providers.dart' show AuthNotifier, Auth
 import 'package:panelforge/services/monetization_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/unlock_chapter_bottom_sheet.dart';
+import 'package:panelforge/widgets/vietqr_payment_panel.dart';
 import 'package:panelforge/widgets/wallet_chip.dart';
+import 'package:panelforge/widgets/wallet_topup_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _LoadingWalletNotifier extends WalletNotifier {
@@ -26,12 +28,83 @@ class _ReaderAuth extends AuthNotifier {
   );
 }
 
+class _WalletApi extends MonetizationService {
+  int createRequests = 0;
+
+  @override
+  Future<UserWalletDto> getMyWallet() async => const UserWalletDto(balanceVnd: 543000);
+
+  @override
+  Future<TopupResponse> createVietQrOrder({
+    PaymentPurpose purpose = PaymentPurpose.topup,
+    int? amountVnd,
+    String? workspaceId,
+    String? seriesId,
+    String? chapterId,
+    String? language,
+  }) async {
+    createRequests++;
+    return TopupResponse(
+      orderId: 'PF123456',
+      coins: 0,
+      amountVnd: amountVnd!,
+      qrCodeUrl: 'https://img.vietqr.io/image/970422-0123456789-compact2.png?addInfo=PF123456',
+    );
+  }
+
+  @override
+  Future<TransactionStatusDto> getTransactionStatus(String orderCode) async =>
+      TransactionStatusDto(orderCode: orderCode, status: 'Pending', isCompleted: false, amountVnd: 50000);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await PreferencesService.init();
+  });
+
+  testWidgets('an older wallet API can resume the same mobile top-up after closing the dialog', (tester) async {
+    final api = _WalletApi();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authStateProvider.overrideWith(_ReaderAuth.new), monetizationServiceProvider.overrideWithValue(api)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => WalletTopupDialog.show(context),
+                child: const Text('Open wallet'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open wallet'));
+    await tester.pumpAndSettle();
+    final create = find.text('Tạo Mã VietQR Thanh Toán');
+    await tester.ensureVisible(create);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    final panel = find.byType(VietQrPaymentPanel);
+    expect(tester.widget<VietQrPaymentPanel>(panel).order.orderId, 'PF123456');
+    expect(PreferencesService.getPendingTopup('u2'), isNull);
+
+    Navigator.of(tester.element(panel)).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open wallet'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<VietQrPaymentPanel>(panel).order.orderId, 'PF123456');
+    expect(api.createRequests, 1);
+
+    final cancel = find.text('Huỷ / chọn lại');
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(PreferencesService.getPendingTopup('u1'), isNull);
+    expect(panel, findsNothing);
   });
 
   group('Initial wallet balance & no fake 50.000đ (AUD-FL-07)', () {
