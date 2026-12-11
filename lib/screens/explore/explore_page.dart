@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,13 +12,11 @@ import '../../services/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/wallet_chip.dart';
 import 'ranking_page.dart';
 import 'series_grid_page.dart';
 import 'updates_by_day_page.dart';
 
-/// Trang chủ: banner truyện nổi bật full-bleed, popup giới thiệu truyện mới, các hàng bìa lớn cuộn ngang,
-/// thể loại dạng ảnh tròn, khối "Đề xuất" nổi bật và hàng "Truyện mới".
+/// Trang chủ của catalog công khai.
 class ExplorePage extends ConsumerStatefulWidget {
   const ExplorePage({super.key});
 
@@ -31,10 +30,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     super.initState();
     ref.listenManual<AsyncValue<List<SeriesItem>>>(catalogSeriesProvider, (_, next) {
       next.whenOrNull(
-        data: (items) {
-          ref.read(walletNotifierProvider.notifier).refresh(silent: true);
-          WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowNewSeriesPromo(items));
-        },
+        data: (_) => ref.read(walletNotifierProvider.notifier).refresh(silent: true),
         error: (e, _) {
           debugPrint('[Catalog Load Error] $e');
           ref.read(isServerConnectedProvider.notifier).setConnected(false);
@@ -53,21 +49,6 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     } catch (_) {
       // Trạng thái lỗi đã hiển thị qua provider.
     }
-  }
-
-  /// Popup "Truyện mới" — mỗi bộ mới (tạo trong 30 ngày) chỉ hiện một lần.
-  Future<void> _maybeShowNewSeriesPromo(List<SeriesItem> items) async {
-    if (!mounted) return;
-    final promo = CatalogSections(items).newSeriesPromo;
-    if (promo == null || PreferencesService.getPromoSeenSeriesId() == promo.id) return;
-    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
-    await PreferencesService.setPromoSeenSeriesId(promo.id);
-    if (!mounted) return;
-    final open = await showDialog<bool>(
-      context: context,
-      builder: (_) => _NewSeriesPromoDialog(series: promo),
-    );
-    if (open == true && mounted) _openSeries(promo);
   }
 
   void _openSeries(SeriesItem s) => context.push('/series/${s.id}');
@@ -96,8 +77,8 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           slivers: [
+            const SliverToBoxAdapter(child: _TopBar()),
             if (items == null || items.isEmpty) ...[
-              SliverToBoxAdapter(child: SafeArea(bottom: false, child: _TopBar())),
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
@@ -131,14 +112,13 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     return [
       if (hero != null)
         SliverToBoxAdapter(
-          child: _HeroBanner(series: hero, sections: sections, onOpen: _openSeries),
+          child: _HeroBanner(series: hero, onOpen: () => _openSeries(hero)),
         ),
       SliverToBoxAdapter(child: _ContinueReading(all: sections.all)),
       SliverToBoxAdapter(
         child: _row(
           'Phổ biến',
-          sections.byViews,
-          sections,
+          sections.topBy((series) => series.views),
           // Giống tab "Xếp hạng" bản web: lượt đọc Ngày / Tuần / Tháng.
           onMore: () => RankingPage.open(context),
         ),
@@ -147,7 +127,6 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
         child: _row(
           'Mới cập nhật',
           sections.recentlyUpdated,
-          sections,
           // Giống tab "Mới cập nhật" bản web: nhóm theo ngày ra chương.
           onMore: () => UpdatesByDayPage.open(context),
         ),
@@ -184,181 +163,182 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           child: _SpotlightBlock(series: spotlight, onOpen: _openSeries),
         ),
       SliverToBoxAdapter(
-        child: _row(
-          'Truyện mới',
-          sections.newest,
-          sections,
-          onMore: () => _openGrid('Truyện mới', sections.newest, sections),
-        ),
+        child: _row('Truyện mới', sections.newest, onMore: () => _openGrid('Truyện mới', sections.newest, sections)),
       ),
       SliverToBoxAdapter(child: _ForYouTeaser(onTap: () => context.go('/for-you'))),
       const SliverToBoxAdapter(child: SizedBox(height: 24)),
     ];
   }
 
-  Widget _row(String title, List<SeriesItem> list, CatalogSections sections, {VoidCallback? onMore}) {
+  Widget _row(String title, List<SeriesItem> list, {VoidCallback? onMore}) {
     if (list.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ForgeBlockTitle(title: title, onMore: onMore),
-        SizedBox(
-          height: 268 + textScaleExtra(context, 60),
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            itemCount: list.length.clamp(0, 12),
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, i) => FadeSlideIn(
-              index: i,
-              horizontal: true,
-              child: CoverTitleCard(
-                series: list[i],
-                isNew: sections.isNew(list[i]),
-                isUpdated: sections.isUpdated(list[i]),
-                pillLabel: '${list[i].totalChapters} chương',
-                onTap: () => _openSeries(list[i]),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
 
-/// Thanh trên cùng (logo + Ví) khi chưa có banner (đang tải / lỗi / trống).
-class _TopBar extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final authed = ref.watch(authStateProvider).isAuthenticated;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      child: Row(
-        children: [const ForgeBrandLogo(), const Spacer(), if (authed) const WalletChip(isServerConnected: true)],
-      ),
-    );
-  }
-}
-
-/// Banner full-bleed của bộ truyện nổi bật: ảnh bìa tràn viền, logo + Ví phía trên, tên + nút phía dưới.
-class _HeroBanner extends ConsumerWidget {
-  final SeriesItem series;
-  final CatalogSections sections;
-  final void Function(SeriesItem) onOpen;
-  const _HeroBanner({required this.series, required this.sections, required this.onOpen});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final authed = ref.watch(authStateProvider).isAuthenticated;
-    final topPad = MediaQuery.of(context).padding.top;
-    final height = (MediaQuery.of(context).size.width * 1.05).clamp(380.0, 560.0);
-    final genre = series.genres.isEmpty ? '' : series.genres.first;
-    return SizedBox(
-      height: height + topPad,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          GestureDetector(
-            onTap: () => onOpen(series),
-            child: SeriesCover(series: series, radius: 0),
-          ),
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0, 0.22, 0.55, 1],
-                  colors: [
-                    Colors.black.withValues(alpha: 0.35),
-                    Colors.transparent,
-                    Colors.transparent,
-                    ForgeColors.bg,
-                  ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 740
+            ? 4
+            : constraints.maxWidth >= 540
+            ? 3
+            : 2;
+        final cardWidth = (constraints.maxWidth - 32 - (columns - 1) * 12) / columns;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ForgeBlockTitle(title: title, onMore: onMore),
+            SizedBox(
+              height: cardWidth * 4 / 3 + 46 + textScaleExtra(context, 38),
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: list.length.clamp(0, 12),
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, i) => CoverTitleCard(
+                  series: list[i],
+                  width: cardWidth,
+                  showStudio: false,
+                  onTap: () => _openSeries(list[i]),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            top: topPad + 8,
-            left: 16,
-            right: 16,
-            child: Row(
-              children: [const ForgeBrandLogo(), const Spacer(), if (authed) const WalletChip(isServerConnected: true)],
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 14,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Material(
+        color: ForgeColors.masthead,
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 12, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: ForgeColors.isDark ? const Color(0x33FFFFFF) : ForgeColors.chip,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: ForgeColors.isDark ? const Color(0x33FFFFFF) : ForgeColors.border),
-                      ),
+                    Expanded(
                       child: Text(
-                        'NỔI BẬT',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w900,
-                          color: ForgeColors.text,
-                          letterSpacing: 0.6,
-                        ),
+                        'PanelForge',
+                        semanticsLabel: 'PANELFORGE',
+                        style: ForgeText.heading(size: 34, color: ForgeColors.onMasthead),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    if (sections.isNew(series)) const SeriesBadge.newSeries(),
-                    if (sections.isUpdated(series)) const SeriesBadge.updated(),
+                    IconButton(
+                      tooltip: 'Tìm truyện',
+                      color: ForgeColors.onMasthead,
+                      icon: const Icon(Icons.search_rounded, size: 26),
+                      onPressed: () => context.go('/search'),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  series.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 28,
-                    height: 1.15,
-                    fontWeight: FontWeight.w900,
-                    color: ForgeColors.text,
-                    shadows: [Shadow(color: ForgeColors.bg.withValues(alpha: 0.8), blurRadius: 12)],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  [series.author, genre, '${series.totalChapters} chương'].where((t) => t.isNotEmpty).join(' • '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 44,
-                  child: ElevatedButton.icon(
-                    onPressed: () => onOpen(series),
-                    icon: const Icon(Icons.menu_book_rounded, size: 18),
-                    label: const Text('Đọc'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ForgeColors.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 28),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                      textStyle: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800),
-                    ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      Semantics(
+                        selected: true,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                          decoration: BoxDecoration(color: ForgeColors.action, borderRadius: BorderRadius.circular(22)),
+                          child: const Text(
+                            'Trang truyện',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: ForgeColors.onMasthead),
+                        onPressed: () => UpdatesByDayPage.open(context),
+                        child: const Text('Mới cập nhật'),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(foregroundColor: ForgeColors.onMasthead),
+                        onPressed: () => RankingPage.open(context),
+                        child: const Text('Xếp hạng'),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroBanner extends StatelessWidget {
+  final SeriesItem series;
+  final VoidCallback onOpen;
+  const _HeroBanner({required this.series, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SizedBox(
+        height: (constraints.maxWidth * 0.83).clamp(282.0, 440.0) + textScaleExtra(context, 95),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            SeriesCover(series: series, radius: 0),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0.20, 0.52, 1],
+                  colors: [Colors.transparent, Color(0x33251820), Color(0xFF251820)],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 22,
+              right: 20,
+              bottom: 16,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    series.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ForgeText.heading(size: 37, color: ForgeColors.onMasthead),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      series.author,
+                      '${series.totalChapters} chương',
+                    ].where((text) => text.trim().isNotEmpty).join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, color: ForgeColors.onMasthead),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: onOpen,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: ForgeColors.action,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    ),
+                    child: const Text('Xem bộ truyện'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -384,59 +364,47 @@ class _ContinueReading extends StatelessWidget {
     if (entry == null || series == null) return const SizedBox.shrink();
     final e = entry;
     final s = series;
+
+    final subtitle = e.lastPageNumber > 1
+        ? 'Chương ${e.chapterNumberLabel} · Trang ${e.lastPageNumber}'
+        : 'Chương ${e.chapterNumberLabel}';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       child: Material(
-        color: ForgeColors.surface,
-        shape: ContinuousRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: ForgeColors.border),
-        ),
+        color: ForgeColors.chip,
+        borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => context.push(readerPath(s.id, e.chapterId)),
+          onTap: () => context.push(readerPath(s.id, e.chapterId, language: e.language)),
           child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 48, height: 64, child: SeriesCover(series: s, radius: 6)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Tiếp tục đọc',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: ForgeColors.muted,
-                        ),
+                Text('Tiếp tục đọc', style: ForgeText.heading(size: 24)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    SizedBox(width: 72, height: 54, child: SeriesCover(series: s, radius: 8)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: ForgeText.heading(size: 21),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(subtitle, style: TextStyle(color: ForgeColors.textSoft, fontSize: 13)),
+                        ],
                       ),
-                      Text(
-                        s.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: ForgeColors.text,
-                        ),
-                      ),
-                      Text(
-                        e.lastPageNumber > 1
-                            ? 'Chương ${e.chapterNumberLabel} • Trang ${e.lastPageNumber} • ${timeAgo(e.readAt)}'
-                            : 'Chương ${e.chapterNumberLabel} • ${timeAgo(e.readAt)}',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: ForgeColors.chip, shape: BoxShape.circle),
-                  child: Icon(Icons.play_arrow_rounded, color: ForgeColors.text, size: 22),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.chevron_right_rounded, color: ForgeColors.text),
+                  ],
                 ),
               ],
             ),
@@ -556,91 +524,6 @@ class _ForYouTeaser extends StatelessWidget {
   }
 }
 
-/// Popup giới thiệu truyện mới: ảnh bìa, "TRUYỆN MỚI 📣", tên truyện, một nút "Đọc".
-class _NewSeriesPromoDialog extends StatelessWidget {
-  final SeriesItem series;
-  const _NewSeriesPromoDialog({required this.series});
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: ForgeColors.surface,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Stack(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 4 / 3,
-                    child: SeriesCover(series: series, radius: 12),
-                  ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: IconButton.filledTonal(
-                      tooltip: 'Đóng',
-                      style: IconButton.styleFrom(backgroundColor: Colors.black54),
-                      icon: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
-                      onPressed: () => Navigator.of(context).pop(false),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'TRUYỆN MỚI 📣',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: ForgeColors.accent,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '“${series.title}”',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 19, fontWeight: FontWeight.w800, color: ForgeColors.text),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                series.fullSynopsis,
-                textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.textSoft, height: 1.45),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: ForgeColors.accent,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
-                    textStyle: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  child: const Text('Đọc'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Đang xem catalog đã lưu vì không kết nối được máy chủ.
 class _OfflineBanner extends StatelessWidget {
   const _OfflineBanner();
 

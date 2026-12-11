@@ -19,7 +19,7 @@ enum ReadingMode {
 }
 
 enum ReaderThemeMode {
-  night('Đêm', 0xFF07080D, 0xFF10121A, 0xFFF9FAFB),
+  night('Đêm', 0xFF15110F, 0xFF231D1A, 0xFFFFF7EF),
   vintage('Giấy Cổ', 0xFFF4EEDD, 0xFFEBE3CE, 0xFF2A2318),
   light('Sáng', 0xFFFCF9F2, 0xFFFFFFFF, 0xFF1E2024);
 

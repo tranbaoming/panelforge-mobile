@@ -66,7 +66,7 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
 
   Future<void> _rate(int stars) async {
     if (_saving) return;
-    if (!await ensureLoggedInForReading(context, ref, series: widget.series)) return;
+    if (!await ensureLoggedInForReading(context, ref, series: widget.series) || !mounted || _saving) return;
     setState(() => _saving = true);
     try {
       final r = await _service.rateChapter(widget.chapterId, stars, lang: widget.language);
@@ -88,21 +88,12 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
 
   @override
   Widget build(BuildContext context) {
-    final soft = widget.textColor.withValues(alpha: 0.6);
-    return Row(
+    return Column(
       children: [
-        Expanded(
-          child: Text(
-            _count > 0 ? 'Chương này: ${_average.toStringAsFixed(1)} ★ ($_count)' : 'Đánh giá chương này',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: widget.textColor),
-          ),
-        ),
         Semantics(
           label: 'Đánh giá chương của bạn',
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Wrap(
+            alignment: WrapAlignment.center,
             children: List.generate(5, (i) {
               final stars = i + 1;
               final filled = (_mine ?? 0) >= stars;
@@ -115,12 +106,17 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
                 onPressed: _saving ? null : () => _rate(stars),
                 icon: Icon(
                   filled ? Icons.star_rounded : Icons.star_outline_rounded,
-                  color: filled ? AppColors.primary : soft,
-                  size: 24,
+                  color: filled ? AppColors.primary : widget.textColor,
+                  size: 27,
                 ),
               );
             }),
           ),
+        ),
+        Text(
+          _count > 0 ? 'Đánh giá chương · ${_average.toStringAsFixed(1)} ★ ($_count)' : 'Đánh giá chương này',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.plusJakartaSans(fontSize: 12, color: widget.textColor.withValues(alpha: 0.72)),
         ),
       ],
     );

@@ -6,8 +6,7 @@ import '../providers/connectivity_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/motion.dart';
 
-/// Thanh điều hướng dưới cùng: 5 tab biểu tượng + nhãn, tab đang mở có nền "viên thuốc" cam nhạt.
-/// Thứ tự tab khớp thứ tự `StatefulShellBranch` trong `app_router.dart`.
+/// Các đích chính. Dành cho bạn vẫn mở từ Trang chủ và dùng chung mục điều hướng.
 /// Khi mất kết nối mạng, hiển thị banner ngoại tuyến cho phép nhảy thẳng tới `/downloads`.
 class ScaffoldWithNavBar extends ConsumerWidget {
   final StatefulNavigationShell navigationShell;
@@ -15,11 +14,10 @@ class ScaffoldWithNavBar extends ConsumerWidget {
   const ScaffoldWithNavBar({super.key, required this.navigationShell});
 
   static const tabs = [
-    (Icons.home_outlined, Icons.home_rounded, 'Trang chủ'),
-    (Icons.auto_stories_outlined, Icons.auto_stories_rounded, 'Dành cho bạn'),
-    (Icons.search_rounded, Icons.search_rounded, 'Tìm kiếm'),
-    (Icons.storefront_outlined, Icons.storefront_rounded, 'Cửa hàng'),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Cá nhân'),
+    (0, Icons.home_outlined, 'Trang chủ'),
+    (2, Icons.search_rounded, 'Tìm kiếm'),
+    (3, Icons.account_balance_wallet_outlined, 'Ví'),
+    (4, Icons.person_outline_rounded, 'Cá nhân'),
   ];
 
   void _onTap(int index) {
@@ -29,6 +27,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = navigationShell.currentIndex;
+    final activeBranch = current == 1 ? 0 : current;
     final isOffline = ref.watch(isOfflineProvider).asData?.value ?? false;
 
     return Scaffold(
@@ -36,7 +35,9 @@ class ScaffoldWithNavBar extends ConsumerWidget {
       body: Column(
         children: [
           if (isOffline) const _OfflineBanner(),
-          Expanded(child: _TabFade(index: current, child: navigationShell)),
+          Expanded(
+            child: _TabFade(index: current, child: navigationShell),
+          ),
         ],
       ),
       bottomNavigationBar: Container(
@@ -47,23 +48,19 @@ class ScaffoldWithNavBar extends ConsumerWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 68,
+            height: 60,
             child: Row(
               children: [
-                for (var i = 0; i < tabs.length; i++)
+                for (final (branch, icon, label) in tabs)
                   Expanded(
                     child: Tooltip(
-                      message: tabs[i].$3,
+                      message: label,
                       child: InkWell(
-                        onTap: () => _onTap(i),
+                        onTap: () => _onTap(branch),
                         child: Semantics(
-                          selected: i == current,
+                          selected: branch == activeBranch,
                           button: true,
-                          child: _NavItem(
-                            icon: i == current ? tabs[i].$2 : tabs[i].$1,
-                            label: tabs[i].$3,
-                            active: i == current,
-                          ),
+                          child: _NavItem(icon: icon, label: label, active: branch == activeBranch),
                         ),
                       ),
                     ),
@@ -99,11 +96,7 @@ class _OfflineBanner extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Bạn đang ngoại tuyến',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
                 ),
               ),
               TextButton(
@@ -135,33 +128,11 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = active ? ForgeColors.accent : ForgeColors.muted;
+    final color = active ? ForgeColors.actionText : ForgeColors.text;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        AnimatedContainer(
-          duration: ForgeMotion.short,
-          curve: ForgeMotion.enterCurve,
-          width: active ? 56 : 40,
-          height: 30,
-          decoration: BoxDecoration(
-            color: active ? ForgeColors.accentSoft : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: AnimatedScale(
-            scale: active ? 1.08 : 1,
-            duration: ForgeMotion.short,
-            curve: Curves.easeOutBack,
-            child: AnimatedSwitcher(
-              duration: ForgeMotion.short,
-              transitionBuilder: (child, anim) => FadeTransition(
-                opacity: anim,
-                child: ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(anim), child: child),
-              ),
-              child: Icon(icon, key: ValueKey(icon), size: 23, color: color),
-            ),
-          ),
-        ),
+        Icon(icon, size: 24, color: color),
         const SizedBox(height: 4),
         // Màn hình hẹp (< 360dp): thu nhỏ nhãn thay vì cắt chữ.
         FittedBox(
@@ -169,7 +140,7 @@ class _NavItem extends StatelessWidget {
           child: AnimatedDefaultTextStyle(
             duration: ForgeMotion.short,
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: active ? FontWeight.w800 : FontWeight.w600,
               color: color,
             ),
@@ -192,11 +163,7 @@ class _TabFade extends StatefulWidget {
 }
 
 class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: ForgeMotion.short,
-    value: 1,
-  );
+  late final AnimationController _controller = AnimationController(vsync: this, duration: ForgeMotion.short, value: 1);
   late final Animation<double> _curve = CurvedAnimation(parent: _controller, curve: ForgeMotion.enterCurve);
 
   @override

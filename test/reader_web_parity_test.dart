@@ -202,7 +202,7 @@ void main() {
     expect(_page(tester), 1);
 
     await _scrollPastLastPage(tester);
-    await tester.tap(find.text('Đọc tiếp Chương 2'));
+    await tester.tap(find.text('Đọc tiếp chương 2'));
     await tester.pumpAndSettle();
 
     expect(catalog.readRequests, ['ch-1', 'ch-2']);

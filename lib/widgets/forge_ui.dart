@@ -658,10 +658,7 @@ class ForgeBlockTitle extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              title,
-              style: GoogleFonts.plusJakartaSans(fontSize: 21, fontWeight: FontWeight.w800, color: c),
-            ),
+            child: Text(title, style: ForgeText.heading(size: 28, color: c)),
           ),
           if (onMore != null)
             TextButton(
