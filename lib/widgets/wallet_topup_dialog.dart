@@ -29,6 +29,7 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
 
   final int initialTab;
   final bool closeOnApproved;
+  final bool embedded;
 
   /// Ngữ cảnh bộ truyện đang đọc — giúp đơn nạp hiển thị đúng Studio trên màn hình Thanh toán của Producer.
   final String? seriesId;
@@ -43,6 +44,7 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
     this.seriesId,
     this.suggestedAmountVnd,
     this.closeOnApproved = false,
+    this.embedded = false,
   });
 
   /// Mệnh giá nhỏ nhất >= [shortfallVnd]; vượt mọi mệnh giá thì lấy mệnh giá lớn nhất.
@@ -134,6 +136,11 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   }
 
   Future<void> _startTopup() async {
+    if (widget.embedded && !ref.read(authStateProvider).isAuthenticated) {
+      showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để nạp tiền vào Ví.');
+      openLoginForCurrentRoute(context, fallbackRedirect: widget.seriesId != null ? '/series/${widget.seriesId}' : '/shop');
+      return;
+    }
     if (_useGooglePlayBilling) {
       setState(() => _isLoadingQr = true);
       try {
@@ -194,7 +201,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
       setState(() => _isLoadingQr = false);
       if (e is ApiException && e.statusCode == 401) {
         final fallback = widget.seriesId != null ? '/series/${widget.seriesId}' : '/shop';
-        Navigator.of(context).pop();
+        if (!widget.embedded) Navigator.of(context).pop();
         showLoginRequiredSnackBar(context, 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để nạp tiền.');
         openLoginForCurrentRoute(context, fallbackRedirect: fallback);
         return;
@@ -216,11 +223,14 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
       _isLoadingQr = false;
     });
     showPaymentSuccessSnackBar(context, 'Nạp thành công +${formatVnd(status.amountVnd)} vào Ví!');
-    if (widget.closeOnApproved) Navigator.of(context).pop();
+    if (widget.closeOnApproved && !widget.embedded) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return _buildTopupTab();
+    }
     final palette = WebStudioColors.of(context);
     final walletState = ref.watch(walletNotifierProvider);
     final wallet = walletState.asData?.value;
@@ -338,11 +348,18 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
     final pending = userId == null
         ? null
         : (local?.userId == userId ? local?.order : null) ?? PreferencesService.getPendingTopup(userId) ?? sharedOrder;
+
+    Widget wrapBody(Widget child) => widget.embedded
+        ? child
+        : SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: child,
+          );
+
     if (userId != null && !_useGooglePlayBilling && !_isLoadingQr && pending != null && pending.orderId != _hiddenOrderId) {
       final order = pending;
-      return SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        child: VietQrPaymentPanel(
+      return wrapBody(
+        VietQrPaymentPanel(
           key: ValueKey(order.orderId),
           order: order,
           title: 'Quét mã VietQR để nạp ${formatVnd(order.amountVnd)} vào Ví',
@@ -366,9 +383,8 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
       );
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Column(
+    return wrapBody(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(

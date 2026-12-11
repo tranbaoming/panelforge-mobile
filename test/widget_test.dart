@@ -8,8 +8,8 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: PanelForgeApp()));
     await tester.pumpAndSettle();
 
-    // Lazy Authentication: mở app vào thẳng Trang chủ (logo PANELFORGE), không qua màn Đăng nhập.
-    expect(find.bySemanticsLabel('PANELFORGE'), findsWidgets);
+    // Lazy Authentication: mở app vào thẳng Trang chủ (logo PanelForge), không qua màn Đăng nhập.
+    expect(find.text('PanelForge'), findsOneWidget);
     expect(find.byTooltip('Trang chủ'), findsOneWidget);
   });
 }
