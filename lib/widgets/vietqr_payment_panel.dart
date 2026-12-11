@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/theme/web_reader_colors.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../models/api_dtos.dart';
 import '../providers/api_providers.dart';
@@ -198,6 +199,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = WebStudioColors.of(context);
     final order = widget.order;
     final status = _status;
     final rejected = status?.isRejected ?? false;
@@ -210,22 +212,27 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.darkCard,
+            color: palette.field,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.darkBorder),
+            border: Border.all(color: palette.border),
           ),
           child: Column(
             children: [
               Text(
                 widget.title,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+                style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: palette.ink),
               ),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                child: _buildQr(order),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => _buildQr(order, constraints.maxWidth),
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
               _infoRow('Ngân hàng', order.bankName ?? '—', copyable: false),
@@ -248,7 +255,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
                     Expanded(
                       child: Text(
                         'Bắt buộc ghi đúng nội dung "${order.requiredTransferContent}" để Studio đối soát đơn của bạn.',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: Colors.white),
+                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.ink),
                       ),
                     ),
                   ],
@@ -298,7 +305,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
             onPressed: widget.onCancel,
             child: Text(
               rejected || expired ? 'Tạo đơn mới' : 'Huỷ / chọn lại',
-              style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 13),
+              style: GoogleFonts.plusJakartaSans(color: palette.muted, fontSize: 13),
             ),
           ),
       ],
@@ -306,11 +313,12 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
   }
 
   Widget _waitingBanner() {
+    final palette = WebStudioColors.of(context);
     final timedOut = _pollingTimedOut;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.darkCard,
+        color: palette.field,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
       ),
@@ -368,6 +376,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
   }
 
   Widget _resultBanner({required IconData icon, required Color color, required String title, required String message}) {
+    final palette = WebStudioColors.of(context);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -389,7 +398,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
                   style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: color),
                 ),
                 const SizedBox(height: 2),
-                Text(message, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: Colors.white)),
+                Text(message, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.ink)),
               ],
             ),
           ),
@@ -399,7 +408,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
   }
 
   /// Mã QR vẽ ngay trên máy (xem [VietQrPayload]); chỉ dùng ảnh mạng khi không đọc được `qrCodeUrl`.
-  Widget _buildQr(TopupResponse order) {
+  Widget _buildQr(TopupResponse order, double size) {
     final payload = VietQrPayload.fromImageUrl(
       order.qrCodeUrl,
       amountVnd: order.amountVnd,
@@ -409,35 +418,34 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
       return QrImageView(
         key: const ValueKey('vietqr-local-qr'),
         data: payload.encode(),
-        size: 190,
+        size: size,
         backgroundColor: Colors.white,
         padding: EdgeInsets.zero,
       );
     }
     return CachedNetworkImage(
       imageUrl: order.qrCodeUrl!,
-      width: 190,
-      height: 190,
+      width: size,
+      height: size,
       fit: BoxFit.contain,
-      placeholder: (context, url) => const SizedBox(
-        width: 190,
-        height: 190,
-        child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+      placeholder: (context, url) => SizedBox.square(
+        dimension: size,
+        child: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
       ),
-      errorWidget: (context, url, error) => const SizedBox(
-        width: 190,
-        height: 190,
-        child: Center(child: Icon(Icons.broken_image_rounded, size: 40, color: Colors.grey)),
+      errorWidget: (context, url, error) => SizedBox.square(
+        dimension: size,
+        child: const Center(child: Icon(Icons.broken_image_rounded, size: 40, color: Colors.grey)),
       ),
     );
   }
 
   Widget _infoRow(String label, String value, {bool highlight = false, bool copyable = true, String? copyValue}) {
+    final palette = WebStudioColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Text('$label:', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.darkTextSecondary)),
+          Text('$label:', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -447,7 +455,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: highlight ? AppColors.primary : Colors.white,
+                color: highlight ? palette.action : palette.ink,
               ),
             ),
           ),

@@ -122,9 +122,10 @@ void main() {
       await tester.tap(find.byTooltip('Cửa hàng'));
       await tester.pumpAndSettle();
       expect(find.text('Đăng nhập để xem số dư Ví và nạp tiền.'), findsOneWidget);
-      expect(find.text('NẠP VÍ'), findsOneWidget);
+      expect(find.text('Ví PanelForge'), findsOneWidget);
+      expect(find.text('Nạp tiền vào Ví'), findsOneWidget);
       expect(find.text('GÓI VIP'), findsNothing);
-      expect(find.text('+10.000đ'), findsOneWidget);
+      expect(find.text('20.000đ'), findsOneWidget);
     });
 
     testWidgets('Genres page is a genre grid; tapping a genre opens its series grid', (WidgetTester tester) async {

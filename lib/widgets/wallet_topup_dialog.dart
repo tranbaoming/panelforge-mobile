@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/theme/web_reader_colors.dart';
 import '../models/api_dtos.dart';
 import '../navigation/read_guard.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
 import '../services/google_play_billing_service.dart';
 import '../services/preferences_service.dart';
-import '../theme/app_theme.dart';
 import 'vietqr_payment_panel.dart';
 import 'wallet_history.dart';
 
@@ -21,6 +21,7 @@ const List<({int amount, String tag})> kTopupPackages = [
   (amount: 100000, tag: 'Tiết kiệm'),
   (amount: 200000, tag: 'VIP Độc giả'),
 ];
+const List<int> kVietQrTopupAmounts = [20000, 50000, 100000, 200000, 500000, 1000000];
 
 class WalletTopupDialog extends ConsumerStatefulWidget {
   static const minTopupVnd = 1000;
@@ -95,7 +96,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
   static bool get _useGooglePlayBilling => GooglePlayBillingService.isSupportedPlatform;
 
-  List<({int amount, String tag})> get _vndPackages => kTopupPackages;
+  Iterable<int> get _vndAmounts => _useGooglePlayBilling ? kTopupPackages.map((pkg) => pkg.amount) : kVietQrTopupAmounts;
 
   @override
   void initState() {
@@ -220,20 +221,21 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
   @override
   Widget build(BuildContext context) {
+    final palette = WebStudioColors.of(context);
     final walletState = ref.watch(walletNotifierProvider);
     final wallet = walletState.asData?.value;
     final cachedVnd = PreferencesService.getLocalBalanceVnd();
     final currentVnd = wallet?.balanceVnd ?? cachedVnd;
 
     return Dialog(
-      backgroundColor: AppColors.darkSurface,
+      backgroundColor: palette.panel,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: AppColors.darkBorder, width: 1.5),
+        side: BorderSide(color: palette.border),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 700),
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 700),
         child: Column(
           children: [
             // Header Bar
@@ -247,7 +249,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                       children: [
                         Text(
                           'Ví Tiền PanelForge',
-                          style: GoogleFonts.newsreader(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                          style: GoogleFonts.newsreader(fontSize: 20, fontWeight: FontWeight.w700, color: palette.ink),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -255,21 +257,21 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.15),
+                                color: palette.action.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                                border: Border.all(color: palette.action.withValues(alpha: 0.3)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.account_balance_wallet_rounded, size: 14, color: AppColors.primary),
+                                  Icon(Icons.account_balance_wallet_rounded, size: 14, color: palette.action),
                                   const SizedBox(width: 5),
                                   Text(
                                     currentVnd == null ? 'Đang tải...' : formatVnd(currentVnd),
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
-                                      color: AppColors.primary,
+                                      color: palette.action,
                                     ),
                                   ),
                                 ],
@@ -281,7 +283,8 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                    tooltip: 'Đóng',
+                    icon: Icon(Icons.close_rounded, color: palette.muted),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -292,17 +295,17 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 20),
               decoration: BoxDecoration(
-                color: AppColors.darkCard,
+                color: palette.field,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.darkBorder),
+                border: Border.all(color: palette.border),
               ),
               child: TabBar(
                 controller: _tabController,
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
-                indicator: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
-                labelColor: Colors.white,
-                unselectedLabelColor: AppColors.darkTextSecondary,
+                indicator: BoxDecoration(color: palette.action, borderRadius: BorderRadius.circular(10)),
+                labelColor: palette.onAction,
+                unselectedLabelColor: palette.muted,
                 labelStyle: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700),
                 tabs: const [
                   Tab(icon: Icon(Icons.qr_code_rounded, size: 16), text: 'Nạp Tiền Vào Ví'),
@@ -327,6 +330,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
   // ─── TAB 1: NẠP TIỀN VÀO VÍ ────────────────────────────────────────────────
   Widget _buildTopupTab() {
+    final palette = WebStudioColors.of(context);
     final auth = ref.watch(authStateProvider);
     final userId = auth.isAuthenticated ? auth.user?.id : null;
     final sharedOrder = ref.watch(walletNotifierProvider).asData?.value.pendingTopup;
@@ -369,81 +373,20 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
         children: [
           Text(
             'Chọn mệnh giá nạp vào Ví:',
-            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: palette.ink),
           ),
           const SizedBox(height: 12),
 
-          // Danh sách các gói mệnh giá VNĐ
-          ..._vndPackages.map((pkg) {
-            final isSelected = _selectedAmountVnd == pkg.amount;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: InkWell(
-                onTap: () {
-                  setState(() => _selectedAmountVnd = pkg.amount);
-                  _amountController.text = pkg.amount.toString();
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : AppColors.darkCard,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isSelected ? AppColors.primary : AppColors.darkBorder,
-                      width: isSelected ? 1.5 : 1.0,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
-                            color: isSelected ? AppColors.primary : AppColors.darkTextSecondary,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            formatVnd(pkg.amount),
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: isSelected ? Colors.white : Colors.white70,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary.withValues(alpha: 0.2)
-                                : Colors.white.withValues(alpha: 0.05),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            pkg.tag,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: isSelected ? AppColors.primary : AppColors.darkTextSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }),
+          WalletAmountGrid(
+            amounts: _vndAmounts,
+            selectedAmount: _selectedAmountVnd,
+            enabled: !_isLoadingQr,
+            onSelected: (amount) {
+              setState(() => _selectedAmountVnd = amount);
+              _amountController.text = amount.toString();
+            },
+          ),
+          const SizedBox(height: 16),
 
           if (!_useGooglePlayBilling) ...[
             TextField(
@@ -466,16 +409,16 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                 ? null
                 : _startTopup,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+              backgroundColor: palette.action,
+              foregroundColor: palette.onAction,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             child: _isLoadingQr
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: palette.onAction),
                   )
                 : Text(
                     _useGooglePlayBilling ? 'Thanh Toán Qua Google Play' : 'Tạo Mã VietQR Thanh Toán',
@@ -488,7 +431,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                 ? 'Thanh toán an toàn qua Google Play Billing. Số dư được cộng ngay khi xác thực.'
                 : 'Số dư được cộng ngay khi Studio xác nhận đã nhận tiền.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: AppColors.darkTextSecondary),
+            style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted),
           ),
         ],
       ),
@@ -497,6 +440,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
   // ─── TAB 2: LỊCH SỬ GIAO DỊCH ──────────────────────────────────────────────
   Widget _buildTransactionHistoryTab() {
+    final palette = WebStudioColors.of(context);
     final transactions = ref.watch(walletNotifierProvider).asData?.value.transactions ?? const [];
 
     if (transactions.isEmpty) {
@@ -509,22 +453,22 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.darkCard,
+                  color: palette.field,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.darkBorder),
+                  border: Border.all(color: palette.border),
                 ),
-                child: const Icon(Icons.receipt_long_outlined, size: 40, color: AppColors.darkTextSecondary),
+                child: Icon(Icons.receipt_long_outlined, size: 40, color: palette.muted),
               ),
               const SizedBox(height: 16),
               Text(
                 'Chưa có giao dịch nào',
-                style: GoogleFonts.newsreader(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.white),
+                style: GoogleFonts.newsreader(fontSize: 17, fontWeight: FontWeight.w600, color: palette.ink),
               ),
               const SizedBox(height: 6),
               Text(
                 'Lịch sử nạp tiền và thanh toán chapter sẽ hiển thị tại đây.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.darkTextSecondary),
+                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted),
               ),
             ],
           ),
@@ -533,5 +477,57 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
     }
 
     return WalletHistoryList(transactions: transactions);
+  }
+}
+
+/// The web wallet's two- or three-column preset grid, reused in the shop and payment form.
+class WalletAmountGrid extends StatelessWidget {
+  const WalletAmountGrid({
+    super.key,
+    required this.amounts,
+    required this.onSelected,
+    this.selectedAmount,
+    this.enabled = true,
+  });
+
+  final Iterable<int> amounts;
+  final ValueChanged<int> onSelected;
+  final int? selectedAmount;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = WebStudioColors.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 390 && MediaQuery.textScalerOf(context).scale(14) <= 18 ? 3 : 2;
+        final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final amount in amounts)
+              SizedBox(
+                width: width,
+                child: Semantics(
+                  selected: selectedAmount == null ? null : selectedAmount == amount,
+                  child: OutlinedButton(
+                    onPressed: enabled ? () => onSelected(amount) : null,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: selectedAmount == amount ? palette.action.withValues(alpha: 0.10) : palette.field,
+                      foregroundColor: selectedAmount == amount ? palette.action : palette.ink,
+                      side: BorderSide(color: selectedAmount == amount ? palette.action : palette.border),
+                      minimumSize: const Size(44, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(formatVnd(amount), textAlign: TextAlign.center),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }

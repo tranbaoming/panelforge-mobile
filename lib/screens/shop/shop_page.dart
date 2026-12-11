@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/theme/web_reader_colors.dart';
 import '../../models/api_dtos.dart';
 import '../../providers/api_providers.dart';
 import '../../services/api_client.dart';
@@ -89,217 +90,165 @@ class _ShopPageState extends ConsumerState<ShopPage> {
     await WalletTopupDialog.show(context, initialTab: 1);
   }
 
+  Future<void> _openTopup() async {
+    if (!await _ensureLoggedIn() || !mounted) return;
+    await WalletTopupDialog.show(context);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final palette = WebStudioColors.of(context);
+    final amounts = _useGooglePlayBilling ? kTopupPackages.map((pkg) => pkg.amount) : kVietQrTopupAmounts;
     return Scaffold(
-      backgroundColor: ForgeColors.bg,
+      backgroundColor: palette.background,
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(child: _BalanceCard(onLogin: _ensureLoggedIn)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
-                  'NẠP VÍ',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: ForgeColors.text),
-                ),
-              ),
-            ),
-            SliverFillRemaining(
-              child: _TopupTab(onBuy: _buyTopup, onHistory: _openHistory),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "Tài sản của bạn": số dư Ví (VNĐ) từ `GET /api/wallet/me`.
-class _BalanceCard extends ConsumerWidget {
-  final Future<bool> Function() onLogin;
-  const _BalanceCard({required this.onLogin});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final authed = ref.watch(authStateProvider).isAuthenticated;
-    final walletState = authed ? ref.watch(walletNotifierProvider) : null;
-    final wallet = walletState?.asData?.value;
-
-    final walletError = wallet == null ? walletState?.error : null;
-    final sessionExpired = walletError is ApiException && walletError.statusCode == 401;
-
-    Widget notice(String text, String button, VoidCallback onPressed) => Row(
-      children: [
-        Expanded(
-          child: Text(text, style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.textSoft)),
-        ),
-        TextButton(
-          onPressed: onPressed,
-          style: TextButton.styleFrom(foregroundColor: ForgeColors.accent),
-          child: Text(button, style: const TextStyle(fontWeight: FontWeight.w800)),
-        ),
-      ],
-    );
-
-    Widget content;
-    if (!authed) {
-      content = notice('Đăng nhập để xem số dư Ví và nạp tiền.', 'Đăng nhập', onLogin);
-    } else if (sessionExpired) {
-      content = notice('Phiên đăng nhập đã hết hạn. Đăng nhập lại để xem Ví.', 'Đăng nhập', () async {
-        await context.push<bool>('/login');
-        ref.read(walletNotifierProvider.notifier).refresh();
-      });
-    } else if (walletError != null) {
-      content = notice(
-        'Không tải được số dư Ví.',
-        'Thử lại',
-        () => ref.read(walletNotifierProvider.notifier).refresh(),
-      );
-    } else {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Tài sản của bạn:',
-                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: ForgeColors.muted),
-              ),
-              const Spacer(),
-              const _Chip(icon: Icons.account_balance_wallet_rounded, color: ForgeColors.gold, text: ''),
-              const SizedBox(width: 4),
-              walletState?.isLoading == true && wallet == null
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: ForgeColors.accent),
-                    )
-                  : Text(
-                      wallet == null ? '—' : formatVnd(wallet.balanceVnd),
-                      style: ForgeText.tabular(fontSize: 22, color: ForgeColors.gold),
-                    ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            // Android (Google Play): không nhắc VietQR — chính sách thanh toán của Play.
-            GooglePlayBillingService.isSupportedPlatform
-                ? 'Nạp Ví qua Google Play — tiền vào Ví ngay để mở khóa từng ấn bản.'
-                : 'Nạp Ví bằng VietQR — xác nhận là tiền vào Ví ngay để mở khóa từng ấn bản.',
-            style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft),
-          ),
-        ],
-      );
-    }
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(
-        color: ForgeColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ForgeColors.border),
-      ),
-      child: content,
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String text;
-  const _Chip({required this.icon, required this.color, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        CircleAvatar(
-          radius: 12,
-          backgroundColor: color,
-          child: Icon(icon, size: 14, color: color == ForgeColors.gold ? const Color(0xFF13161F) : ForgeColors.muted),
-        ),
-        if (text.isNotEmpty) ...[
-          const SizedBox(width: 5),
-          Text(
-            text,
-            style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: ForgeColors.text),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Thẻ NẠP VÍ: mỗi dòng là một mệnh giá + nút giá → tạo đơn VietQR.
-class _TopupTab extends StatelessWidget {
-  final void Function(int amount) onBuy;
-  final VoidCallback onHistory;
-  const _TopupTab({required this.onBuy, required this.onHistory});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Text(
-            GooglePlayBillingService.isSupportedPlatform
-                ? 'Số dư Ví dùng để mở khóa vĩnh viễn từng ấn bản ngôn ngữ trả phí. '
-                    'Thanh toán an toàn qua Google Play Billing; tiền vào Ví ngay sau khi xác nhận.'
-                : 'Số dư Ví dùng để mở khóa vĩnh viễn từng ấn bản ngôn ngữ trả phí. '
-                    'Tiền vào Ví ngay sau khi giao dịch được xác nhận.',
-            style: GoogleFonts.plusJakartaSans(fontSize: 13.5, color: ForgeColors.textSoft, height: 1.4),
-          ),
-        ),
-        for (final pkg in kTopupPackages) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: Row(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1024),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
               children: [
-                const CircleAvatar(
-                  radius: 15,
-                  backgroundColor: ForgeColors.gold,
-                  child: Icon(Icons.account_balance_wallet_rounded, size: 16, color: Color(0xFF13161F)),
+                _BalanceCard(onLogin: _ensureLoggedIn, onTopup: _openTopup),
+                const SizedBox(height: 20),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final form = _WalletPanel(
+                      title: 'Nạp tiền vào Ví',
+                      child: WalletAmountGrid(amounts: amounts, onSelected: _buyTopup, enabled: !_isPurchasing),
+                    );
+                    final steps = _WalletPanel(
+                      title: _useGooglePlayBilling ? 'Thanh toán qua Google Play' : 'Thanh toán VietQR',
+                      child: Column(
+                        children: [
+                          for (final (icon, label) in [
+                            (Icons.payments_outlined, 'Chọn số tiền nạp'),
+                            if (_useGooglePlayBilling)
+                              (Icons.shopping_bag_outlined, 'Xác nhận trong Google Play')
+                            else
+                              (Icons.qr_code_rounded, 'Tạo mã và quét bằng ứng dụng ngân hàng'),
+                            (Icons.check_circle_outline, 'Số dư cập nhật sau khi giao dịch được xác nhận'),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(icon, size: 18, color: palette.action),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(label, style: TextStyle(color: palette.muted))),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                    return constraints.maxWidth >= 680
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [Expanded(child: form), const SizedBox(width: 16), Expanded(child: steps)],
+                          )
+                        : Column(children: [form, const SizedBox(height: 16), steps]);
+                  },
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('+${formatVnd(pkg.amount)}', style: ForgeText.tabular(fontSize: 19)),
-                      Text(pkg.tag, style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.muted)),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  height: 42,
-                  child: ElevatedButton(
-                    onPressed: () => onBuy(pkg.amount),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: ForgeColors.accent,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                      textStyle: ForgeText.tabular(fontSize: 16),
-                    ),
-                    child: Text(formatVnd(pkg.amount)),
-                  ),
-                ),
+                const SizedBox(height: 20),
+                _ShopLinks(onHistory: _openHistory),
               ],
             ),
           ),
-          Divider(height: 1, color: ForgeColors.divider),
+        ),
+      ),
+    );
+  }
+}
+
+class _WalletPanel extends StatelessWidget {
+  const _WalletPanel({required this.title, required this.child, this.highlight = false});
+
+  final String title;
+  final Widget child;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = WebStudioColors.of(context);
+    return Container(
+      padding: EdgeInsets.all(highlight ? 20 : 16),
+      decoration: BoxDecoration(
+        color: highlight ? palette.header : palette.panel,
+        border: Border.all(color: palette.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: GoogleFonts.newsreader(
+            color: palette.ink, fontSize: highlight ? 28 : 22, fontWeight: FontWeight.w700,
+          )),
+          const SizedBox(height: 12),
+          child,
         ],
-        const SizedBox(height: 8),
-        _ShopLinks(onHistory: onHistory),
-      ],
+      ),
+    );
+  }
+}
+
+class _BalanceCard extends ConsumerWidget {
+  const _BalanceCard({required this.onLogin, required this.onTopup});
+
+  final Future<bool> Function() onLogin;
+  final VoidCallback onTopup;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = WebStudioColors.of(context);
+    final authed = ref.watch(authStateProvider).isAuthenticated;
+    final walletState = authed ? ref.watch(walletNotifierProvider) : null;
+    final wallet = walletState?.asData?.value;
+    final error = walletState?.error;
+    final sessionExpired = error is ApiException && error.statusCode == 401;
+    final notice = !authed
+        ? 'Đăng nhập để xem số dư Ví và nạp tiền.'
+        : sessionExpired
+        ? 'Phiên đăng nhập đã hết hạn.'
+        : error != null
+        ? 'Không tải được số dư Ví.'
+        : null;
+
+    return _WalletPanel(
+      title: 'Ví PanelForge',
+      highlight: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (notice != null)
+            Text(notice, style: TextStyle(color: palette.muted))
+          else ...[
+            Text('Số dư hiện tại', style: TextStyle(color: palette.muted, fontSize: 13)),
+            const SizedBox(height: 4),
+            if (wallet == null && walletState?.isLoading == true)
+              SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2, color: palette.action))
+            else
+              Text(wallet == null ? '—' : formatVnd(wallet.balanceVnd), style: ForgeText.tabular(fontSize: 32, color: palette.ink)),
+          ],
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: !authed
+                ? onLogin
+                : sessionExpired
+                ? () async {
+                    await context.push<bool>('/login');
+                    if (context.mounted) ref.read(walletNotifierProvider.notifier).refresh();
+                  }
+                : error != null
+                ? () => ref.read(walletNotifierProvider.notifier).refresh()
+                : onTopup,
+            style: FilledButton.styleFrom(backgroundColor: palette.action, foregroundColor: palette.onAction),
+            icon: const Icon(Icons.account_balance_wallet_outlined, size: 16),
+            label: Text(!authed || sessionExpired ? 'Đăng nhập' : error != null ? 'Thử lại' : 'Nạp tiền'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -311,6 +260,7 @@ class _ShopLinks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = WebStudioColors.of(context);
     Widget link(String text, VoidCallback onTap) => InkWell(
       onTap: onTap,
       child: Padding(
@@ -320,27 +270,33 @@ class _ShopLinks extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: ForgeColors.text),
+                style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: palette.ink),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: ForgeColors.muted),
+            Icon(Icons.chevron_right_rounded, color: palette.muted),
           ],
         ),
       ),
     );
-    return Column(
-      children: [
-        link('Lịch sử giao dịch', onHistory),
-        Divider(height: 1, color: ForgeColors.divider),
-        link('Điều khoản thanh toán', () => _showTerms(context)),
-      ],
+    return Material(
+      color: palette.panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: palette.border)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          link('Lịch sử giao dịch', onHistory),
+          Divider(height: 1, color: palette.border),
+          link('Điều khoản thanh toán', () => _showTerms(context)),
+        ],
+      ),
     );
   }
 
   static void _showTerms(BuildContext context) {
+    final palette = WebStudioColors.of(context);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: ForgeColors.surface,
+      backgroundColor: palette.panel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -350,7 +306,7 @@ class _ShopLinks extends StatelessWidget {
           children: [
             Text(
               'Điều khoản thanh toán',
-              style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: ForgeColors.text),
+              style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: palette.ink),
             ),
             const SizedBox(height: 12),
             for (final line in const [
@@ -362,7 +318,7 @@ class _ShopLinks extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   '• $line',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.textSoft, height: 1.45),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 14, color: palette.muted, height: 1.45),
                 ),
               ),
           ],
