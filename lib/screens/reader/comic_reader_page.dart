@@ -1085,6 +1085,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
     final series = _series!;
     final currentChapter = _currentChapter!;
+    final chapterLabel = 'Chương ${currentChapter.numberLabel}';
+    final chapterTitle = currentChapter.title;
+    final readerHeading =
+        chapterTitle == chapterLabel || chapterTitle.startsWith('$chapterLabel:') || chapterTitle.startsWith('$chapterLabel ·')
+        ? chapterTitle
+        : '$chapterLabel · $chapterTitle';
 
     // Chương trả phí chưa mua: đọc trang xem trước, trang khác hiện ô khóa (mở khóa cả chương).
     // Chỉ hiện paywall toàn màn hình khi server từ chối hẳn hoặc chương không có trang nào xem được.
@@ -1246,7 +1252,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                               ],
                             ),
                             Text(
-                              'Chương ${currentChapter.numberLabel} · ${currentChapter.title}',
+                              readerHeading,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.plusJakartaSans(
