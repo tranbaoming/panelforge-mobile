@@ -20,11 +20,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Bộ 2 chương, mỗi chương 3 trang, miễn phí.
 class _FakeCatalog extends CatalogService {
-  _FakeCatalog({this.tallManga = false, this.paidSecondChapter = false});
+  _FakeCatalog({this.tallManga = false, this.paidSecondChapter = false, this.hasPaidPreview = false});
 
   /// Bộ manga RTL có ảnh trang thật (ảnh dọc) — dùng cho test tràn khung.
   final bool tallManga;
   final bool paidSecondChapter;
+  final bool hasPaidPreview;
 
   final readRequests = <String>[];
   final recordedViews = <String>[];
@@ -68,7 +69,14 @@ class _FakeCatalog extends CatalogService {
       'language': lang ?? 'vi',
       'readingDirection': tallManga ? 'RightToLeft' : 'LeftToRight',
       'pages': [
-        for (var p = 1; p <= 3; p++) {'id': 'p$p', 'pageNumber': p, 'isLocked': false, if (tallManga) 'imageUrl': '/img/p$p'},
+        for (var p = 1; p <= 3; p++)
+          {
+            'id': 'p$p',
+            'pageNumber': p,
+            'isLocked': false,
+            if (hasPaidPreview && n == 2 && p == 1) 'isPreview': true,
+            if (tallManga || (hasPaidPreview && n == 2)) 'imageUrl': '/img/p$p',
+          },
       ],
     });
   }
@@ -87,8 +95,8 @@ class _FakeCatalog extends CatalogService {
       (average: 0.0, count: 0, mine: null);
 }
 
-Future<_FakeCatalog> _openReader(WidgetTester tester, {bool paidSecondChapter = false}) async {
-  final catalog = _FakeCatalog(paidSecondChapter: paidSecondChapter);
+Future<_FakeCatalog> _openReader(WidgetTester tester, {bool paidSecondChapter = false, bool hasPaidPreview = false}) async {
+  final catalog = _FakeCatalog(paidSecondChapter: paidSecondChapter, hasPaidPreview: hasPaidPreview);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [catalogServiceProvider.overrideWithValue(catalog)],
@@ -214,6 +222,23 @@ void main() {
     expect(catalog.readRequests, ['ch-1', 'ch-2']);
     expect(find.text('Đăng nhập để mở khóa Chương 2.'), findsOneWidget);
     expect(find.byType(AdaptiveWebtoonView), findsNothing);
+  });
+
+  testWidgets('a guest scrolls through the public preview without saving paid reading progress', (tester) async {
+    final catalog = await _openReader(tester, paidSecondChapter: true, hasPaidPreview: true);
+    await _scrollPastLastPage(tester);
+    await tester.tap(find.byKey(const ValueKey('end-card-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final reader = tester.widget<AdaptiveWebtoonView>(find.byType(AdaptiveWebtoonView));
+    expect(reader.chapter.pages.first.imageUrl, isNotNull);
+    expect(reader.chapter.pages.skip(1).every((page) => page.isPaywalled && page.imageUrl == null), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('end-of-chapter-card')), findsNothing);
+    expect(catalog.recordedViews, ['ch-1']);
+    expect(PreferencesService.getReadingHistoryFor('s1')?.chapterId, 'ch-1');
   });
 
   testWidgets('Home and End navigate within the same scrolling reader', (tester) async {

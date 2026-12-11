@@ -532,12 +532,19 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   /// Trang ngoài phần xem trước: mở sheet mở khóa ấn bản (Ví / VietQR);
   /// mua xong tải lại chương để server trả ảnh mọi trang.
-  void _showUnlockChapterSheet(ComicPageData page) {
+  Future<void> _showUnlockChapterSheet(ComicPageData page) async {
     final chapter = _currentChapter;
     if (chapter == null || _isScreenLocked) return;
-    UnlockChapterBottomSheet.show(
+    final edition = _activeLanguage;
+    if (!ref.read(authStateProvider).isAuthenticated) {
+      if (!await ensureLoggedInForReading(context, ref, series: _series) || !mounted) return;
+      await _loadData(chapterId: chapter.id, edition: edition, page: page.pageNumber, seriesHint: _series);
+      if (!mounted || _errorMessage != null || _currentChapter?.id != chapter.id) return;
+      if (!_lockedByServer && _currentChapter!.isUnlocked) return;
+    }
+    await UnlockChapterBottomSheet.show(
       context,
-      chapter: chapter,
+      chapter: _currentChapter!,
       series: _series,
       language: _activeLanguage,
       navigateToReaderOnUnlock: false,
@@ -612,15 +619,22 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         currentChapter = ChapterItem.fromPublicReadDto(readDto);
         if (!mounted) return;
         if (!readDto.isFree && !ref.read(authStateProvider).isAuthenticated) {
-          setState(() {
-            _series = series;
-            _currentChapter = currentChapter.copyWith(pages: const []);
-            _activeLanguage = activeLanguage;
-            _chapterLanguages = languages;
-            _lockedByServer = true;
-            _isLoading = false;
-          });
-          return;
+          currentChapter = currentChapter.copyWith(
+            isUnlocked: false,
+            pages: [
+              for (final page in currentChapter.pages)
+                if (page.isPreview && page.isUnlocked && page.imageUrl != null)
+                  page
+                else
+                  ComicPageData(
+                    pageNumber: page.pageNumber,
+                    title: page.title,
+                    pageId: page.pageId,
+                    isLocked: true,
+                    isUnlocked: false,
+                  ),
+            ],
+          );
         }
 
         // DEC-04: lấy Cookie headers từ CookieJar cho ảnh trang truyện (1 helper tập trung).
@@ -651,7 +665,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           _isLoading = false;
           _currentPage = initialPage;
         });
-        if (currentChapter.pages.isNotEmpty && (!sameEdition || initialPage != history?.lastPageNumber)) {
+        final canReadFullChapter = package != null || currentChapter.isFree || currentChapter.isUnlocked;
+        if (canReadFullChapter && currentChapter.pages.isNotEmpty &&
+            (!sameEdition || initialPage != history?.lastPageNumber)) {
           PreferencesService.saveReadingProgress(
             ReadingHistoryEntry(
               seriesId: series.id,
@@ -665,7 +681,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             ),
           );
         }
-        if (package != null) return;
+        if (package != null || !canReadFullChapter) return;
         // Lượt xem thật trên catalog; lỗi mạng không ảnh hưởng việc đọc.
         ref.read(catalogServiceProvider).recordChapterView(currentChapter.id, lang: _activeLanguage).catchError((Object e) {
           debugPrint('[ChapterView] $e');
@@ -948,15 +964,16 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
     // Chương trả phí chưa mua: đọc trang xem trước, trang khác hiện ô khóa (mở khóa cả chương).
     // Chỉ hiện paywall toàn màn hình khi server từ chối hẳn hoặc chương không có trang nào xem được.
-    final hasViewablePage = currentChapter.pages.any((p) => !p.isPaywalled);
-    if (_lockedByServer || (!_isChapterUnlocked(currentChapter) && !hasViewablePage)) {
+    final canReadFullChapter = _isOfflinePackage || currentChapter.isFree || currentChapter.isUnlocked;
+    final hasViewablePage = currentChapter.pages.any((p) => !p.isPaywalled && p.imageUrl != null);
+    if (_lockedByServer || (!canReadFullChapter && !hasViewablePage)) {
       return _buildPaywallView(series, currentChapter);
     }
 
     final isDarkTheme = _themeMode == ReaderThemeMode.night;
     final topBarBg = Color(_themeMode.surfaceColor).withValues(alpha: 0.96);
     final hudTextColor = Color(_themeMode.textColor);
-    final chapterEnd = currentChapter.pages.isNotEmpty && _isChapterUnlocked(currentChapter)
+    final chapterEnd = currentChapter.pages.isNotEmpty && canReadFullChapter
         ? _buildEndOfChapterCard(series, currentChapter)
         : null;
 
@@ -1000,6 +1017,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 },
                 onPageChanged: (newPage) {
                   setState(() => _currentPage = newPage);
+                  if (!canReadFullChapter) return;
                   _heartbeat.onPage(newPage - 1);
                   PreferencesService.saveReadingProgress(
                     ReadingHistoryEntry(

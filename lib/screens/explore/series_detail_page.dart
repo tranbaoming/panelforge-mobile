@@ -150,52 +150,11 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
   }
 
   /// Mở một chương (thanh đáy "Đọc Ngay / Đọc Tiếp" hoặc chọn trong DS Chương).
-  Future<void> _onChapterTap(
-    SeriesItem series,
-    ChapterItem chapter, {
-    VoidCallback? onUnlocked,
-    String? resumeLanguage,
-  }) async {
-    String editionFor(ChapterItem target) => resumeLanguage != null && target.optionFor(resumeLanguage) != null
+  void _onChapterTap(SeriesItem series, ChapterItem chapter, {String? resumeLanguage}) {
+    final edition = resumeLanguage != null && chapter.optionFor(resumeLanguage) != null
         ? resumeLanguage
-        : _effectiveChapterLanguage(target);
-    final selectedEdition = editionFor(chapter);
-    if (!chapter.isLockedFor(selectedEdition)) {
-      context.push(readerPath(series.id, chapter.id, language: selectedEdition));
-      return;
-    }
-    final wasLoggedIn = canReadChapters(ref.read(authStateProvider));
-    if (!await ensureLoggedInForReading(context, ref, series: series)) return;
-    if (!mounted) return;
-    if (!wasLoggedIn) {
-      // Vừa đăng nhập: tải lại quyền đọc (đã mua) trước khi quyết định có cần mở khóa không.
-      await Future.wait([_fetchDetailFromApi(), ref.read(walletNotifierProvider.notifier).refresh()]);
-      if (!mounted) return;
-      series = _series ?? series;
-      chapter = series.chapters.where((c) => c.id == chapter.id).firstOrNull ?? chapter;
-    }
-    final lang = editionFor(chapter);
-    // Chương trả phí chưa mua: hỏi dùng Ví để mở khóa cả chương hay đọc thử trang xem trước.
-    // (Đọc thử vẫn mở Reader: trang xem trước rõ, trang khác làm mờ kèm nút mở khóa cả chương.)
-    if (!chapter.canReadEdition(lang, ref.read(unlockedChaptersProvider))) {
-      final choice = await ChapterPurchaseOptionsSheet.show(context, chapter: chapter, series: series, language: lang);
-      if (!mounted || choice == null) return;
-      if (choice == ChapterPurchaseChoice.useWallet) {
-        await UnlockChapterBottomSheet.show(
-          context,
-          chapter: chapter,
-          series: series,
-          language: lang,
-          onUnlocked: () {
-            if (mounted) setState(() {});
-            onUnlocked?.call();
-          },
-        );
-        return;
-      }
-    }
-    if (!mounted) return;
-    context.push(readerPath(series.id, chapter.id, language: lang));
+        : _effectiveChapterLanguage(chapter);
+    context.push(readerPath(series.id, chapter.id, language: edition));
   }
 
   Future<void> _downloadChapter(SeriesItem series, ChapterItem chapter) async {
@@ -758,7 +717,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
     }
 
     return InkWell(
-      onTap: () => _onChapterTap(series, chapter, onUnlocked: () => setState(() {})),
+      onTap: () => _onChapterTap(series, chapter),
       child: Container(
         decoration: isLastRead
             ? BoxDecoration(
