@@ -135,19 +135,12 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
   /// hoặc đã mở khóa đúng ấn bản ngôn ngữ này.
   bool _isChapterUnlocked(ChapterItem chapter) {
     final lang = _effectiveChapterLanguage(chapter);
-    if (!chapter.isLockedFor(lang) || chapter.isServerUnlockedFor(lang)) return true;
-    return ref.read(unlockedChaptersProvider.notifier).isUnlocked(chapter.id, language: lang);
+    return chapter.canReadEdition(lang, ref.read(unlockedChaptersProvider));
   }
 
   bool _isUnlockedFor(WidgetRef ref, ChapterItem chapter) {
     final lang = _effectiveChapterLanguage(chapter);
-    if (!chapter.isLockedFor(lang)) return true;
-    if (chapter.isServerUnlockedFor(lang)) return true;
-    final unlockedSet = ref.watch(unlockedChaptersProvider);
-    final editionKey = ChapterEntitlement.editionKey(chapter.id, lang);
-    if (unlockedSet.contains(editionKey)) return true;
-    if (unlockedSet.any((id) => id.startsWith('${chapter.id}:'))) return false;
-    return unlockedSet.contains(chapter.id);
+    return chapter.canReadEdition(lang, ref.watch(unlockedChaptersProvider));
   }
 
   String _effectiveChapterLanguage(ChapterItem chapter) {
@@ -184,8 +177,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
     final lang = editionFor(chapter);
     // Chương trả phí chưa mua: hỏi dùng Ví để mở khóa cả chương hay đọc thử trang xem trước.
     // (Đọc thử vẫn mở Reader: trang xem trước rõ, trang khác làm mờ kèm nút mở khóa cả chương.)
-    if (chapter.isLockedFor(lang) && !chapter.isServerUnlockedFor(lang) &&
-        !ref.read(unlockedChaptersProvider.notifier).isUnlocked(chapter.id, language: lang)) {
+    if (!chapter.canReadEdition(lang, ref.read(unlockedChaptersProvider))) {
       final choice = await ChapterPurchaseOptionsSheet.show(context, chapter: chapter, series: series, language: lang);
       if (!mounted || choice == null) return;
       if (choice == ChapterPurchaseChoice.useWallet) {

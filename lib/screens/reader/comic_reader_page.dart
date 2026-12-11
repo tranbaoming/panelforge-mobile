@@ -13,7 +13,6 @@ import '../../models/comic_model.dart';
 import '../../models/comic_package_models.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/library_sync_provider.dart';
-import '../../services/catalog_service.dart';
 import '../../services/preferences_service.dart';
 import '../../services/reader_fullscreen_stub.dart' if (dart.library.js_interop) '../../services/reader_fullscreen_web.dart';
 import '../../services/reader_image_auth.dart';
@@ -484,12 +483,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final targetLang = lang ?? _activeLanguage;
     if (!chapter.isLockedFor(targetLang)) return true;
     if (!ref.read(authStateProvider).isAuthenticated) return false;
-    if (chapter.isServerUnlockedFor(targetLang)) return true;
-    final unlockedSet = ref.watch(unlockedChaptersProvider);
-    final editionKey = ChapterEntitlement.editionKey(chapter.id, targetLang);
-    if (unlockedSet.contains(editionKey)) return true;
-    if (unlockedSet.any((id) => id.startsWith('${chapter.id}:'))) return false;
-    return unlockedSet.contains(chapter.id);
+    return chapter.canReadEdition(targetLang, ref.watch(unlockedChaptersProvider));
   }
 
   Future<LoadedComicPackage?> _tryLoadOffline(String chapterId) async {
@@ -663,21 +657,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   Future<void> _reloadUnlockedPages() async {
     final chapter = _currentChapter;
-    if (chapter == null) return;
-    final keepPage = _currentPage;
-    try {
-      final readDto = await CatalogService().readChapter(chapter.id, lang: _activeLanguage);
-      if (!mounted) return;
-      setState(() => _currentChapter = ChapterItem.fromPublicReadDto(readDto));
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _readerSwitcherKey.currentState?.jumpToPage(keepPage);
-      });
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e is ApiException ? e.message : 'Không tải lại được trang vừa mở khóa.')));
-    }
+    if (chapter == null || _isLoading) return;
+    await _loadData(chapterId: chapter.id, edition: _activeLanguage, page: _currentPage, seriesHint: _series);
   }
 
   Future<void> _loadChapterContent(
@@ -1032,6 +1013,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(unlockedChaptersProvider, (previous, latest) {
+      final chapter = _currentChapter;
+      if (chapter == null || !_lockedByServer && !chapter.pages.any((page) => page.isPaywalled)) return;
+      final key = ChapterEntitlement.editionKey(chapter.id, _activeLanguage);
+      if (latest.contains(key) && previous?.contains(key) != true) unawaited(_reloadUnlockedPages());
+    });
     ref.listen(authStateProvider.select((auth) => auth.isAuthenticated), (previous, signedIn) {
       if (previous == true && !signedIn) {
         _loadData(chapterId: _currentChapter?.id, edition: _activeLanguage, page: _currentPage);

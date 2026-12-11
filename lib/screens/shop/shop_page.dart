@@ -81,13 +81,7 @@ class _ShopPageState extends ConsumerState<ShopPage> {
       }
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: ForgeColors.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _TopupOrderSheet(amountVnd: amount),
-    );
+    await WalletTopupDialog.show(context, suggestedAmountVnd: amount);
   }
 
   Future<void> _openHistory() async {
@@ -370,103 +364,6 @@ class _ShopLinks extends StatelessWidget {
                   '• $line',
                   style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.textSoft, height: 1.45),
                 ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Sheet tạo đơn VietQR nạp [amountVnd] vào Ví và chờ Studio duyệt.
-class _TopupOrderSheet extends ConsumerStatefulWidget {
-  final int amountVnd;
-  const _TopupOrderSheet({required this.amountVnd});
-
-  @override
-  ConsumerState<_TopupOrderSheet> createState() => _TopupOrderSheetState();
-}
-
-class _TopupOrderSheetState extends ConsumerState<_TopupOrderSheet> {
-  TopupResponse? _order;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _create();
-  }
-
-  Future<void> _create() async {
-    setState(() {
-      _error = null;
-      _order = null;
-    });
-    try {
-      final order = await ref
-          .read(monetizationServiceProvider)
-          .createVietQrOrder(purpose: PaymentPurpose.topup, amountVnd: widget.amountVnd);
-      if (mounted) setState(() => _order = order);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = e is ApiException ? e.message : 'Không thể tạo mã VietQR. Vui lòng thử lại.');
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).viewInsets.bottom + 20),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Nạp ${formatVnd(widget.amountVnd)} vào Ví',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: ForgeColors.text,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Đóng',
-                  icon: Icon(Icons.close_rounded, color: ForgeColors.text),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            if (_error != null) ...[
-              Text(_error!, style: GoogleFonts.plusJakartaSans(color: ForgeColors.danger, fontSize: 13)),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: _create,
-                style: ElevatedButton.styleFrom(backgroundColor: ForgeColors.accent, foregroundColor: Colors.white),
-                child: const Text('Thử lại'),
-              ),
-            ] else if (_order == null)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator(color: ForgeColors.accent)),
-              )
-            else
-              VietQrPaymentPanel(
-                key: ValueKey(_order!.orderId),
-                order: _order!,
-                title: 'Quét mã VietQR để nạp ${formatVnd(_order!.amountVnd)} vào Ví',
-                onApproved: (status) async {
-                  await ref.read(walletNotifierProvider.notifier).refresh(silent: true);
-                  if (!context.mounted) return;
-                  showPaymentSuccessSnackBar(context, 'Nạp thành công +${formatVnd(status.amountVnd)} vào Ví!');
-                  Navigator.of(context).pop();
-                },
-                onCancel: () => Navigator.of(context).pop(),
               ),
           ],
         ),

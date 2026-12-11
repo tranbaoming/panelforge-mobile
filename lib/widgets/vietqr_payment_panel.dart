@@ -126,7 +126,11 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
       if (mounted) setState(() {});
       return;
     }
-    if (manual && mounted) setState(() => _isChecking = true);
+    if (manual) {
+      setState(() => _isChecking = true);
+    } else {
+      _isChecking = true;
+    }
 
     try {
       final status = await ref.read(monetizationServiceProvider).getTransactionStatus(widget.order.orderId);
@@ -150,7 +154,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
               : 'Đơn thanh toán đã hết hạn. Vui lòng tạo đơn mới.',
         );
       } else if (manual) {
-        _showSnack('Đơn ${widget.order.orderId} vẫn đang chờ Studio xác nhận.');
+        _showSnack('Đơn ${widget.order.orderId} vẫn đang chờ xác nhận.');
       }
     } catch (e) {
       if (!mounted) return;
@@ -159,7 +163,11 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
         _showSnack(e is ApiException ? e.message : 'Không kiểm tra được trạng thái đơn. Vui lòng thử lại.');
       }
     } finally {
-      if (mounted && manual) setState(() => _isChecking = false);
+      if (mounted && manual) {
+        setState(() => _isChecking = false);
+      } else {
+        _isChecking = false;
+      }
     }
   }
 

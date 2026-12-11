@@ -23,7 +23,11 @@ const List<({int amount, String tag})> kTopupPackages = [
 ];
 
 class WalletTopupDialog extends ConsumerStatefulWidget {
+  static const minTopupVnd = 1000;
+  static const maxTopupVnd = 50000000;
+
   final int initialTab;
+  final bool closeOnApproved;
 
   /// Ngữ cảnh bộ truyện đang đọc — giúp đơn nạp hiển thị đúng Studio trên màn hình Thanh toán của Producer.
   final String? seriesId;
@@ -32,7 +36,13 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
   /// (`/wallet?amount=<số còn thiếu>`).
   final int? suggestedAmountVnd;
 
-  const WalletTopupDialog({super.key, this.initialTab = 0, this.seriesId, this.suggestedAmountVnd});
+  const WalletTopupDialog({
+    super.key,
+    this.initialTab = 0,
+    this.seriesId,
+    this.suggestedAmountVnd,
+    this.closeOnApproved = false,
+  });
 
   /// Mệnh giá nhỏ nhất >= [shortfallVnd]; vượt mọi mệnh giá thì lấy mệnh giá lớn nhất.
   static int presetFor(int shortfallVnd) {
@@ -43,7 +53,13 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
   }
 
   /// Mở Ví. Guest sẽ được yêu cầu đăng nhập trước khi thanh toán.
-  static Future<void> show(BuildContext context, {int initialTab = 0, String? seriesId, int? suggestedAmountVnd}) {
+  static Future<void> show(
+    BuildContext context, {
+    int initialTab = 0,
+    String? seriesId,
+    int? suggestedAmountVnd,
+    bool closeOnApproved = false,
+  }) {
     final container = ProviderScope.containerOf(context, listen: false);
     if (!container.read(authStateProvider).isAuthenticated) {
       showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để nạp tiền vào Ví.');
@@ -57,6 +73,7 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
         initialTab: initialTab,
         seriesId: seriesId,
         suggestedAmountVnd: suggestedAmountVnd,
+        closeOnApproved: closeOnApproved,
       ),
     );
   }
@@ -70,8 +87,10 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
   // Tab 1: Mệnh giá nạp VNĐ
   int _selectedAmountVnd = 50000;
+  late final TextEditingController _amountController;
   bool _isLoadingQr = false;
   TopupResponse? _topupData;
+  String? _hiddenOrderId;
   StreamSubscription<BillingEvent>? _billingSub;
 
   static bool get _useGooglePlayBilling => GooglePlayBillingService.isSupportedPlatform;
@@ -83,7 +102,12 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
     super.initState();
     _tabController = TabController(length: 2, vsync: this, initialIndex: widget.initialTab.clamp(0, 1));
     final suggested = widget.suggestedAmountVnd;
-    if (suggested != null && suggested > 0) _selectedAmountVnd = WalletTopupDialog.presetFor(suggested);
+    if (suggested != null && suggested > 0) {
+      _selectedAmountVnd = _useGooglePlayBilling
+          ? WalletTopupDialog.presetFor(suggested)
+          : suggested.clamp(WalletTopupDialog.minTopupVnd, WalletTopupDialog.maxTopupVnd);
+    }
+    _amountController = TextEditingController(text: _selectedAmountVnd.toString());
     // Mở Ví từ bất kỳ đâu (Cài đặt, sheet mở khóa chương...) → lấy số dư & lịch sử mới nhất,
     // giữ dữ liệu đang hiện trong lúc tải để không nháy.
     Future.microtask(() {
@@ -103,6 +127,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   @override
   void dispose() {
     _billingSub?.cancel();
+    _amountController.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -141,8 +166,15 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
           .read(monetizationServiceProvider)
           .createVietQrOrder(purpose: PaymentPurpose.topup, amountVnd: _selectedAmountVnd, seriesId: widget.seriesId);
       if (mounted) {
+        if (order.isCompleted) {
+          await _onTopupApproved(TransactionStatusDto(
+            orderCode: order.orderId, status: order.status, isCompleted: true, amountVnd: order.amountVnd,
+          ));
+          return;
+        }
         setState(() {
           _isLoadingQr = false;
+          _hiddenOrderId = null;
           _topupData = order;
         });
       }
@@ -168,8 +200,13 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   Future<void> _onTopupApproved(TransactionStatusDto status) async {
     await ref.read(walletNotifierProvider.notifier).refresh(silent: true);
     if (!mounted) return;
-    setState(() => _topupData = null);
+    setState(() {
+      _hiddenOrderId = status.orderCode;
+      _topupData = null;
+      _isLoadingQr = false;
+    });
     showPaymentSuccessSnackBar(context, 'Nạp thành công +${formatVnd(status.amountVnd)} vào Ví!');
+    if (widget.closeOnApproved) Navigator.of(context).pop();
   }
 
   @override
@@ -281,8 +318,10 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
   // ─── TAB 1: NẠP TIỀN VÀO VÍ ────────────────────────────────────────────────
   Widget _buildTopupTab() {
-    if (_topupData != null) {
-      final order = _topupData!;
+    final sharedOrder = ref.watch(walletNotifierProvider).asData?.value.pendingTopup;
+    final pending = _topupData ?? sharedOrder;
+    if (!_useGooglePlayBilling && !_isLoadingQr && pending != null && pending.orderId != _hiddenOrderId) {
+      final order = pending;
       return SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         child: VietQrPaymentPanel(
@@ -290,7 +329,10 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
           order: order,
           title: 'Quét mã VietQR để nạp ${formatVnd(order.amountVnd)} vào Ví',
           onApproved: _onTopupApproved,
-          onCancel: () => setState(() => _topupData = null),
+          onCancel: () => setState(() {
+            _hiddenOrderId = order.orderId;
+            _topupData = null;
+          }),
         ),
       );
     }
@@ -314,6 +356,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
               child: InkWell(
                 onTap: () {
                   setState(() => _selectedAmountVnd = pkg.amount);
+                  _amountController.text = pkg.amount.toString();
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
@@ -377,11 +420,26 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
             );
           }),
 
+          if (!_useGooglePlayBilling) ...[
+            TextField(
+              controller: _amountController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Số tiền nạp (VNĐ)',
+                helperText: 'Từ 1.000 đến 50.000.000 ₫',
+              ),
+              onChanged: (value) => setState(() => _selectedAmountVnd = int.tryParse(value.trim()) ?? 0),
+            ),
+          ],
           const SizedBox(height: 14),
 
           // Nút nạp tiền (Google Play Billing trên Android CH Play; fallback VietQR trên Desktop/Dev)
           ElevatedButton(
-            onPressed: _isLoadingQr ? null : _startTopup,
+            onPressed: _isLoadingQr ||
+                    _selectedAmountVnd < WalletTopupDialog.minTopupVnd ||
+                    _selectedAmountVnd > WalletTopupDialog.maxTopupVnd
+                ? null
+                : _startTopup,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,

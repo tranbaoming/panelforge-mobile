@@ -56,6 +56,9 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(mobileAppConfigProvider);
       ref.read(librarySyncProvider.notifier).refreshReadingHistory();
+      if (ref.read(authStateProvider).isAuthenticated) {
+        ref.read(walletNotifierProvider.notifier).refresh(silent: true);
+      }
     }
   }
 
