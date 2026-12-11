@@ -7,6 +7,7 @@ import 'package:panelforge/services/api_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/theme/web_reader_colors.dart';
 import '../../navigation/back_navigation.dart';
 import '../../navigation/read_guard.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -1072,57 +1073,37 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     children: [
                       IconButton(
                         tooltip: 'Quay lại',
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 24),
                         color: hudTextColor,
                         onPressed: () => context.popOrGo('/series/${widget.seriesId}'),
                       ),
-                      const SizedBox(width: 4),
+                      IconButton(
+                        icon: const Icon(Icons.tune_rounded, size: 19),
+                        color: hudTextColor.withValues(alpha: 0.75),
+                        tooltip: 'Cài đặt đọc',
+                        onPressed: _showReadingSettings,
+                      ),
                       Expanded(
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    series.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: hudTextColor,
-                                    ),
-                                  ),
-                                ),
-                                if (_isOfflinePackage) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.mint.withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      'OFFLINE',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 8.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.mint,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
                             Text(
-                              readerHeading,
+                              series.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                color: hudTextColor.withValues(alpha: 0.7),
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.newsreader(
+                                fontSize: 21, fontWeight: FontWeight.w700, color: hudTextColor,
+                              ),
+                            ),
+                            Tooltip(
+                              message: readerHeading,
+                              child: Text(
+                                _isOfflinePackage ? '$chapterLabel · Ngoại tuyến' : chapterLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 13, color: hudTextColor.withValues(alpha: 0.76)),
                               ),
                             ),
                             if (!_isOfflinePackage && _activeLanguage != _preferredLanguage)
@@ -1130,28 +1111,21 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                                 'Đang đọc bản ${contentLanguageLabel(_activeLanguage)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(fontSize: 12, color: hudTextColor),
                               ),
                           ],
                         ),
                       ),
-
-                      if (_chapterLanguages.length > 1 && !_isOfflinePackage) _editionMenu(),
+                      if (_chapterLanguages.length > 1 && !_isOfflinePackage)
+                        _editionMenu()
+                      else
+                        const SizedBox(width: 48),
                       IconButton(
-                        icon: const Icon(Icons.tune_rounded, size: 22),
-                        color: hudTextColor,
-                        tooltip: 'Cài đặt đọc',
-                        onPressed: _showReadingSettings,
-                      ),
-
-                      // Table of Contents Drawer Button
-                      IconButton(
-                        icon: const Icon(Icons.menu_book_rounded),
+                        icon: const Icon(Icons.menu_book_outlined),
                         color: hudTextColor,
                         tooltip: 'Mục lục chương',
-                        onPressed: () {
-                          _scaffoldKey.currentState?.openEndDrawer();
-                        },
+                        onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
                       ),
                     ],
                   ),
@@ -1245,13 +1219,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final following = PreferencesService.isFollowing(series.id);
     final ink = Color(_themeMode.textColor);
     final muted = ink.withValues(alpha: 0.74);
-    final dark = _themeMode == ReaderThemeMode.night;
-    final action = dark ? AppColors.primary : AppColors.primaryDark;
-    final onAction = dark ? const Color(0xFF1C1917) : Colors.white;
+    const action = WebCatalogColors.primary;
     final secondaryStyle = OutlinedButton.styleFrom(
       foregroundColor: ink,
-      side: BorderSide(color: ink.withValues(alpha: 0.19)),
-      minimumSize: const Size(44, 44),
+      side: BorderSide(color: ink.withValues(alpha: 0.60)),
+      minimumSize: const Size(44, 46),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
     return Material(
       key: const ValueKey('end-of-chapter-card'),
@@ -1266,24 +1239,15 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               child: Text(
                 'Hết chương ${currentChapter.numberLabel}',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.newsreader(
                   color: ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 23,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 30,
                 ),
               ),
             ),
-            if (currentChapter.title !=
-                'Chương ${currentChapter.numberLabel}') ...[
-              const SizedBox(height: 8),
-              Text(
-                currentChapter.title,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: muted),
-              ),
-            ],
             if (!_isOfflinePackage) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               ChapterRatingBar(
                 series: series,
                 chapterId: currentChapter.id,
@@ -1293,23 +1257,19 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             ],
             const SizedBox(height: 16),
             if (next != null) ...[
-              if (next.title != 'Chương ${next.numberLabel}') ...[
-                Text(
-                  'Chương tiếp theo · ${next.title}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: muted),
-                ),
-                const SizedBox(height: 8),
-              ],
-              FilledButton.icon(
-                key: const ValueKey('end-card-next'),
-                onPressed: () => _switchToChapter(next),
-                icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                label: Text('Đọc tiếp Chương ${next.numberLabel}'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: action,
-                  foregroundColor: onAction,
-                  minimumSize: const Size(44, 44),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  key: const ValueKey('end-card-next'),
+                  onPressed: () => _switchToChapter(next),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: action,
+                    foregroundColor: WebCatalogColors.onNight,
+                    minimumSize: const Size(44, 52),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                  child: Text('Đọc tiếp Chương ${next.numberLabel}', textAlign: TextAlign.center),
                 ),
               ),
             ] else ...[
@@ -1342,22 +1302,24 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               spacing: 8,
               runSpacing: 6,
               children: [
-                OutlinedButton(
+                OutlinedButton.icon(
                   style: secondaryStyle,
                   onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
-                  child: const Text('Danh sách chương'),
+                  icon: const Icon(Icons.list_rounded, size: 16),
+                  label: const Text('Danh sách chương'),
                 ),
-                OutlinedButton(
+                OutlinedButton.icon(
                   style: secondaryStyle,
                   onPressed: () => _readerViewKey.currentState?.jumpToPage(1),
-                  child: const Text('Đọc lại'),
-                ),
-                OutlinedButton(
-                  style: secondaryStyle,
-                  onPressed: () => context.go('/series/${series.id}'),
-                  child: const Text('Về bộ truyện'),
+                  icon: const Icon(Icons.replay_rounded, size: 16),
+                  label: const Text('Đọc lại'),
                 ),
               ],
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: muted),
+              onPressed: () => context.go('/series/${series.id}'),
+              child: const Text('Về bộ truyện'),
             ),
           ],
         ),

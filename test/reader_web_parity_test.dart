@@ -170,7 +170,7 @@ void main() {
     expect(_page(tester), 3);
     await tester.pump(const Duration(seconds: 4));
     expect(find.text('Hết chương 1').hitTestable(), findsOneWidget);
-    expect(find.text('Đánh giá chương này').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('1 sao').hitTestable(), findsOneWidget);
     await tester.tap(find.text('Đọc lại'));
     await tester.pumpAndSettle();
     expect(_page(tester), 1);
