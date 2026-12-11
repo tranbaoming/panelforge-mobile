@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import '../models/comic_model.dart';
 import '../models/comic_package_models.dart';
 import '../services/reader_image_auth.dart';
@@ -19,6 +20,8 @@ class AdaptiveWebtoonView extends StatefulWidget {
   final ValueChanged<int> onPageChanged;
   final VoidCallback onTapScreen;
   final ValueChanged<TextRegion>? onRegionTap;
+  final Widget? chapterEnd;
+  final EdgeInsets scrollPadding;
 
   /// Bấm "Mở khóa trang" trên trang trả phí lẻ chưa mua.
   final ValueChanged<ComicPageData>? onUnlockPage;
@@ -37,6 +40,8 @@ class AdaptiveWebtoonView extends StatefulWidget {
     required this.onPageChanged,
     required this.onTapScreen,
     this.onRegionTap,
+    this.chapterEnd,
+    this.scrollPadding = const EdgeInsets.symmetric(vertical: 24),
     this.onUnlockPage,
     this.imageHttpHeaders,
   });
@@ -46,70 +51,57 @@ class AdaptiveWebtoonView extends StatefulWidget {
 }
 
 class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
-  late final ScrollController _scrollController;
-  int _currentPage = 1;
+  final _items = ItemPositionsListener.create();
+  final _scrollController = ItemScrollController();
+  late int _currentPage = widget.initialPage;
+
+  double get _pageAlignment => (widget.scrollPadding.top / MediaQuery.sizeOf(context).height).clamp(0.0, 0.3);
 
   @override
   void initState() {
     super.initState();
-    _currentPage = widget.initialPage;
-    _scrollController = ScrollController();
-    _scrollController.addListener(_onScroll);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget.initialPage > 1) {
-        jumpToPage(widget.initialPage);
-      }
-    });
+    _items.itemPositions.addListener(_onScroll);
   }
 
   @override
   void dispose() {
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
+    _items.itemPositions.removeListener(_onScroll);
     super.dispose();
   }
 
   void _onScroll() {
-    if (!_scrollController.hasClients || widget.chapter.pages.isEmpty) return;
-
-    final maxScroll = _scrollController.position.maxScrollExtent;
-    final currentScroll = _scrollController.offset;
-    if (maxScroll > 0 && widget.chapter.pages.length > 1) {
-      final progress = (currentScroll / maxScroll).clamp(0.0, 1.0);
-      final page = (progress * (widget.chapter.pages.length - 1)).round() + 1;
-      if (page != _currentPage) {
-        setState(() => _currentPage = page);
-        widget.onPageChanged(page);
-      }
+    final pageCount = widget.chapter.pages.length;
+    final positions = _items.itemPositions.value;
+    final endVisible = positions.any((item) => item.index == pageCount && item.itemLeadingEdge < 0.85);
+    final visiblePages = positions.where((item) => item.index < pageCount && item.itemTrailingEdge > _pageAlignment + 0.01);
+    final page = visiblePages.isEmpty
+        ? (endVisible ? pageCount : _currentPage)
+        : visiblePages.reduce((a, b) => a.index < b.index ? a : b).index + 1;
+    if (page != _currentPage) {
+      _currentPage = page;
+      widget.onPageChanged(page);
     }
   }
 
   void jumpToPage(int page) {
-    if (widget.chapter.pages.isEmpty || !_scrollController.hasClients) return;
+    if (widget.chapter.pages.isEmpty || !_scrollController.isAttached) return;
     final clampedPage = page.clamp(1, widget.chapter.pages.length);
-    setState(() => _currentPage = clampedPage);
-    widget.onPageChanged(clampedPage);
-
-    if (widget.chapter.pages.length > 1) {
-      final fraction = (clampedPage - 1) / (widget.chapter.pages.length - 1);
-      final targetOffset = fraction * _scrollController.position.maxScrollExtent;
-      _scrollController.animateTo(
-        targetOffset,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-      );
+    if (_currentPage != clampedPage) {
+      _currentPage = clampedPage;
+      widget.onPageChanged(clampedPage);
     }
+    _scrollController.jumpTo(index: clampedPage - 1, alignment: _pageAlignment);
   }
 
   Widget _buildImageContent(BuildContext context, String pathOrUrl) {
     final isNetwork = pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://');
     if (isNetwork) {
-      final memCacheWidth = ReaderImageAuth.memCacheWidthForContext(context, maxLogicalWidth: 680.0);
+      final memCacheWidth = ReaderImageAuth.memCacheWidthForContext(context, maxLogicalWidth: 800);
       return CachedNetworkImage(
         imageUrl: pathOrUrl,
         httpHeaders: widget.imageHttpHeaders,
-        fit: BoxFit.contain,
+        fit: BoxFit.fitWidth,
+        width: double.infinity,
         memCacheWidth: memCacheWidth,
         placeholder: (context, url) => Container(
           height: 450,
@@ -158,7 +150,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
             const Icon(Icons.broken_image_rounded, size: 40, color: Colors.white54),
             const SizedBox(height: 8),
             Text(
-              'Không thể tải ảnh webtoon tile',
+            'Không thể tải ảnh trang truyện',
               style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12),
             ),
           ],
@@ -176,87 +168,88 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTapScreen,
-      child: CustomScrollView(
-        controller: _scrollController,
+      child: ScrollablePositionedList.builder(
+        itemScrollController: _scrollController,
+        itemPositionsListener: _items,
+        initialScrollIndex: pages.isEmpty ? 0 : widget.initialPage.clamp(1, pages.length) - 1,
+        initialAlignment: widget.initialPage > 1 ? _pageAlignment : 0,
+        padding: widget.scrollPadding,
         physics: const BouncingScrollPhysics(),
-        // ignore: deprecated_member_use
-        cacheExtent: 1000.0, // Pre-cache up to 1000px ahead to prevent lag
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.symmetric(
-              vertical: widget.tileSpacing > 0 ? widget.tileSpacing : 12.0,
-            ),
-            sliver: SliverList.builder(
-              itemCount: pages.length,
-              addAutomaticKeepAlives: false, // Memory optimization for long webtoons
-              addRepaintBoundaries: true,
-              itemBuilder: (context, index) {
-                final page = pages[index];
-                final isLast = index == pages.length - 1;
+        addAutomaticKeepAlives: false,
+        itemCount: pages.length + (widget.chapterEnd == null ? 0 : 1),
+        itemBuilder: (context, index) {
+          if (index == pages.length) {
+            return Center(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 800),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: widget.chapterEnd,
+              ),
+            );
+          }
+          final page = pages[index];
+          final isLast = index == pages.length - 1;
 
-                return Container(
-                  margin: EdgeInsets.only(
-                    bottom: isLast ? 40.0 : widget.tileSpacing,
-                  ),
-                  child: Center(
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 680),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (page.isPaywalled)
-                            LockedPageTile(
-                              page: page,
-                              onUnlock: widget.onUnlockPage == null ? null : () => widget.onUnlockPage!(page),
-                            )
-                          else if (page.imageUrl != null && page.imageUrl!.isNotEmpty)
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                return Stack(
-                                  children: [
-                                    _buildImageContent(context, page.imageUrl!),
-                                    if (widget.package != null && widget.selectedLanguage != null)
-                                      Positioned.fill(
-                                        child: TextRegionOverlay(
-                                          pageIndex: index,
-                                          containerWidth: constraints.maxWidth,
-                                          containerHeight: constraints.maxWidth * 1.45,
-                                          package: widget.package,
-                                          selectedLanguage: widget.selectedLanguage,
-                                          onRegionTap: widget.onRegionTap,
-                                        ),
-                                      ),
-                                  ],
-                                );
-                              },
-                            )
-                          else
-                            // Fallback simulation card
-                            Container(
-                              height: 380,
-                              decoration: BoxDecoration(
-                                color: surfaceColor,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: textColor.withValues(alpha: 0.1)),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'Webtoon Tile ${index + 1}',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    color: textColor.withValues(alpha: 0.6),
+          return Container(
+            margin: EdgeInsets.only(
+              bottom: isLast ? 40.0 : widget.tileSpacing,
+            ),
+            child: Center(
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (page.isPaywalled)
+                      LockedPageTile(
+                        page: page,
+                        onUnlock: widget.onUnlockPage == null ? null : () => widget.onUnlockPage!(page),
+                      )
+                    else if (page.imageUrl != null && page.imageUrl!.isNotEmpty)
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          return Stack(
+                            children: [
+                              _buildImageContent(context, page.imageUrl!),
+                              if (widget.package != null && widget.selectedLanguage != null)
+                                Positioned.fill(
+                                  child: TextRegionOverlay(
+                                    pageIndex: index,
+                                    containerWidth: constraints.maxWidth,
+                                    containerHeight: constraints.maxWidth * 1.45,
+                                    package: widget.package,
+                                    selectedLanguage: widget.selectedLanguage,
+                                    onRegionTap: widget.onRegionTap,
                                   ),
                                 ),
-                              ),
+                            ],
+                          );
+                        },
+                      )
+                    else
+                      // Trang đã phát hành chưa có ảnh.
+                      Container(
+                        height: 380,
+                        decoration: BoxDecoration(
+                          color: surfaceColor,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: textColor.withValues(alpha: 0.1)),
+                        ),
+                        child: Center(
+                          child: Text(
+                            'Trang ${page.pageNumber} chưa có ảnh',
+                            style: GoogleFonts.plusJakartaSans(
+                              color: textColor.withValues(alpha: 0.6),
                             ),
-                        ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                );
-              },
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

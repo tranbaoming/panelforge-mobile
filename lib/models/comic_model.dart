@@ -191,6 +191,12 @@ class ChapterItem {
     return !isLocked || isUnlocked;
   }
 
+  bool canReadEdition(String language, Set<String> purchased) {
+    if (!isLockedFor(language) || isServerUnlockedFor(language)) return true;
+    if (purchased.contains(ChapterEntitlement.editionKey(id, language))) return true;
+    return languages.isEmpty && purchased.contains(id) && !purchased.any((key) => key.startsWith('$id:'));
+  }
+
   factory ChapterItem.fromPublicDto(PublicChapterSummaryDto dto) {
     return ChapterItem(
       id: dto.id,

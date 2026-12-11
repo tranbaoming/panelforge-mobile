@@ -47,8 +47,10 @@ final librarySyncProvider = NotifierProvider<LibrarySyncNotifier, LibrarySyncSta
 class LibrarySyncNotifier extends Notifier<LibrarySyncState> {
   static const progressDebounce = Duration(seconds: 3);
 
-  final Map<String, Timer> _progressTimers = {};
+  final _pendingProgress = <String, ({Timer timer, ReadingHistoryEntry entry})>{};
   Future<void>? _running;
+  Future<void>? _readingRefresh;
+  int _historyGeneration = 0;
 
   LibrarySyncService get _service => ref.read(librarySyncServiceProvider);
 
@@ -59,13 +61,12 @@ class LibrarySyncNotifier extends Notifier<LibrarySyncState> {
     PreferencesService.onLibraryChanged = _onLocalChange;
     ref.onDispose(() {
       if (PreferencesService.onLibraryChanged == _onLocalChange) PreferencesService.onLibraryChanged = null;
-      for (final t in _progressTimers.values) {
-        t.cancel();
-      }
-      _progressTimers.clear();
+      _cancelPendingProgress();
     });
-    ref.listen<bool>(authStateProvider.select((a) => a.isAuthenticated), (was, now) {
-      if (now && was != true) unawaited(syncNow());
+    ref.listen(authStateProvider.select((auth) => auth.isAuthenticated ? auth.user?.id : null), (previous, userId) {
+      if (previous == userId) return;
+      _cancelPendingProgress();
+      if (userId != null) unawaited(syncNow());
     });
     if (_signedIn) Future.microtask(syncNow);
     return const LibrarySyncState();
@@ -74,12 +75,63 @@ class LibrarySyncNotifier extends Notifier<LibrarySyncState> {
   /// Gộp hai chiều với server. Gọi đồng thời nhiều lần chỉ chạy một lượt.
   Future<void> syncNow() => _running ??= _sync().whenComplete(() => _running = null);
 
+  Future<void> refreshReadingHistory() {
+    if (!_signedIn) return Future.value();
+    return _running ?? (_readingRefresh ??= _refreshHistory().whenComplete(() => _readingRefresh = null));
+  }
+
+  Future<void> _refreshHistory() async {
+    final userId = ref.read(authStateProvider).user?.id;
+    final generation = _historyGeneration;
+    final titles = {
+      for (final series in ref.read(catalogSeriesProvider).asData?.value ?? const <SeriesItem>[]) series.id: series.title,
+      for (final entry in PreferencesService.getReadingHistory()) entry.seriesId: entry.seriesTitle,
+    };
+    try {
+      final remote = await _service.getReadingHistory();
+      if (!ref.mounted || !_signedIn || ref.read(authStateProvider).user?.id != userId ||
+          generation != _historyGeneration) {
+        return;
+      }
+      final changed = await PreferencesService.mergeReadingHistoryFromServer(
+        remote.map((entry) => entry.toEntry(titles[entry.seriesId] ?? '')),
+      );
+      if (changed && ref.mounted) state = state.copyWith(version: state.version + 1);
+    } catch (e) {
+      debugPrint('[LibrarySync] Không tải được lịch sử đọc: $e');
+    }
+  }
+
+  /// Gửi ngay trang cuối khi rời Reader hoặc chuyển app xuống nền.
+  void flushReadingProgress(String seriesId) {
+    final pending = _pendingProgress.remove(seriesId);
+    pending?.timer.cancel();
+    if (pending != null && ref.mounted && _signedIn) {
+      _send(() => _service.saveProgress(pending.entry));
+    }
+  }
+
+  void _cancelPendingProgress() {
+    for (final pending in _pendingProgress.values) {
+      pending.timer.cancel();
+    }
+    _pendingProgress.clear();
+  }
+
   Future<void> _sync() async {
     if (!_signedIn) return;
+    final userId = ref.read(authStateProvider).user?.id;
+    final startedAt = DateTime.now();
     state = state.copyWith(syncing: true, clearError: true);
     try {
       final local = LocalLibrarySnapshot.fromPreferences();
       final server = await _service.merge(local);
+      if (!ref.mounted) return;
+      if (!_signedIn || ref.read(authStateProvider).user?.id != userId) {
+        state = state.copyWith(syncing: false);
+        if (_signedIn) unawaited(Future<void>(() async => syncNow()));
+        return;
+      }
       final titles = <String, String>{
         for (final s in ref.read(catalogSeriesProvider).asData?.value ?? const <SeriesItem>[]) s.id: s.title,
         for (final h in local.history) h.seriesId: h.seriesTitle,
@@ -89,12 +141,13 @@ class LibrarySyncNotifier extends Notifier<LibrarySyncState> {
         following: server.following,
         favorites: server.favorites,
         history: [for (final p in server.history) p.toEntry(titles[p.seriesId] ?? '')],
+        preserveProgressSince: startedAt,
       );
       ref.read(followUpdatesProvider.notifier).recompute();
       state = state.copyWith(syncing: false, lastSyncedAt: DateTime.now(), version: state.version + 1);
     } catch (e) {
       debugPrint('[LibrarySync] Không đồng bộ được thư viện: $e');
-      state = state.copyWith(syncing: false, error: e.toString());
+      if (ref.mounted) state = state.copyWith(syncing: false, error: e.toString());
     }
   }
 
@@ -105,18 +158,16 @@ class LibrarySyncNotifier extends Notifier<LibrarySyncState> {
     if (!_signedIn) return;
     if (change.progress != null) {
       final entry = change.progress!;
-      _progressTimers.remove(entry.seriesId)?.cancel();
-      _progressTimers[entry.seriesId] = Timer(progressDebounce, () {
-        _progressTimers.remove(entry.seriesId);
-        _send(() => _service.saveProgress(entry));
-      });
+      _pendingProgress.remove(entry.seriesId)?.timer.cancel();
+      _pendingProgress[entry.seriesId] = (
+        entry: entry,
+        timer: Timer(progressDebounce, () => flushReadingProgress(entry.seriesId)),
+      );
       return;
     }
     if (change.clearHistory) {
-      for (final t in _progressTimers.values) {
-        t.cancel();
-      }
-      _progressTimers.clear();
+      _historyGeneration++;
+      _cancelPendingProgress();
       _send(_service.clearHistory);
       return;
     }

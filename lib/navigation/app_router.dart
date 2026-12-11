@@ -28,35 +28,48 @@ final GlobalKey<NavigatorState> _forYouNavigatorKey = GlobalKey<NavigatorState>(
 final GlobalKey<NavigatorState> _searchNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _profileNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Listenable hỗ trợ GoRouter tự động re-evaluate redirect khi AuthState thay đổi
-class AuthRouterListenable extends ChangeNotifier {
-  AuthRouterListenable(Ref ref) {
-    ref.listen<AuthState>(authStateProvider, (_, _) {
-      notifyListeners();
-    });
+final appRouterConfigProvider = Provider<RouterConfig<RouteMatchList>>((ref) {
+  final router = ref.watch(appRouterProvider);
+  return RouterConfig(
+    routeInformationProvider: router.routeInformationProvider,
+    routeInformationParser: _ReaderRouteInformationParser(router.routeInformationParser),
+    routerDelegate: router.routerDelegate,
+    backButtonDispatcher: router.backButtonDispatcher,
+  );
+});
+
+/// Let reader links reflect the visible chapter even when opened from the in-app stack.
+class _ReaderRouteInformationParser extends RouteInformationParser<RouteMatchList> {
+  const _ReaderRouteInformationParser(this.parser);
+
+  final GoRouteInformationParser parser;
+
+  @override
+  Future<RouteMatchList> parseRouteInformationWithDependencies(
+    RouteInformation routeInformation,
+    BuildContext context,
+  ) => parser.parseRouteInformationWithDependencies(routeInformation, context);
+
+  @override
+  RouteInformation? restoreRouteInformation(RouteMatchList configuration) {
+    final information = parser.restoreRouteInformation(configuration);
+    if (information == null) return null;
+
+    for (final match in configuration.matches.reversed.whereType<ImperativeRouteMatch>()) {
+      final uri = match.matches.uri;
+      if (uri.pathSegments.length == 2 && uri.pathSegments.first == 'reader') {
+        return RouteInformation(uri: uri, state: information.state);
+      }
+    }
+    return information;
   }
 }
 
-/// Provider cung cấp GoRouter có tích hợp Auth Gate
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final authNotifier = AuthRouterListenable(ref);
-
   late final GoRouter router;
   router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: webPreviewInitialLocation(Uri.base) ?? '/',
-    refreshListenable: authNotifier,
-    // Lazy Authentication: mọi màn hình lướt truyện mở tự do (kể cả chưa đăng nhập / Khách).
-    // Chỉ màn đọc chương `/reader/...` cần tài khoản thật; điều hướng thẳng tới đó khi chưa đăng nhập
-    // → /login?redirect=<chương>, đăng nhập xong LoginPage mở tiếp đúng chương đó.
-    // Các nút "Đọc" trong app dùng `ensureLoggedInForReading` (read_guard.dart) nên thường không chạm tới nhánh này.
-    redirect: (context, state) {
-      final authState = ref.read(authStateProvider);
-      if (state.matchedLocation.startsWith('/reader/') && !canReadChapters(authState)) {
-        return loginPathFor(state.uri.toString());
-      }
-      return null;
-    },
     routes: [
       // Màn hình Đăng nhập độc lập (Không có Bottom Navigation Bar)
       GoRoute(
@@ -175,7 +188,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final seriesId = state.pathParameters['id'] ?? '';
           final chapterId = state.uri.queryParameters['chapterId'];
-          return ComicReaderPage(seriesId: seriesId, chapterId: chapterId);
+          final language = state.uri.queryParameters['lang'];
+          return ComicReaderPage(
+            key: ValueKey((seriesId, chapterId, language)),
+            seriesId: seriesId,
+            chapterId: chapterId,
+            language: language,
+          );
         },
       ),
     ],

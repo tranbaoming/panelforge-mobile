@@ -25,9 +25,7 @@ class MonetizationService {
     if (data is! Map<String, dynamic>) {
       throw ApiException('Máy chủ phản hồi không hợp lệ.', statusCode: response.statusCode);
     }
-    final wallet = UserWalletDto.fromJson(data);
-    await _cacheWallet(wallet);
-    return wallet;
+    return UserWalletDto.fromJson(data);
   }
 
   /// `POST /api/wallet/unlock-chapter` — mở khóa vĩnh viễn ấn bản bằng số dư Ví.
@@ -87,7 +85,7 @@ class MonetizationService {
       ).toJson(),
     );
     final order = TopupResponse.fromJson(response.data as Map<String, dynamic>);
-    if (order.orderId.isEmpty || order.qrCodeUrl == null) {
+    if (order.orderId.isEmpty || (!order.isCompleted && order.qrCodeUrl == null)) {
       throw ApiException('Máy chủ chưa trả về mã VietQR hợp lệ. Vui lòng thử lại.');
     }
     return order;
@@ -148,10 +146,6 @@ class MonetizationService {
     await PreferencesService.replaceUnlockedChapterIds(const {});
   }
 
-  Future<void> _cacheWallet(UserWalletDto wallet) async {
-    await PreferencesService.setLocalBalanceVnd(wallet.balanceVnd);
-    await PreferencesService.replaceUnlockedChapterIds(wallet.unlockedChapterIds);
-  }
 }
 
 /// Kết quả xác thực nạp tiền qua Google Play Billing (`POST /api/wallet/google-play/verify`).
@@ -194,34 +188,56 @@ final monetizationServiceProvider = Provider<MonetizationService>((ref) {
 
 /// Notifier trạng thái Ví & VIP toàn ứng dụng — luôn đồng bộ từ `GET /api/wallet/me`.
 class WalletNotifier extends Notifier<AsyncValue<UserWalletDto>> {
+  int _walletRequest = 0;
+
+  String? get _userId {
+    final auth = ref.read(authStateProvider);
+    return auth.isAuthenticated ? auth.user?.id : null;
+  }
+
   @override
   AsyncValue<UserWalletDto> build() {
-    ref.listen<String?>(authStateProvider.select((s) => s.user?.id), (prev, next) {
+    ref.listen<String?>(authStateProvider.select((s) => s.isAuthenticated ? s.user?.id : null), (prev, next) {
       if (prev != next) {
+        _walletRequest++;
         _syncEntitlementProviders();
-        state = const AsyncLoading();
+        state = next == null ? const AsyncData(UserWalletDto(balanceVnd: 0)) : const AsyncLoading();
         if (next != null) {
           Future.microtask(_load);
         }
       }
     });
+    if (_userId == null) return const AsyncData(UserWalletDto(balanceVnd: 0));
     Future.microtask(_load);
     return const AsyncLoading();
   }
 
   MonetizationService get _service => ref.read(monetizationServiceProvider);
 
-  Future<void> _load() async {
+  Future<void> _load({bool keepWalletOnError = false}) async {
+    if (!ref.mounted || _userId == null) return;
+    final userId = _userId;
+    final request = ++_walletRequest;
+    bool isCurrent() => ref.mounted && request == _walletRequest && _userId == userId;
     try {
       final wallet = await _service.getMyWallet();
+      if (!isCurrent()) return;
+      await Future.wait([
+        PreferencesService.setLocalBalanceVnd(wallet.balanceVnd),
+        PreferencesService.replaceUnlockedChapterIds(wallet.unlockedChapterIds),
+      ]);
+      if (!isCurrent()) return;
       state = AsyncData(wallet);
       _syncEntitlementProviders();
     } catch (e, st) {
+      if (!isCurrent()) return;
       if (e is ApiException && e.statusCode == 401) {
         await _service.clearLocalCache();
+        if (!isCurrent()) return;
         _syncEntitlementProviders();
       } else {
         debugPrint('[WalletNotifier] Không tải được Ví: $e');
+        if (keepWalletOnError && state.asData != null) return;
       }
       state = AsyncError(e, st);
     }
@@ -230,8 +246,9 @@ class WalletNotifier extends Notifier<AsyncValue<UserWalletDto>> {
   /// Làm mới Ví (dùng sau khi đơn được duyệt trên web, đăng nhập lại, kéo để làm mới...).
   /// [silent] = true giữ nguyên dữ liệu đang hiển thị trong lúc tải.
   Future<void> refresh({bool silent = false}) async {
+    if (_userId == null) return;
     if (!silent || state.asData == null) state = const AsyncLoading();
-    await _load();
+    await _load(keepWalletOnError: silent);
   }
 
   /// Mở khóa chương bằng số dư Ví (hoặc VIP).

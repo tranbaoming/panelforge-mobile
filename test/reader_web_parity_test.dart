@@ -2,37 +2,49 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:panelforge/models/api_dtos.dart';
 import 'package:panelforge/models/comic_model.dart';
+import 'package:panelforge/navigation/app_router.dart';
+import 'package:panelforge/navigation/read_guard.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/explore/ranking_page.dart';
 import 'package:panelforge/screens/explore/updates_by_day_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
+import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
-import 'package:panelforge/widgets/reading_mode_switcher.dart';
+import 'package:panelforge/services/read_heartbeat_tracker.dart';
+import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
+import 'package:panelforge/widgets/interactive_scrubber.dart';
+import 'package:panelforge/widgets/vertical_page_slider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Bộ 2 chương, mỗi chương 3 trang, miễn phí.
 class _FakeCatalog extends CatalogService {
-  _FakeCatalog({this.tallManga = false});
+  _FakeCatalog({this.tallManga = false, this.paidSecondChapter = false, this.hasPaidPreview = false, this.editionError});
 
   /// Bộ manga RTL có ảnh trang thật (ảnh dọc) — dùng cho test tràn khung.
   final bool tallManga;
+  final bool paidSecondChapter;
+  final bool hasPaidPreview;
+  final String? editionError;
 
   final readRequests = <String>[];
+  final readEditions = <(String, String?)>[];
+  final recordedViews = <String>[];
 
   Map<String, dynamic> _chapter(int n) => {
     'id': 'ch-$n',
     'chapterNumber': n,
     'title': 'Chương $n',
     'publishedAt': '2026-11-01T00:00:00Z',
-    'isFree': true,
-    'isLocked': false,
-    'isUnlocked': true,
-    'priceVnd': 0,
-    'languages': const [
-      {'language': 'vi'},
+    'isLocked': paidSecondChapter && n == 2,
+    'isUnlocked': !paidSecondChapter || n != 2,
+    'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0,
+    'languages': [
+      {'language': 'vi', 'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0, 'isUnlocked': !paidSecondChapter || n != 2},
+      if (!paidSecondChapter) {'language': 'ja'},
     ],
   };
 
@@ -52,33 +64,47 @@ class _FakeCatalog extends CatalogService {
   @override
   Future<PublicChapterReadDto> readChapter(String chapterId, {String? lang}) async {
     readRequests.add(chapterId);
+    readEditions.add((chapterId, lang));
+    if (chapterId == 'ch-1' && lang == 'ja' && editionError != null) {
+      throw ApiException('Không tìm thấy ấn bản.', statusCode: 404, data: {'code': editionError});
+    }
     final n = chapterId == 'ch-2' ? 2 : 1;
     return PublicChapterReadDto.fromJson({
+      ..._chapter(n),
       'id': chapterId,
       'seriesId': 's1',
       'seriesTitle': 'Bộ test',
-      'chapterNumber': n,
-      'title': 'Chương $n',
-      'language': 'vi',
-      'languages': const [
-        {'language': 'vi'},
-      ],
+      'language': lang ?? 'vi',
       'readingDirection': tallManga ? 'RightToLeft' : 'LeftToRight',
-      'isFree': true,
-      'isUnlocked': true,
-      'priceVnd': 0,
       'pages': [
-        for (var p = 1; p <= 3; p++) {'id': 'p$p', 'pageNumber': p, 'isLocked': false, if (tallManga) 'imageUrl': '/img/p$p'},
+        for (var p = 1; p <= 3; p++)
+          {
+            'id': 'p$p',
+            'pageNumber': p,
+            'isLocked': false,
+            if (hasPaidPreview && n == 2 && p == 1) 'isPreview': true,
+            if (tallManga || (hasPaidPreview && n == 2)) 'imageUrl': '/img/p$p',
+          },
       ],
     });
   }
 
   @override
-  Future<void> recordChapterView(String chapterId, {String? lang}) async {}
+  Future<void> recordChapterView(String chapterId, {String? lang}) async => recordedViews.add(chapterId);
+
+  @override
+  Future<void> sendReadHeartbeat(String chapterId, ReadHeartbeat beat) async {}
+
+  @override
+  Future<List<ContentLanguageDto>> getContentLanguages() async => [];
+
+  @override
+  Future<({double average, int count, int? mine})> getChapterRating(String chapterId) async =>
+      (average: 0.0, count: 0, mine: null);
 }
 
-Future<_FakeCatalog> _openReader(WidgetTester tester) async {
-  final catalog = _FakeCatalog();
+Future<_FakeCatalog> _openReader(WidgetTester tester, {bool paidSecondChapter = false, bool hasPaidPreview = false}) async {
+  final catalog = _FakeCatalog(paidSecondChapter: paidSecondChapter, hasPaidPreview: hasPaidPreview);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [catalogServiceProvider.overrideWithValue(catalog)],
@@ -89,8 +115,15 @@ Future<_FakeCatalog> _openReader(WidgetTester tester) async {
   return catalog;
 }
 
-/// Trang hiện tại = trang được lưu vào lịch sử đọc mỗi lần lật.
+/// Trang hiện tại lấy từ tiến độ đọc đã lưu.
 int _page(WidgetTester tester) => PreferencesService.getReadingHistoryFor('s1')?.lastPageNumber ?? 0;
+
+Future<void> _scrollPastLastPage(WidgetTester tester) async {
+  await tester.sendKeyEvent(LogicalKeyboardKey.end);
+  await tester.pumpAndSettle();
+  await tester.drag(find.byType(AdaptiveWebtoonView), const Offset(0, -550));
+  await tester.pumpAndSettle();
+}
 
 SeriesItem _series(String id, {int day = 0, int week = 0, int month = 0, DateTime? updated}) => SeriesItem(
   id: id,
@@ -118,68 +151,202 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await PreferencesService.init();
-    await PreferencesService.setAutoNextChapter(false);
   });
 
-  group('Reader keyboard shortcuts (giống trình đọc bản web)', () {
-    testWidgets('→ / ← / End / Home flip pages', (tester) async {
-      await _openReader(tester);
-      expect(_page(tester), 1);
+  testWidgets('reader only scrolls, even with older flip and auto-next preferences', (tester) async {
+    await PreferencesService.saveReaderSeriesSettings('s1', const ReaderSeriesSettings(readingMode: 'rtl'));
+    await PreferencesService.setAutoNextChapter(true);
+    await _openReader(tester);
+    expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
+    expect(find.byType(InteractiveScrubber), findsNothing);
+    expect(find.byType(VerticalPageScrubber), findsNothing);
+    expect(find.byType(Slider), findsNothing);
+    expect(find.text('Hết chương 1').hitTestable(), findsNothing);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pumpAndSettle();
-      expect(_page(tester), 2);
+    await tester.drag(find.byType(AdaptiveWebtoonView), const Offset(0, -450));
+    await tester.pumpAndSettle();
+    expect(_page(tester), greaterThan(1));
+    await _scrollPastLastPage(tester);
+    expect(_page(tester), 3);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('Hết chương 1').hitTestable(), findsOneWidget);
+    expect(find.text('Đánh giá chương này').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Đọc lại'));
+    await tester.pumpAndSettle();
+    expect(_page(tester), 1);
+  });
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.end);
-      await tester.pumpAndSettle();
-      expect(_page(tester), 3);
+  testWidgets('resume uses the saved edition and opens its saved page', (tester) async {
+    await PreferencesService.saveReadingProgress(
+      ReadingHistoryEntry(
+        seriesId: 's1',
+        seriesTitle: 'Bộ test',
+        chapterId: 'ch-1',
+        chapterNumber: 1,
+        lastPageNumber: 2,
+        totalPages: 3,
+        language: 'ja',
+        readAt: DateTime(2026, 12, 11),
+      ),
+    );
+    final catalog = await _openReader(tester);
+    expect(catalog.readRequests, ['ch-1']);
+    expect(tester.widget<AdaptiveWebtoonView>(find.byType(AdaptiveWebtoonView)).initialPage, 2);
+    expect(PreferencesService.getReadingHistoryFor('s1')?.language, 'ja');
+  });
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.pumpAndSettle();
-      expect(_page(tester), 2);
+  testWidgets('a guest reads a free chapter and must sign in for the paid next chapter', (tester) async {
+    final catalog = await _openReader(tester, paidSecondChapter: true);
+    expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
+    expect(catalog.recordedViews, ['ch-1']);
+    expect(_page(tester), 1);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await _scrollPastLastPage(tester);
+    await tester.tap(find.text('Đọc tiếp Chương 2'));
+    await tester.pumpAndSettle();
+
+    expect(catalog.readRequests, ['ch-1', 'ch-2']);
+    expect(find.text('Đăng nhập để mở khóa Chương 2.'), findsOneWidget);
+    expect(find.byType(AdaptiveWebtoonView), findsNothing);
+    expect(catalog.recordedViews, ['ch-1']);
+    expect(PreferencesService.getReadingHistoryFor('s1')?.chapterId, 'ch-1');
+  });
+
+  testWidgets('changing the Reader URL opens the new chapter and rechecks its access', (tester) async {
+    final catalog = _FakeCatalog(paidSecondChapter: true);
+    final container = ProviderContainer(overrides: [catalogServiceProvider.overrideWithValue(catalog)]);
+    addTearDown(container.dispose);
+    final router = container.read(appRouterProvider);
+    router.go(readerPath('s1', 'ch-1'));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: MaterialApp.router(routerConfig: router)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
+
+    router.go(readerPath('s1', 'ch-2', language: 'vi'));
+    await tester.pumpAndSettle();
+
+    expect(catalog.readRequests, ['ch-1', 'ch-2']);
+    expect(find.text('Đăng nhập để mở khóa Chương 2.'), findsOneWidget);
+    expect(find.byType(AdaptiveWebtoonView), findsNothing);
+  });
+
+  testWidgets('the visible reader route is reported while its series remains on the stack', (tester) async {
+    final catalog = _FakeCatalog();
+    final container = ProviderContainer(overrides: [catalogServiceProvider.overrideWithValue(catalog)]);
+    addTearDown(container.dispose);
+    final router = container.read(appRouterProvider);
+    final seriesLocation = Uri.parse('/series/s1');
+    final firstLocation = Uri.parse(readerPath('s1', 'ch-1', language: 'ja'));
+    final nextLocation = Uri.parse(readerPath('s1', 'ch-2', language: 'ja'));
+    router.go(seriesLocation.toString());
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: container.read(appRouterConfigProvider)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    router.push<void>(firstLocation.toString());
+    await tester.pumpAndSettle();
+    final config = container.read(appRouterConfigProvider);
+    final parser = config.routeInformationParser!;
+    expect(parser.restoreRouteInformation(router.routerDelegate.currentConfiguration)?.uri, firstLocation);
+
+    final readerContext = tester.element(find.byType(ComicReaderPage));
+    Router.neglect(readerContext, () => readerContext.replace(nextLocation.toString()));
+    await tester.pumpAndSettle();
+    expect(parser.restoreRouteInformation(router.routerDelegate.currentConfiguration)?.uri, nextLocation);
+    expect(catalog.readEditions.last, ('ch-2', 'ja'));
+
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(ComicReaderPage), findsNothing);
+    expect(parser.restoreRouteInformation(router.routerDelegate.currentConfiguration)?.uri, seriesLocation);
+  });
+
+  testWidgets('a guest scrolls through the public preview without saving paid reading progress', (tester) async {
+    final catalog = await _openReader(tester, paidSecondChapter: true, hasPaidPreview: true);
+    await _scrollPastLastPage(tester);
+    await tester.tap(find.byKey(const ValueKey('end-card-next')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final reader = tester.widget<AdaptiveWebtoonView>(find.byType(AdaptiveWebtoonView));
+    expect(reader.chapter.pages.first.imageUrl, isNotNull);
+    expect(reader.chapter.pages.skip(1).every((page) => page.isPaywalled && page.imageUrl == null), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('end-of-chapter-card')), findsNothing);
+    expect(catalog.recordedViews, ['ch-1']);
+    expect(PreferencesService.getReadingHistoryFor('s1')?.chapterId, 'ch-1');
+  });
+
+  for (final code in ['EDITION_NOT_PUBLISHED', 'CHAPTER_NOT_FOUND']) {
+    testWidgets('Reader handles $code without losing the preferred edition', (tester) async {
+      final catalog = _FakeCatalog(editionError: code);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [catalogServiceProvider.overrideWithValue(catalog)],
+          child: const MaterialApp(home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1', language: 'ja')),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(_page(tester), 1);
+
+      if (code == 'EDITION_NOT_PUBLISHED') {
+        expect(catalog.readEditions, [('ch-1', 'ja'), ('ch-1', 'vi')]);
+        expect(find.text('Đang đọc bản Tiếng Việt'), findsOneWidget);
+        await _scrollPastLastPage(tester);
+        await tester.tap(find.byKey(const ValueKey('end-card-next')));
+        await tester.pumpAndSettle();
+        expect(catalog.readEditions.last, ('ch-2', 'ja'));
+      } else {
+        expect(catalog.readEditions, [('ch-1', 'ja')]);
+        expect(find.text('Không tìm thấy ấn bản.'), findsOneWidget);
+      }
     });
+  }
 
-    testWidgets('] opens the next chapter, V toggles vertical scroll', (tester) async {
-      final catalog = await _openReader(tester);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.bracketRight);
-      await tester.pumpAndSettle();
-      expect(catalog.readRequests.last, 'ch-2');
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher)).mode, ReadingMode.webtoon);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher)).mode, ReadingMode.ltr);
-    });
+  testWidgets('Home and End navigate within the same scrolling reader', (tester) async {
+    await _openReader(tester);
+    expect(_page(tester), 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(_page(tester), 3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pumpAndSettle();
+    expect(_page(tester), 1);
   });
 
   group('End-of-chapter card', () {
     testWidgets('last page shows "Hết chương" with a CTA to the next chapter', (tester) async {
       final catalog = await _openReader(tester);
-      expect(find.byKey(const ValueKey('end-of-chapter-card')), findsNothing);
+      expect(find.byKey(const ValueKey('end-of-chapter-card')).hitTestable(), findsNothing);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.end);
-      await tester.pumpAndSettle();
+      await _scrollPastLastPage(tester);
       expect(find.text('Hết chương 1'), findsOneWidget);
+      expect(find.text('Danh sách chương'), findsOneWidget);
 
+      await tester.tap(find.text('Đọc lại'));
+      await tester.pumpAndSettle();
+      expect(_page(tester), 1);
+      expect(find.byKey(const ValueKey('end-of-chapter-card')).hitTestable(), findsNothing);
+
+      await _scrollPastLastPage(tester);
       await tester.tap(find.byKey(const ValueKey('end-card-next')));
       await tester.pumpAndSettle();
       expect(catalog.readRequests.last, 'ch-2');
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.end);
-      await tester.pumpAndSettle();
+      await _scrollPastLastPage(tester);
       expect(find.text('Hết chương 2'), findsOneWidget);
       expect(find.textContaining('Bạn đã đọc tới chương mới nhất'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('end-card-follow')));
       await tester.pumpAndSettle();
-      expect(PreferencesService.isFollowing('s1'), isTrue);
+      expect(find.text('Tiếp Theo'), findsOneWidget);
+      expect(PreferencesService.isFollowing('s1'), isFalse);
     });
   });
 
@@ -218,7 +385,8 @@ void main() {
 
   group('Reader layout không tràn khung (RenderFlex overflow)', () {
     for (final size in const [Size(390, 844), Size(800, 400), Size(400, 300)]) {
-      testWidgets('manga RTL có ảnh trang ở cửa sổ $size', (tester) async {
+      testWidgets('truyện cuộn dọc có ảnh ở cửa sổ $size', (tester) async {
+        await PreferencesService.saveReaderSeriesSettings('s1', const ReaderSeriesSettings(readingMode: 'rtl'));
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);

@@ -53,7 +53,13 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Quay lại app thì tải lại cấu hình vận hành (bật bảo trì / bắt buộc cập nhật giữa phiên).
-    if (state == AppLifecycleState.resumed) ref.invalidate(mobileAppConfigProvider);
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(mobileAppConfigProvider);
+      ref.read(librarySyncProvider.notifier).refreshReadingHistory();
+      if (ref.read(authStateProvider).isAuthenticated) {
+        ref.read(walletNotifierProvider.notifier).refresh(silent: true);
+      }
+    }
   }
 
   void _onBillingEvent(BillingEvent event) {
@@ -80,7 +86,7 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
-    final router = ref.watch(appRouterProvider);
+    final router = ref.watch(appRouterConfigProvider);
     // Giữ đồng bộ thư viện cá nhân chạy suốt vòng đời app (không dựng lại MaterialApp khi trạng thái đổi).
     ref.listen(librarySyncProvider, (_, _) {});
     // Đăng nhập xong thì gửi lại giao dịch Google Play còn dang dở.

@@ -7,6 +7,16 @@ class LibrarySyncService {
 
   LibrarySyncService(this._client);
 
+  /// `GET /api/users/me/library` — đọc tiến độ mới nhất từ cùng thư viện với web.
+  Future<List<ServerProgress>> getReadingHistory() async {
+    final response = await _client.get('/api/users/me/library');
+    final data = response.data;
+    if (data is! Map<String, dynamic>) {
+      throw ApiException('Máy chủ phản hồi không hợp lệ.', statusCode: response.statusCode);
+    }
+    return ServerLibrary.fromJson(data).history;
+  }
+
   /// `POST /api/users/me/library/merge` — gửi dữ liệu trên máy, nhận lại thư viện đã gộp.
   Future<ServerLibrary> merge(LocalLibrarySnapshot local) async {
     final response = await _client.post('/api/users/me/library/merge', data: local.toJson());

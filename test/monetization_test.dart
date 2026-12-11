@@ -10,6 +10,7 @@ import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/unlock_chapter_bottom_sheet.dart';
 import 'package:panelforge/widgets/wallet_chip.dart';
+import 'package:panelforge/widgets/wallet_topup_dialog.dart';
 
 /// Backend giả lập theo đúng hợp đồng `WalletController` (.NET).
 class FakeWalletBackend {
@@ -17,6 +18,8 @@ class FakeWalletBackend {
   final Set<String> unlocked = {};
   final List<RequestOptions> requests = [];
   String orderStatus = 'Pending';
+  Set<String>? unlockedEditions;
+  Map<String, dynamic>? pendingTopup;
   bool unauthorized = false;
 
   FakeWalletBackend({this.balanceVnd = 20000});
@@ -45,6 +48,8 @@ class FakeWalletBackend {
             'balanceVnd': balanceVnd,
             'balanceCoins': balanceVnd ~/ 100,
             'unlockedChapterIds': unlocked.toList(),
+            'unlockedEditionKeys': unlockedEditions?.toList(),
+            'pendingTopup': pendingTopup,
             'transactions': [
               {'id': 'PF100001', 'title': 'Nạp ví', 'amountVnd': 20000, 'createdAt': '2026-11-01T00:00:00Z', 'balanceAfter': 20000},
             ],
@@ -173,16 +178,30 @@ void main() {
   });
 
   group('MonetizationService ↔ WalletController', () {
-    test('getMyWallet đồng bộ số dư và chương đã mở khóa từ server', () async {
-      final backend = FakeWalletBackend(balanceVnd: 20000)..unlocked.add('ch-owned');
+    test('wallet refresh imports a web top-up and the exact purchased edition', () async {
+      final backend = FakeWalletBackend(balanceVnd: 20000)
+        ..unlocked.add('ch-owned')
+        ..unlockedEditions = {'ch-owned:ja'}
+        ..pendingTopup = {'orderId': 'PF00001', 'amountVnd': 3501};
       await PreferencesService.addUnlockedChapterId('stale-from-other-account');
 
-      final wallet = await MonetizationService(dio: backend.createDio()).getMyWallet();
+      final container = ProviderContainer(overrides: [
+        monetizationServiceProvider.overrideWithValue(MonetizationService(dio: backend.createDio())),
+      ]);
+      addTearDown(container.dispose);
+      await container.read(walletNotifierProvider.notifier).refresh();
+      await pumpEventQueue();
+      final wallet = container.read(walletNotifierProvider).requireValue;
 
       expect(wallet.balanceVnd, 20000);
-      expect(wallet.unlockedChapterIds, {'ch-owned'});
+      expect(wallet.unlockedChapterIds, {'ch-owned:ja'});
       expect(wallet.transactions, hasLength(1));
-      expect(PreferencesService.getUnlockedChapterIds(), {'ch-owned'});
+      expect(wallet.pendingTopup?.orderId, 'PF00001');
+      expect(wallet.pendingTopup?.amountVnd, 3501);
+      expect(PreferencesService.getUnlockedChapterIds(), {'ch-owned:ja'});
+      final unlocked = container.read(unlockedChaptersProvider.notifier);
+      expect(unlocked.isUnlocked('ch-owned', language: 'ja'), isTrue);
+      expect(unlocked.isUnlocked('ch-owned', language: 'vi'), isFalse);
     });
 
     test('getMyWallet ném ApiException 401 khi chưa đăng nhập', () async {
@@ -245,6 +264,26 @@ void main() {
   });
 
   group('Widgets thanh toán', () {
+    testWidgets('wallet opens an existing web order without issuing a new top-up', (tester) async {
+      final backend = FakeWalletBackend()
+        ..pendingTopup = {
+          'orderId': 'PF123456',
+          'amountVnd': 50000,
+          'qrCodeUrl': 'https://img.vietqr.io/image/970422-0123456789-compact2.png?amount=50000&addInfo=PF123456',
+          'transferContent': 'PF123456',
+        };
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [monetizationServiceProvider.overrideWithValue(MonetizationService(dio: backend.createDio()))],
+          child: const MaterialApp(home: WalletTopupDialog()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('PF123456'), findsOneWidget);
+      expect(backend.requests.where((request) => request.method == 'POST'), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('WalletChip ẩn khi mất kết nối máy chủ', (tester) async {
       await tester.pumpWidget(
         const ProviderScope(

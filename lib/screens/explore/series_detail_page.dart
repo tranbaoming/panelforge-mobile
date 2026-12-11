@@ -10,6 +10,7 @@ import '../../navigation/read_guard.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/notification_providers.dart';
 import '../../providers/catalog_providers.dart';
+import '../../providers/library_sync_provider.dart';
 import '../../services/app_info.dart';
 import '../../theme/app_theme.dart';
 import '../../services/catalog_service.dart';
@@ -45,6 +46,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
   void initState() {
     super.initState();
     _fetchDetailFromApi();
+    ref.read(librarySyncProvider.notifier).refreshReadingHistory();
     // Mở trang chi tiết = đã thấy chương mới của bộ đang theo dõi.
     if (PreferencesService.isFollowing(widget.seriesId)) {
       Future.microtask(() => ref.read(followUpdatesProvider.notifier).markSeen(widget.seriesId));
@@ -133,19 +135,12 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
   /// hoặc đã mở khóa đúng ấn bản ngôn ngữ này.
   bool _isChapterUnlocked(ChapterItem chapter) {
     final lang = _effectiveChapterLanguage(chapter);
-    if (!chapter.isLockedFor(lang) || chapter.isServerUnlockedFor(lang)) return true;
-    return ref.read(unlockedChaptersProvider.notifier).isUnlocked(chapter.id, language: lang);
+    return chapter.canReadEdition(lang, ref.read(unlockedChaptersProvider));
   }
 
   bool _isUnlockedFor(WidgetRef ref, ChapterItem chapter) {
     final lang = _effectiveChapterLanguage(chapter);
-    if (!chapter.isLockedFor(lang)) return true;
-    if (chapter.isServerUnlockedFor(lang)) return true;
-    final unlockedSet = ref.watch(unlockedChaptersProvider);
-    final editionKey = ChapterEntitlement.editionKey(chapter.id, lang);
-    if (unlockedSet.contains(editionKey)) return true;
-    if (unlockedSet.any((id) => id.startsWith('${chapter.id}:'))) return false;
-    return unlockedSet.contains(chapter.id);
+    return chapter.canReadEdition(lang, ref.watch(unlockedChaptersProvider));
   }
 
   String _effectiveChapterLanguage(ChapterItem chapter) {
@@ -155,40 +150,11 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
   }
 
   /// Mở một chương (thanh đáy "Đọc Ngay / Đọc Tiếp" hoặc chọn trong DS Chương).
-  /// Lazy Authentication: chưa đăng nhập → mở màn Đăng nhập; đăng nhập xong tiếp tục đúng chương này.
-  Future<void> _onChapterTap(SeriesItem series, ChapterItem chapter, {VoidCallback? onUnlocked}) async {
-    final wasLoggedIn = canReadChapters(ref.read(authStateProvider));
-    if (!await ensureLoggedInForReading(context, ref, series: series)) return;
-    if (!mounted) return;
-    if (!wasLoggedIn) {
-      // Vừa đăng nhập: tải lại quyền đọc (đã mua) trước khi quyết định có cần mở khóa không.
-      await Future.wait([_fetchDetailFromApi(), ref.read(walletNotifierProvider.notifier).refresh()]);
-      if (!mounted) return;
-      series = _series ?? series;
-      chapter = series.chapters.where((c) => c.id == chapter.id).firstOrNull ?? chapter;
-    }
-    final lang = _effectiveChapterLanguage(chapter);
-    // Chương trả phí chưa mua: hỏi dùng Ví để mở khóa cả chương hay đọc thử trang xem trước.
-    // (Đọc thử vẫn mở Reader: trang xem trước rõ, trang khác làm mờ kèm nút mở khóa cả chương.)
-    if (!_isChapterUnlocked(chapter)) {
-      final choice = await ChapterPurchaseOptionsSheet.show(context, chapter: chapter, series: series, language: lang);
-      if (!mounted || choice == null) return;
-      if (choice == ChapterPurchaseChoice.useWallet) {
-        await UnlockChapterBottomSheet.show(
-          context,
-          chapter: chapter,
-          series: series,
-          language: lang,
-          onUnlocked: () {
-            if (mounted) setState(() {});
-            onUnlocked?.call();
-          },
-        );
-        return;
-      }
-    }
-    if (!mounted) return;
-    context.push(readerPath(series.id, chapter.id));
+  void _onChapterTap(SeriesItem series, ChapterItem chapter, {String? resumeLanguage}) {
+    final edition = resumeLanguage != null && chapter.optionFor(resumeLanguage) != null
+        ? resumeLanguage
+        : _effectiveChapterLanguage(chapter);
+    context.push(readerPath(series.id, chapter.id, language: edition));
   }
 
   Future<void> _downloadChapter(SeriesItem series, ChapterItem chapter) async {
@@ -294,6 +260,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(librarySyncProvider.select((state) => state.version));
     ref.watch(contentLanguagesProvider);
     if (_isLoading || _series == null) {
       return Scaffold(
@@ -325,7 +292,12 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
       appBar: _appBar(series),
       body: RefreshIndicator(
         color: ForgeColors.accent,
-        onRefresh: _fetchDetailFromApi,
+        onRefresh: () async {
+          await Future.wait([
+            _fetchDetailFromApi(),
+            ref.read(librarySyncProvider.notifier).refreshReadingHistory(),
+          ]);
+        },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           slivers: [
@@ -745,7 +717,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
     }
 
     return InkWell(
-      onTap: () => _onChapterTap(series, chapter, onUnlocked: () => setState(() {})),
+      onTap: () => _onChapterTap(series, chapter),
       child: Container(
         decoration: isLastRead
             ? BoxDecoration(
@@ -866,11 +838,16 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
     ),
   );
 
-  /// Nút đọc dính đáy, full-width: "Bắt đầu đọc" hoặc "Đọc tiếp • Chương N".
+  /// Nút đọc dính đáy hiển thị chương đích và trang đã lưu.
   Widget _buildStickyBar(SeriesItem series, List<ChapterItem> ascending, ChapterItem? lastRead) {
     final target = lastRead ?? (ascending.isEmpty ? null : ascending.first);
     final history = lastRead == null ? null : PreferencesService.getReadingHistoryFor(series.id);
-    final pageSuffix = (history != null && history.lastPageNumber > 1) ? ' (Trang ${history.lastPageNumber})' : '';
+    final pageSuffix = history != null && history.lastPageNumber > 1 ? ', trang ${history.lastPageNumber}' : '';
+    final label = switch (target) {
+      null => 'Chưa có chương',
+      _ when lastRead != null => 'Đọc tiếp · Chương ${target.numberLabel}$pageSuffix',
+      _ => 'Đọc từ Chương ${target.numberLabel}',
+    };
     return Container(
       color: ForgeColors.bg,
       child: SafeArea(
@@ -880,7 +857,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
           child: SizedBox(
             height: 54,
             child: ElevatedButton(
-              onPressed: target == null ? null : () => _onChapterTap(series, target),
+              onPressed: target == null ? null : () => _onChapterTap(series, target, resumeLanguage: history?.language),
               style: ElevatedButton.styleFrom(
                 backgroundColor: ForgeColors.accent,
                 foregroundColor: Colors.white,
@@ -888,9 +865,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 textStyle: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800),
               ),
-              child: Text(
-                lastRead != null ? 'Đọc tiếp • Chương ${lastRead.numberLabel}$pageSuffix' : 'Bắt đầu đọc',
-              ),
+              child: Text(label, textAlign: TextAlign.center),
             ),
           ),
         ),

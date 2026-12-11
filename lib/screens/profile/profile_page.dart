@@ -366,12 +366,12 @@ SeriesItem _fallbackSeries(String id, String title) => SeriesItem(
 String _date(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
 /// Lịch sử đọc (lưu trên máy): chạm để đọc tiếp đúng chương.
-class _HistoryTab extends ConsumerWidget {
+class _HistoryTab extends StatelessWidget {
   final List<SeriesItem> catalog;
   const _HistoryTab({required this.catalog});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final history = PreferencesService.getReadingHistory();
     if (history.isEmpty) {
       return const _EmptyTab(icon: Icons.history_rounded, message: 'Bạn chưa đọc truyện nào.');
@@ -389,7 +389,7 @@ class _HistoryTab extends ConsumerWidget {
               ? 'Chương ${h.chapterNumberLabel} (Trang ${h.lastPageNumber}) • ${timeAgo(h.readAt)}'
               : 'Chương ${h.chapterNumberLabel} • ${timeAgo(h.readAt)}',
           date: _date(h.readAt),
-          onTap: () => openReaderGuarded(context, ref, h.seriesId, h.chapterId, series: series),
+          onTap: () => context.push(readerPath(h.seriesId, h.chapterId)),
         );
       },
     );

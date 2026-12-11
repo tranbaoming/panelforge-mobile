@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/models/api_dtos.dart';
 import 'package:panelforge/models/comic_model.dart';
+import 'package:panelforge/providers/api_providers.dart' show AuthNotifier, AuthState, AuthUser, MobileAuthRole, authStateProvider;
 import 'package:panelforge/services/monetization_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/unlock_chapter_bottom_sheet.dart';
@@ -15,6 +16,14 @@ class _LoadingWalletNotifier extends WalletNotifier {
 
   @override
   Future<void> refresh({bool silent = false}) async {}
+}
+
+class _ReaderAuth extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(
+    role: MobileAuthRole.reader,
+    user: AuthUser(id: 'u1', email: 'reader@example.com', fullName: 'Reader', isActive: true),
+  );
 }
 
 void main() {
@@ -45,7 +54,10 @@ void main() {
     testWidgets('WalletChip shows loading state instead of fake 50.000đ while server is loading', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [walletNotifierProvider.overrideWith(_LoadingWalletNotifier.new)],
+          overrides: [
+            walletNotifierProvider.overrideWith(_LoadingWalletNotifier.new),
+            authStateProvider.overrideWith(_ReaderAuth.new),
+          ],
           child: const MaterialApp(home: Scaffold(body: Center(child: WalletChip(isServerConnected: true)))),
         ),
       );

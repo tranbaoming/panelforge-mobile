@@ -254,6 +254,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
           selectedLanguage: widget.selectedLanguage,
           initialPage: widget.initialPage,
           onPageChanged: (page) {
+            if (page == _currentPage) return;
             setState(() => _currentPage = page);
             widget.onPageChanged(page);
           },

@@ -19,7 +19,7 @@ class EditionLanguageMenu extends StatelessWidget {
     return PopupMenuButton<String>(
       key: const ValueKey('edition-language-menu'),
       initialValue: current,
-      tooltip: 'Bản ngôn ngữ',
+      tooltip: 'Ngôn ngữ đọc',
       onSelected: onSelected,
       icon: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

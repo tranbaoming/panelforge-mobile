@@ -83,16 +83,20 @@ class UnlockChapterBottomSheet extends ConsumerStatefulWidget {
 class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSheet> {
   _UnlockMethod _method = _UnlockMethod.wallet;
   bool _isProcessing = false;
+  bool _priceChanged = false;
   String? _errorMessage;
   TopupResponse? _vietQrOrder;
+  ChapterItem? _updatedOffer;
 
-  int get _priceVnd => widget.chapter.priceVndFor(widget.language);
+  int get _priceVnd => (_updatedOffer ?? widget.chapter).priceVndFor(widget.language);
 
   @override
   void initState() {
     super.initState();
     // Lấy số dư mới nhất (có thể vừa nạp ở thiết bị khác / vừa được Producer duyệt).
-    Future.microtask(() => ref.read(walletNotifierProvider.notifier).refresh(silent: true));
+    Future.microtask(() {
+      if (mounted) ref.read(walletNotifierProvider.notifier).refresh();
+    });
   }
 
   bool _handleAuthError(Object e) {
@@ -110,6 +114,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       e is ApiException ? e.message : 'Không thể kết nối máy chủ thanh toán. Vui lòng thử lại.';
 
   Future<void> _unlockWithWallet() async {
+    if (_isProcessing || _priceChanged) return;
     setState(() {
       _isProcessing = true;
       _errorMessage = null;
@@ -129,8 +134,34 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       if (!mounted || _handleAuthError(e)) return;
       setState(() {
         _isProcessing = false;
+        _priceChanged = e is ApiException && e.statusCode == 409 && e.data is Map && e.data['code'] == 'PRICE_CHANGED';
         _errorMessage = _errorText(e);
       });
+      if (e is ApiException && e.statusCode == 400) {
+        await ref.read(walletNotifierProvider.notifier).refresh(silent: true);
+      }
+    }
+  }
+
+  Future<void> _reloadOffer() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+    try {
+      final offer = await ref.read(catalogServiceProvider).readChapter(widget.chapter.id, lang: widget.language);
+      if (!mounted) return;
+      if (offer.isFree || offer.isUnlocked) {
+        _finishUnlocked('Ấn bản đã sẵn sàng để đọc.');
+        return;
+      }
+      setState(() {
+        _updatedOffer = ChapterItem.fromPublicReadDto(offer);
+        _priceChanged = false;
+        _errorMessage = null;
+      });
+    } catch (e) {
+      if (mounted && !_handleAuthError(e)) setState(() => _errorMessage = _errorText(e));
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
     }
   }
 
@@ -201,7 +232,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
         widget.series != null &&
         _isAlreadyOnReaderRoute(router, widget.series!.id, widget.chapter.id);
     if (widget.navigateToReaderOnUnlock && widget.series != null && router != null && !alreadyOnReader) {
-      router.push('/reader/${widget.series!.id}?chapterId=${widget.chapter.id}');
+      router.push(readerPath(widget.series!.id, widget.chapter.id, language: widget.language));
     }
   }
 
@@ -213,19 +244,24 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     return currentChapterId == null || currentChapterId == chapterId;
   }
 
-  /// Ví không đủ → mở Ví với mệnh giá chọn sẵn đủ bù số còn thiếu (giống bản web).
+  /// Giữ bước xác nhận mở khóa để độc giả quay lại sau khi nạp Ví.
   void _openTopupDialog(int missingVnd) {
-    final seriesId = widget.series?.id;
-    final parentContext = Navigator.of(context).context;
-    Navigator.of(context).pop();
-    WalletTopupDialog.show(parentContext, seriesId: seriesId, suggestedAmountVnd: missingVnd);
+    WalletTopupDialog.show(
+      context,
+      seriesId: widget.series?.id,
+      suggestedAmountVnd: missingVnd,
+      closeOnApproved: true,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final walletAsync = ref.watch(walletNotifierProvider);
     final wallet = walletAsync.asData?.value;
-    final currentBalanceVnd = wallet?.balanceVnd ?? PreferencesService.getLocalBalanceVnd();
+    final currentBalanceVnd = wallet?.balanceVnd;
+    final hasEdition = wallet?.unlockedChapterIds.contains(
+      ChapterEntitlement.editionKey(widget.chapter.id, widget.language),
+    ) ?? false;
     final isBalanceLoading = currentBalanceVnd == null && walletAsync.isLoading;
     final isBalanceUnavailable = currentBalanceVnd == null && !walletAsync.isLoading;
     final hasEnoughMoney = currentBalanceVnd != null && currentBalanceVnd >= _priceVnd;
@@ -278,6 +314,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
                 missingVnd: missingVnd,
                 isBalanceLoading: isBalanceLoading,
                 isBalanceUnavailable: isBalanceUnavailable,
+                hasEdition: hasEdition,
               ),
             ],
           ],
@@ -521,6 +558,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     int missingVnd = 0,
     bool isBalanceLoading = false,
     bool isBalanceUnavailable = false,
+    bool hasEdition = false,
   }) {
     final style = ElevatedButton.styleFrom(
       backgroundColor: AppColors.primary,
@@ -535,6 +573,20 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
     );
 
+    if (hasEdition) {
+      return ElevatedButton(
+        onPressed: _isProcessing ? null : () => _finishUnlocked('Ấn bản đã sẵn sàng để đọc.'),
+        style: style,
+        child: const Text('Đọc ngay'),
+      );
+    }
+    if (_priceChanged) {
+      return ElevatedButton(
+        onPressed: _isProcessing ? null : _reloadOffer,
+        style: style,
+        child: _isProcessing ? spinner : const Text('Tải lại giá ấn bản'),
+      );
+    }
     if (_method == _UnlockMethod.vietQr) {
       return ElevatedButton.icon(
         onPressed: _isProcessing ? null : _createVietQrOrder,

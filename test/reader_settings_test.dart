@@ -38,9 +38,9 @@ void main() {
     expect(ReaderSeriesSettings.fromJson({'brightness': 0.01}).brightness, 0.2);
   });
 
-  test('auto next chapter defaults on and can be turned off', () async {
-    expect(PreferencesService.getAutoNextChapter(), isTrue);
-    await PreferencesService.setAutoNextChapter(false);
+  test('auto next chapter defaults off and can be turned on', () async {
     expect(PreferencesService.getAutoNextChapter(), isFalse);
+    await PreferencesService.setAutoNextChapter(true);
+    expect(PreferencesService.getAutoNextChapter(), isTrue);
   });
 }

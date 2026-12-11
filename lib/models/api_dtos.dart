@@ -1010,11 +1010,13 @@ class UserWalletDto {
 
   /// Chương đã mở khóa vĩnh viễn trên server (ChapterEntitlement / EditionEntitlement).
   final Set<String> unlockedChapterIds;
+  final TopupResponse? pendingTopup;
 
   const UserWalletDto({
     required this.balanceVnd,
     this.transactions = const [],
     this.unlockedChapterIds = const {},
+    this.pendingTopup,
   });
 
   /// Getter tương thích ngược cho ForgeCoins
@@ -1025,12 +1027,14 @@ class UserWalletDto {
     final balance = (json['balanceVnd'] as num?)?.toInt() ?? (((json['balanceCoins'] as num?)?.toInt() ?? 0) * 100);
 
     final rawTx = json['transactions'] as List<dynamic>? ?? [];
-    final rawUnlocked = json['unlockedChapterIds'] as List<dynamic>? ?? [];
+    final rawUnlocked = (json['unlockedEditionKeys'] ?? json['unlockedChapterIds']) as List<dynamic>? ?? [];
+    final pending = json['pendingTopup'];
 
     return UserWalletDto(
       balanceVnd: balance,
       transactions: rawTx.map((e) => WalletTransactionDto.fromJson(e as Map<String, dynamic>)).toList(),
       unlockedChapterIds: rawUnlocked.map((e) => e.toString()).toSet(),
+      pendingTopup: pending is Map<String, dynamic> ? TopupResponse.fromJson(pending) : null,
     );
   }
 
@@ -1043,6 +1047,7 @@ class UserWalletDto {
       balanceVnd: balanceVnd ?? this.balanceVnd,
       transactions: transactions ?? this.transactions,
       unlockedChapterIds: unlockedChapterIds ?? this.unlockedChapterIds,
+      pendingTopup: pendingTopup,
     );
   }
 

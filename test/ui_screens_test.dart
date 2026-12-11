@@ -5,6 +5,7 @@ import 'package:panelforge/screens/explore/series_grid_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:panelforge/main.dart';
 import 'package:panelforge/navigation/app_router.dart';
+import 'package:panelforge/navigation/read_guard.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/auth/login_page.dart';
 import 'package:panelforge/screens/profile/legal_page.dart';
@@ -53,30 +54,29 @@ void main() {
       }
     });
 
-    testWidgets('Opening a chapter while signed out asks to sign in; closing returns to browsing', (
+    testWidgets('A chapter link opens the Reader for guests and can return to browsing', (
       WidgetTester tester,
     ) async {
       await openApp(tester);
 
-      containerOf(tester).read(appRouterProvider).push('/reader/s1?chapterId=c1');
+      final router = containerOf(tester).read(appRouterProvider);
+      router.push(readerPath('s1', 'c1'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(LoginPage), findsOneWidget);
-      expect(find.byType(ComicReaderPage), findsNothing);
-      // Không còn lối "Khách" — đóng bằng nút ← (tooltip Đóng).
-      expect(find.text('Tiếp tục với tư cách Khách (Guest)'), findsNothing);
+      expect(find.byType(LoginPage), findsNothing);
+      expect(find.byType(ComicReaderPage), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Đóng'));
+      router.pop();
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsNothing);
       expect(find.byTooltip('Trang chủ'), findsOneWidget);
     });
 
-    testWidgets('After signing in from a chapter link, the requested chapter opens', (WidgetTester tester) async {
+    testWidgets('After signing in with a Reader redirect, the requested chapter opens', (WidgetTester tester) async {
       await openApp(tester);
 
       final router = containerOf(tester).read(appRouterProvider);
-      router.push('/reader/s1?chapterId=c1');
+      router.push(loginPathFor(readerPath('s1', 'c1')));
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsOneWidget);
 

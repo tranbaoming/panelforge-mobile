@@ -22,12 +22,13 @@ class WalletChip extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final walletAsync = ref.watch(walletNotifierProvider);
+    final signedIn = ref.watch(authStateProvider.select((auth) => auth.isAuthenticated));
+    final walletAsync = signedIn ? ref.watch(walletNotifierProvider) : null;
 
     // Lấy số dư VNĐ: ưu tiên từ server (walletAsync), chỉ dùng cache thật nếu đã tải từ server trước đó.
-    final cachedVnd = PreferencesService.getLocalBalanceVnd();
-    final balanceVnd = walletAsync.asData?.value.balanceVnd ?? cachedVnd;
-    final isLoading = balanceVnd == null && walletAsync.isLoading;
+    final cachedVnd = signedIn ? PreferencesService.getLocalBalanceVnd() : null;
+    final balanceVnd = walletAsync?.asData?.value.balanceVnd ?? cachedVnd;
+    final isLoading = balanceVnd == null && walletAsync?.isLoading == true;
 
     return InkWell(
       onTap: () {
