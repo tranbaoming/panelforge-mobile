@@ -53,7 +53,10 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Quay lại app thì tải lại cấu hình vận hành (bật bảo trì / bắt buộc cập nhật giữa phiên).
-    if (state == AppLifecycleState.resumed) ref.invalidate(mobileAppConfigProvider);
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(mobileAppConfigProvider);
+      ref.read(librarySyncProvider.notifier).refreshReadingHistory();
+    }
   }
 
   void _onBillingEvent(BillingEvent event) {

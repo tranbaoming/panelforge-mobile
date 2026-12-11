@@ -35,6 +35,7 @@ class _FakeCatalog extends CatalogService {
     'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0,
     'languages': [
       {'language': 'vi', 'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0, 'isUnlocked': !paidSecondChapter || n != 2},
+      if (!paidSecondChapter) {'language': 'ja'},
     ],
   };
 
@@ -60,7 +61,7 @@ class _FakeCatalog extends CatalogService {
       'id': chapterId,
       'seriesId': 's1',
       'seriesTitle': 'Bộ test',
-      'language': 'vi',
+      'language': lang ?? 'vi',
       'readingDirection': tallManga ? 'RightToLeft' : 'LeftToRight',
       'pages': [
         for (var p = 1; p <= 3; p++) {'id': 'p$p', 'pageNumber': p, 'isLocked': false, if (tallManga) 'imageUrl': '/img/p$p'},
@@ -145,6 +146,25 @@ void main() {
     await tester.tap(find.text('Đọc lại'));
     await tester.pumpAndSettle();
     expect(_page(tester), 1);
+  });
+
+  testWidgets('resume uses the saved edition and opens its saved page', (tester) async {
+    await PreferencesService.saveReadingProgress(
+      ReadingHistoryEntry(
+        seriesId: 's1',
+        seriesTitle: 'Bộ test',
+        chapterId: 'ch-1',
+        chapterNumber: 1,
+        lastPageNumber: 2,
+        totalPages: 3,
+        language: 'ja',
+        readAt: DateTime(2026, 12, 11),
+      ),
+    );
+    final catalog = await _openReader(tester, useDefaultMode: true);
+    expect(catalog.readRequests, ['ch-1']);
+    expect(tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher)).initialPage, 2);
+    expect(PreferencesService.getReadingHistoryFor('s1')?.language, 'ja');
   });
 
   testWidgets('a guest reads a free chapter and must sign in for the paid next chapter', (tester) async {

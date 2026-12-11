@@ -6,6 +6,7 @@ import '../../models/comic_model.dart';
 import '../../navigation/read_guard.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/catalog_providers.dart';
+import '../../providers/library_sync_provider.dart';
 import '../../services/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
@@ -45,7 +46,10 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   Future<void> _refresh() async {
     ref.invalidate(catalogSeriesProvider);
     try {
-      await ref.read(catalogSeriesProvider.future);
+      await Future.wait([
+        ref.read(catalogSeriesProvider.future),
+        ref.read(librarySyncProvider.notifier).refreshReadingHistory(),
+      ]);
     } catch (_) {
       // Trạng thái lỗi đã hiển thị qua provider.
     }
@@ -77,6 +81,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(librarySyncProvider.select((state) => state.version));
     final catalog = ref.watch(catalogSeriesProvider);
     final items = catalog.asData?.value;
 

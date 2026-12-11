@@ -208,12 +208,33 @@ class PreferencesService {
     onLibraryChanged?.call(LibraryChange.progress(entry));
   }
 
+  /// Nhập tiến độ mới hơn từ web mà không gửi ngược lại server.
+  static Future<bool> mergeReadingHistoryFromServer(Iterable<ReadingHistoryEntry> incoming) async {
+    final bySeries = {for (final entry in getReadingHistory()) entry.seriesId: entry};
+    var changed = false;
+    for (final entry in incoming) {
+      final local = bySeries[entry.seriesId];
+      if (local == null || entry.readAt.isAfter(local.readAt)) {
+        bySeries[entry.seriesId] = entry;
+        changed = true;
+      }
+    }
+    if (changed) await _writeReadingHistory(bySeries.values);
+    return changed;
+  }
+
+  static Future<void> _writeReadingHistory(Iterable<ReadingHistoryEntry> entries) async {
+    final sorted = entries.toList()..sort((a, b) => b.readAt.compareTo(a.readAt));
+    await _prefs?.setStringList(_keyReadingHistory, sorted.take(30).map((e) => jsonEncode(e.toJson())).toList());
+  }
+
   /// Ghi đè thư viện trên máy bằng bản đã gộp từ server (không phát [onLibraryChanged]).
   static Future<void> replaceLibraryFromServer({
     required Set<String> readLater,
     required Map<String, DateTime?> following,
     required Set<String> favorites,
     required List<ReadingHistoryEntry> history,
+    DateTime? preserveProgressSince,
   }) async {
     await _prefs?.setStringList(_keyBookmarks, readLater.toList());
     await _prefs?.setStringList(_keyFollows, following.keys.toList());
@@ -224,8 +245,17 @@ class PreferencesService {
     });
     seen.removeWhere((id, _) => !following.containsKey(id));
     await _prefs?.setString(_keyFollowSeenAt, jsonEncode(seen.map((k, v) => MapEntry(k, v.toIso8601String()))));
-    final sorted = [...history]..sort((a, b) => b.readAt.compareTo(a.readAt));
-    await _prefs?.setStringList(_keyReadingHistory, sorted.take(30).map((e) => jsonEncode(e.toJson())).toList());
+    final bySeries = {for (final entry in history) entry.seriesId: entry};
+    if (preserveProgressSince != null) {
+      for (final entry in getReadingHistory()) {
+        final serverEntry = bySeries[entry.seriesId];
+        if (!entry.readAt.isBefore(preserveProgressSince) &&
+            (serverEntry == null || entry.readAt.isAfter(serverEntry.readAt))) {
+          bySeries[entry.seriesId] = entry;
+        }
+      }
+    }
+    await _writeReadingHistory(bySeries.values);
   }
 
   // ─── Reading Mode & Theme ─────────────────────────────────────────────────

@@ -39,7 +39,7 @@ class _FakeLibraryBackend {
         onRequest: (options, handler) {
           requests.add(options);
           final ok = Response(requestOptions: options, statusCode: 200, data: serverLibrary);
-          if (options.path.endsWith('/merge')) return handler.resolve(ok);
+          if (options.path.endsWith('/merge') || options.method == 'GET') return handler.resolve(ok);
           return handler.resolve(Response(requestOptions: options, statusCode: 204));
         },
       ),
@@ -93,7 +93,37 @@ void main() {
   test('guests never call the server, even when they change lists', () async {
     await PreferencesService.toggleBookmark('local-1');
     await container.read(librarySyncProvider.notifier).syncNow();
+    await container.read(librarySyncProvider.notifier).refreshReadingHistory();
     expect(backend.requests, isEmpty);
+  });
+
+  test('refresh imports the latest web page and sends a newer mobile page on exit', () async {
+    container.read(authStateProvider.notifier).updateState(_reader);
+    final sync = container.read(librarySyncProvider.notifier);
+    await sync.syncNow();
+    backend.requests.clear();
+
+    final remote = (backend.serverLibrary['history'] as List).single as Map<String, dynamic>;
+    remote['lastPageNumber'] = 8;
+    remote['language'] = 'ja';
+    remote['readAt'] = '2026-11-20T12:00:00Z';
+    await sync.refreshReadingHistory();
+
+    final entry = PreferencesService.getReadingHistoryFor('srv-1')!;
+    expect(entry.lastPageNumber, 8);
+    expect(entry.language, 'ja');
+    expect(backend.calls, ['GET /api/users/me/library']);
+
+    await PreferencesService.saveReadingProgress(
+      entry.copyWith(lastPageNumber: 9, readAt: entry.readAt.add(const Duration(seconds: 1))),
+    );
+    await sync.refreshReadingHistory();
+    expect(PreferencesService.getReadingHistoryFor('srv-1')?.lastPageNumber, 9);
+    sync.flushReadingProgress('srv-1');
+    await pumpEventQueue();
+    expect(backend.calls.last, 'PUT /api/users/me/library/history');
+    expect((backend.requests.last.data as Map)['lastPageNumber'], 9);
+    expect((backend.requests.last.data as Map)['language'], 'ja');
   });
 
   test('signing in merges device data, then device takes the server copy', () async {

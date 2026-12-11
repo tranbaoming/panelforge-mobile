@@ -12,6 +12,7 @@ import '../../models/api_dtos.dart';
 import '../../models/comic_model.dart';
 import '../../models/comic_package_models.dart';
 import '../../providers/api_providers.dart';
+import '../../providers/library_sync_provider.dart';
 import '../../services/catalog_service.dart';
 import '../../services/preferences_service.dart';
 import '../../services/reader_fullscreen_stub.dart' if (dart.library.js_interop) '../../services/reader_fullscreen_web.dart';
@@ -76,6 +77,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   /// Beacon đọc (RDR-03): tỷ lệ đọc hết, thời gian đọc, nền tảng cho Dashboard 360° của Producer.
   /// Tạo ngay trong initState: dispose() luôn gọi finish(), mà ref không dùng được lúc dispose.
   late final ReadHeartbeatTracker _heartbeat;
+  late final LibrarySyncNotifier _librarySync;
 
   bool _isScreenLocked = false;
   bool _isFullscreen = false;
@@ -97,6 +99,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   void initState() {
     super.initState();
     _heartbeat = ReadHeartbeatTracker(ref.read(catalogServiceProvider).sendReadHeartbeat);
+    _librarySync = ref.read(librarySyncProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     // Cài đặt "Giữ màn hình sáng khi đọc" ở màn Cá nhân.
@@ -188,6 +191,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   @override
   void dispose() {
     _heartbeat.finish();
+    _librarySync.flushReadingProgress(widget.seriesId);
     _autoNextTimer?.cancel();
     _securityEventsSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -203,6 +207,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _heartbeat.pause();
+      _librarySync.flushReadingProgress(widget.seriesId);
     } else if (state == AppLifecycleState.resumed) {
       _heartbeat.resume();
     }
@@ -563,6 +568,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       final requestedId = chapterId ?? widget.chapterId;
       final localPackage = requestedId != null && edition == null ? await _tryLoadOffline(requestedId) : null;
       if (!mounted) return;
+      final historyRefresh = localPackage == null && chapterId == null
+          ? _librarySync.refreshReadingHistory().timeout(const Duration(seconds: 2), onTimeout: () {})
+          : null;
       final SeriesItem series;
       if (localPackage != null) {
         series = _series ?? _offlineSeries(requestedId!, localPackage.manifest);
@@ -575,7 +583,13 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         _originalLanguage = detail.originalLanguage;
       }
 
-      final chId = requestedId ?? series.chapters.firstOrNull?.id;
+      if (historyRefresh != null) await historyRefresh;
+      if (!mounted) return;
+      final history = PreferencesService.getReadingHistoryFor(series.id);
+      final ordered = [...series.chapters]..sort((a, b) => a.chapterNumber.compareTo(b.chapterNumber));
+      final chId = requestedId ??
+          (ordered.any((chapter) => chapter.id == history?.chapterId) ? history?.chapterId : null) ??
+          ordered.firstOrNull?.id;
       if (chId == null) {
         if (mounted) {
           setState(() {
@@ -595,11 +609,16 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
       final package = localPackage ?? (requestedId == null ? await _tryLoadOffline(chId) : null);
       if (!mounted) return;
+      final resumeLanguage = chapterId == null && history?.chapterId == chId &&
+              (targetChapter.languages.isEmpty || targetChapter.optionFor(history!.language) != null)
+          ? history?.language
+          : null;
+      if (widget.language == null && resumeLanguage != null) _preferredLanguage = resumeLanguage;
       await _loadChapterContent(
         series,
         targetChapter,
         package: ref.read(authStateProvider).isAuthenticated ? package : null,
-        edition: edition ?? (chapterId == null ? widget.language : null),
+        edition: edition ?? (chapterId == null ? widget.language ?? resumeLanguage : null),
         page: page,
       );
     } catch (e) {
@@ -740,7 +759,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
       if (mounted) {
         final history = PreferencesService.getReadingHistoryFor(series.id);
-        final savedPage = page ?? ((history != null && history.chapterId == currentChapter.id) ? history.lastPageNumber : 1);
+        final sameEdition = history?.chapterId == currentChapter.id && history?.language == activeLanguage;
+        final savedPage = page ?? (sameEdition ? history!.lastPageNumber : 1);
         final initialPage = currentChapter.pages.isEmpty ? 1 : savedPage.clamp(1, currentChapter.pages.length);
 
         setState(() {
@@ -758,18 +778,20 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           _isLoading = false;
           _currentPage = initialPage;
         });
-        PreferencesService.saveReadingProgress(
-          ReadingHistoryEntry(
-            seriesId: series.id,
-            seriesTitle: series.title,
-            chapterId: currentChapter.id,
-            chapterNumber: currentChapter.chapterNumber,
-            lastPageNumber: initialPage,
-            totalPages: currentChapter.pages.length,
-            language: activeLanguage,
-            readAt: DateTime.now(),
-          ),
-        );
+        if (currentChapter.pages.isNotEmpty && (!sameEdition || initialPage != history?.lastPageNumber)) {
+          PreferencesService.saveReadingProgress(
+            ReadingHistoryEntry(
+              seriesId: series.id,
+              seriesTitle: series.title,
+              chapterId: currentChapter.id,
+              chapterNumber: currentChapter.chapterNumber,
+              lastPageNumber: initialPage,
+              totalPages: currentChapter.pages.length,
+              language: activeLanguage,
+              readAt: DateTime.now(),
+            ),
+          );
+        }
         if (package != null) return;
         // Lượt xem thật trên catalog; lỗi mạng không ảnh hưởng việc đọc.
         ref.read(catalogServiceProvider).recordChapterView(currentChapter.id, lang: _activeLanguage).catchError((Object e) {

@@ -10,6 +10,7 @@ import '../../navigation/read_guard.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/notification_providers.dart';
 import '../../providers/catalog_providers.dart';
+import '../../providers/library_sync_provider.dart';
 import '../../services/app_info.dart';
 import '../../theme/app_theme.dart';
 import '../../services/catalog_service.dart';
@@ -45,6 +46,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
   void initState() {
     super.initState();
     _fetchDetailFromApi();
+    ref.read(librarySyncProvider.notifier).refreshReadingHistory();
     // Mở trang chi tiết = đã thấy chương mới của bộ đang theo dõi.
     if (PreferencesService.isFollowing(widget.seriesId)) {
       Future.microtask(() => ref.read(followUpdatesProvider.notifier).markSeen(widget.seriesId));
@@ -155,8 +157,16 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
   }
 
   /// Mở một chương (thanh đáy "Đọc Ngay / Đọc Tiếp" hoặc chọn trong DS Chương).
-  Future<void> _onChapterTap(SeriesItem series, ChapterItem chapter, {VoidCallback? onUnlocked}) async {
-    final selectedEdition = _effectiveChapterLanguage(chapter);
+  Future<void> _onChapterTap(
+    SeriesItem series,
+    ChapterItem chapter, {
+    VoidCallback? onUnlocked,
+    String? resumeLanguage,
+  }) async {
+    String editionFor(ChapterItem target) => resumeLanguage != null && target.optionFor(resumeLanguage) != null
+        ? resumeLanguage
+        : _effectiveChapterLanguage(target);
+    final selectedEdition = editionFor(chapter);
     if (!chapter.isLockedFor(selectedEdition)) {
       context.push(readerPath(series.id, chapter.id, language: selectedEdition));
       return;
@@ -171,10 +181,11 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
       series = _series ?? series;
       chapter = series.chapters.where((c) => c.id == chapter.id).firstOrNull ?? chapter;
     }
-    final lang = _effectiveChapterLanguage(chapter);
+    final lang = editionFor(chapter);
     // Chương trả phí chưa mua: hỏi dùng Ví để mở khóa cả chương hay đọc thử trang xem trước.
     // (Đọc thử vẫn mở Reader: trang xem trước rõ, trang khác làm mờ kèm nút mở khóa cả chương.)
-    if (!_isChapterUnlocked(chapter)) {
+    if (chapter.isLockedFor(lang) && !chapter.isServerUnlockedFor(lang) &&
+        !ref.read(unlockedChaptersProvider.notifier).isUnlocked(chapter.id, language: lang)) {
       final choice = await ChapterPurchaseOptionsSheet.show(context, chapter: chapter, series: series, language: lang);
       if (!mounted || choice == null) return;
       if (choice == ChapterPurchaseChoice.useWallet) {
@@ -298,6 +309,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(librarySyncProvider.select((state) => state.version));
     ref.watch(contentLanguagesProvider);
     if (_isLoading || _series == null) {
       return Scaffold(
@@ -329,7 +341,12 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
       appBar: _appBar(series),
       body: RefreshIndicator(
         color: ForgeColors.accent,
-        onRefresh: _fetchDetailFromApi,
+        onRefresh: () async {
+          await Future.wait([
+            _fetchDetailFromApi(),
+            ref.read(librarySyncProvider.notifier).refreshReadingHistory(),
+          ]);
+        },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           slivers: [
@@ -889,7 +906,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
           child: SizedBox(
             height: 54,
             child: ElevatedButton(
-              onPressed: target == null ? null : () => _onChapterTap(series, target),
+              onPressed: target == null ? null : () => _onChapterTap(series, target, resumeLanguage: history?.language),
               style: ElevatedButton.styleFrom(
                 backgroundColor: ForgeColors.accent,
                 foregroundColor: Colors.white,
