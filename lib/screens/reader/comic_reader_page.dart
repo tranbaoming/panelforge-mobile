@@ -732,12 +732,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         }
       }
       // Độc giả đã chọn chế độ đọc riêng cho bộ này → ưu tiên hơn hướng đọc mặc định của server.
-      final defaultMode = switch (direction) {
-        ApiReadingDirection.rightToLeft => ReadingMode.rtl,
-        ApiReadingDirection.vertical => ReadingMode.webtoon,
-        ApiReadingDirection.leftToRight when package == null && series.format == ComicFormat.manga => ReadingMode.rtl,
-        ApiReadingDirection.leftToRight when package == null && series.format == ComicFormat.webtoon => ReadingMode.webtoon,
-        ApiReadingDirection.leftToRight => ReadingMode.ltr,
+      final defaultMode = switch ((package, direction)) {
+        (null, _) || (_, ApiReadingDirection.vertical) => ReadingMode.webtoon,
+        (_, ApiReadingDirection.rightToLeft) => ReadingMode.rtl,
+        (_, ApiReadingDirection.leftToRight) => ReadingMode.ltr,
       };
 
       if (mounted) {
@@ -1102,6 +1100,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final isDarkTheme = _themeMode == ReaderThemeMode.night;
     final topBarBg = Color(_themeMode.surfaceColor).withValues(alpha: 0.96);
     final hudTextColor = Color(_themeMode.textColor);
+    final scrollReader = _readingMode == ReadingMode.webtoon;
+    final chapterEnd = currentChapter.pages.isNotEmpty && _isChapterUnlocked(currentChapter)
+        ? _buildEndOfChapterCard(series, currentChapter)
+        : null;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -1131,6 +1133,14 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 selectedLanguage: _selectedLanguage,
                 isGuidedPanelMode: _isGuidedPanelMode,
                 webtoonTileSpacing: _webtoonTileSpacing,
+                chapterEnd: scrollReader ? chapterEnd : null,
+                onChapterEndVisibilityChanged: (visible) {
+                  if (visible) {
+                    _maybeScheduleAutoNext(series, currentChapter, currentChapter.pages.length);
+                  } else {
+                    _cancelAutoNext();
+                  }
+                },
                 onRegionTap: (region) {
                   if (_isScreenLocked) return;
                   TextRegionDetailSheet.show(
@@ -1143,7 +1153,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 onPageChanged: (newPage) {
                   setState(() => _currentPage = newPage);
                   _heartbeat.onPage(newPage - 1);
-                  _maybeScheduleAutoNext(series, currentChapter, newPage);
+                  if (!scrollReader) _maybeScheduleAutoNext(series, currentChapter, newPage);
                   PreferencesService.saveReadingProgress(
                     ReadingHistoryEntry(
                       seriesId: series.id,
@@ -1365,6 +1375,22 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             ),
           ),
 
+          if (currentChapter.pages.isNotEmpty)
+            Positioned(
+              top: MediaQuery.paddingOf(context).top,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: LinearProgressIndicator(
+                  value: (_currentPage / currentChapter.pages.length).clamp(0.0, 1.0),
+                  minHeight: 2,
+                  color: AppColors.primary,
+                  backgroundColor: Colors.transparent,
+                  semanticsLabel: 'Tiến độ đọc chương',
+                ),
+              ),
+            ),
+
           // Đếm ngược tự sang chương sau (key để test tìm được).
           if (_autoNextTarget != null)
             Positioned(
@@ -1396,7 +1422,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             ),
 
           // Thẻ "Hết chương" ở trang cuối — giống màn kết thúc chương của trình đọc bản web.
-          if (_autoNextTarget == null &&
+          if (!scrollReader &&
+              chapterEnd != null &&
+              _autoNextTarget == null &&
               !_isScreenLocked &&
               currentChapter.pages.isNotEmpty &&
               _currentPage >= currentChapter.pages.length &&
@@ -1409,7 +1437,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               bottom: MediaQuery.paddingOf(context).bottom + 16,
               child: Align(
                 alignment: Alignment.topCenter,
-                child: SingleChildScrollView(child: _buildEndOfChapterCard(series, currentChapter)),
+                child: SingleChildScrollView(child: chapterEnd),
               ),
             ),
 
@@ -1500,7 +1528,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     style: GoogleFonts.plusJakartaSans(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
                   ),
                 ),
-                IconButton(
+                if (_readingMode != ReadingMode.webtoon) IconButton(
                   tooltip: 'Đóng',
                   icon: const Icon(Icons.close_rounded, size: 18, color: Colors.white70),
                   onPressed: () => setState(() => _endCardDismissedFor = currentChapter.id),
@@ -1560,7 +1588,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 TextButton(
                   onPressed: () {
                     _cancelAutoNext();
-                    setState(() => _endCardDismissedFor = currentChapter.pages.length == 1 ? currentChapter.id : null);
+                    if (_readingMode != ReadingMode.webtoon) {
+                      setState(() => _endCardDismissedFor = currentChapter.pages.length == 1 ? currentChapter.id : null);
+                    }
                     _readerSwitcherKey.currentState?.jumpToPage(1);
                   },
                   child: const Text('Đọc lại'),

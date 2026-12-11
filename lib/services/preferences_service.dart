@@ -275,8 +275,8 @@ class PreferencesService {
     await _prefs?.setString(_keyReaderSeriesSettings, jsonEncode(all));
   }
 
-  /// Đọc hết trang cuối → tự sang chương sau (nếu chương đó đọc được). Mặc định bật.
-  static bool getAutoNextChapter() => _prefs?.getBool(_keyAutoNextChapter) ?? true;
+  /// Tự sang chương sau khi độc giả bật tùy chọn này.
+  static bool getAutoNextChapter() => _prefs?.getBool(_keyAutoNextChapter) ?? false;
 
   static Future<void> setAutoNextChapter(bool value) async => _prefs?.setBool(_keyAutoNextChapter, value);
 

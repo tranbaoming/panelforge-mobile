@@ -82,7 +82,14 @@ class _FakeCatalog extends CatalogService {
       (average: 0.0, count: 0, mine: null);
 }
 
-Future<_FakeCatalog> _openReader(WidgetTester tester, {bool paidSecondChapter = false}) async {
+Future<_FakeCatalog> _openReader(
+  WidgetTester tester, {
+  bool paidSecondChapter = false,
+  bool useDefaultMode = false,
+}) async {
+  if (!useDefaultMode) {
+    await PreferencesService.saveReaderSeriesSettings('s1', const ReaderSeriesSettings(readingMode: 'ltr'));
+  }
   final catalog = _FakeCatalog(paidSecondChapter: paidSecondChapter);
   await tester.pumpWidget(
     ProviderScope(
@@ -124,6 +131,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await PreferencesService.init();
     await PreferencesService.setAutoNextChapter(false);
+  });
+
+  testWidgets('online reader scrolls by default and shows the chapter actions after the pages', (tester) async {
+    await _openReader(tester, useDefaultMode: true);
+    expect(tester.widget<ReadingModeSwitcher>(find.byType(ReadingModeSwitcher)).mode, ReadingMode.webtoon);
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(_page(tester), 3);
+    await tester.drag(find.byType(ReadingModeSwitcher), const Offset(0, -550));
+    await tester.pumpAndSettle();
+    expect(find.text('Hết chương 1').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Đọc lại'));
+    await tester.pumpAndSettle();
+    expect(_page(tester), 1);
   });
 
   testWidgets('a guest reads a free chapter and must sign in for the paid next chapter', (tester) async {
@@ -250,6 +271,7 @@ void main() {
   group('Reader layout không tràn khung (RenderFlex overflow)', () {
     for (final size in const [Size(390, 844), Size(800, 400), Size(400, 300)]) {
       testWidgets('manga RTL có ảnh trang ở cửa sổ $size', (tester) async {
+        await PreferencesService.saveReaderSeriesSettings('s1', const ReaderSeriesSettings(readingMode: 'rtl'));
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
