@@ -10,29 +10,31 @@ import 'package:panelforge/screens/explore/updates_by_day_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
+import 'package:panelforge/services/read_heartbeat_tracker.dart';
 import 'package:panelforge/widgets/reading_mode_switcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Bộ 2 chương, mỗi chương 3 trang, miễn phí.
 class _FakeCatalog extends CatalogService {
-  _FakeCatalog({this.tallManga = false});
+  _FakeCatalog({this.tallManga = false, this.paidSecondChapter = false});
 
   /// Bộ manga RTL có ảnh trang thật (ảnh dọc) — dùng cho test tràn khung.
   final bool tallManga;
+  final bool paidSecondChapter;
 
   final readRequests = <String>[];
+  final recordedViews = <String>[];
 
   Map<String, dynamic> _chapter(int n) => {
     'id': 'ch-$n',
     'chapterNumber': n,
     'title': 'Chương $n',
     'publishedAt': '2026-11-01T00:00:00Z',
-    'isFree': true,
-    'isLocked': false,
-    'isUnlocked': true,
-    'priceVnd': 0,
-    'languages': const [
-      {'language': 'vi'},
+    'isLocked': paidSecondChapter && n == 2,
+    'isUnlocked': !paidSecondChapter || n != 2,
+    'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0,
+    'languages': [
+      {'language': 'vi', 'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0, 'isUnlocked': !paidSecondChapter || n != 2},
     ],
   };
 
@@ -54,19 +56,12 @@ class _FakeCatalog extends CatalogService {
     readRequests.add(chapterId);
     final n = chapterId == 'ch-2' ? 2 : 1;
     return PublicChapterReadDto.fromJson({
+      ..._chapter(n),
       'id': chapterId,
       'seriesId': 's1',
       'seriesTitle': 'Bộ test',
-      'chapterNumber': n,
-      'title': 'Chương $n',
       'language': 'vi',
-      'languages': const [
-        {'language': 'vi'},
-      ],
       'readingDirection': tallManga ? 'RightToLeft' : 'LeftToRight',
-      'isFree': true,
-      'isUnlocked': true,
-      'priceVnd': 0,
       'pages': [
         for (var p = 1; p <= 3; p++) {'id': 'p$p', 'pageNumber': p, 'isLocked': false, if (tallManga) 'imageUrl': '/img/p$p'},
       ],
@@ -74,11 +69,21 @@ class _FakeCatalog extends CatalogService {
   }
 
   @override
-  Future<void> recordChapterView(String chapterId, {String? lang}) async {}
+  Future<void> recordChapterView(String chapterId, {String? lang}) async => recordedViews.add(chapterId);
+
+  @override
+  Future<void> sendReadHeartbeat(String chapterId, ReadHeartbeat beat) async {}
+
+  @override
+  Future<List<ContentLanguageDto>> getContentLanguages() async => [];
+
+  @override
+  Future<({double average, int count, int? mine})> getChapterRating(String chapterId) async =>
+      (average: 0.0, count: 0, mine: null);
 }
 
-Future<_FakeCatalog> _openReader(WidgetTester tester) async {
-  final catalog = _FakeCatalog();
+Future<_FakeCatalog> _openReader(WidgetTester tester, {bool paidSecondChapter = false}) async {
+  final catalog = _FakeCatalog(paidSecondChapter: paidSecondChapter);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [catalogServiceProvider.overrideWithValue(catalog)],
@@ -119,6 +124,22 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await PreferencesService.init();
     await PreferencesService.setAutoNextChapter(false);
+  });
+
+  testWidgets('a guest reads a free chapter and must sign in for the paid next chapter', (tester) async {
+    final catalog = await _openReader(tester, paidSecondChapter: true);
+    expect(find.byType(ReadingModeSwitcher), findsOneWidget);
+    expect(catalog.recordedViews, ['ch-1']);
+    expect(_page(tester), 1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.bracketRight);
+    await tester.pumpAndSettle();
+
+    expect(catalog.readRequests, ['ch-1', 'ch-2']);
+    expect(find.text('Đăng nhập để mở khóa Chương 2.'), findsOneWidget);
+    expect(find.byType(ReadingModeSwitcher), findsNothing);
+    expect(catalog.recordedViews, ['ch-1']);
+    expect(PreferencesService.getReadingHistoryFor('s1')?.chapterId, 'ch-1');
   });
 
   group('Reader keyboard shortcuts (giống trình đọc bản web)', () {

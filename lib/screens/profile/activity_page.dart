@@ -162,7 +162,7 @@ class ActivityPage extends ConsumerWidget {
                       if (i > 0) Divider(height: 1, color: ForgeColors.divider),
                       ListTile(
                         dense: true,
-                        onTap: () => openReaderGuarded(context, ref, h.seriesId, h.chapterId),
+                        onTap: () => context.push(readerPath(h.seriesId, h.chapterId)),
                         leading: const Icon(Icons.menu_book_rounded, color: ForgeColors.accent),
                         title: Text(
                           h.seriesTitle,

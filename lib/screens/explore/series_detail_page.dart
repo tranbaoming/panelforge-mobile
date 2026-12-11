@@ -155,8 +155,12 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
   }
 
   /// Mở một chương (thanh đáy "Đọc Ngay / Đọc Tiếp" hoặc chọn trong DS Chương).
-  /// Lazy Authentication: chưa đăng nhập → mở màn Đăng nhập; đăng nhập xong tiếp tục đúng chương này.
   Future<void> _onChapterTap(SeriesItem series, ChapterItem chapter, {VoidCallback? onUnlocked}) async {
+    final selectedEdition = _effectiveChapterLanguage(chapter);
+    if (!chapter.isLockedFor(selectedEdition)) {
+      context.push(readerPath(series.id, chapter.id, language: selectedEdition));
+      return;
+    }
     final wasLoggedIn = canReadChapters(ref.read(authStateProvider));
     if (!await ensureLoggedInForReading(context, ref, series: series)) return;
     if (!mounted) return;
@@ -188,7 +192,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
       }
     }
     if (!mounted) return;
-    context.push(readerPath(series.id, chapter.id));
+    context.push(readerPath(series.id, chapter.id, language: lang));
   }
 
   Future<void> _downloadChapter(SeriesItem series, ChapterItem chapter) async {

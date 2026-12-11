@@ -6,6 +6,7 @@ import 'package:panelforge/services/api_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../navigation/back_navigation.dart';
+import '../../navigation/read_guard.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../models/api_dtos.dart';
 import '../../models/comic_model.dart';
@@ -32,8 +33,9 @@ import '../../widgets/watermark_overlay.dart';
 class ComicReaderPage extends ConsumerStatefulWidget {
   final String seriesId;
   final String? chapterId;
+  final String? language;
 
-  const ComicReaderPage({super.key, required this.seriesId, this.chapterId});
+  const ComicReaderPage({super.key, required this.seriesId, this.chapterId, this.language});
 
   @override
   ConsumerState<ComicReaderPage> createState() => _ComicReaderPageState();
@@ -51,7 +53,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   /// Bản ngôn ngữ độc giả muốn đọc (lưu trong Preferences) và bản thực sự đang đọc của chương hiện tại
   /// (rơi về ngôn ngữ gốc của Series, rồi bản đầu tiên đã phát hành, nếu chương chưa phát hành bản đó).
   /// Mua theo từng ngôn ngữ.
-  String _preferredLanguage = PreferencesService.getContentLanguage();
+  late String _preferredLanguage = widget.language ?? PreferencesService.getContentLanguage();
   late String _activeLanguage = _preferredLanguage;
   String? _originalLanguage;
   List<ChapterLanguageOption> _chapterLanguages = const [];
@@ -470,6 +472,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   bool _isChapterUnlocked(ChapterItem chapter, [String? lang]) {
     final targetLang = lang ?? _activeLanguage;
     if (!chapter.isLockedFor(targetLang)) return true;
+    if (!ref.read(authStateProvider).isAuthenticated) return false;
     if (chapter.isServerUnlockedFor(targetLang)) return true;
     final unlockedSet = ref.watch(unlockedChaptersProvider);
     final editionKey = ChapterEntitlement.editionKey(chapter.id, targetLang);
@@ -479,6 +482,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
   }
 
   Future<LoadedComicPackage?> _tryLoadOffline(String chapterId) async {
+    // Gói đã tải có thể chứa chương trả phí của tài khoản trước.
+    if (!ref.read(authStateProvider).isAuthenticated) return null;
     if (!PreferencesService.isChapterDownloaded(chapterId)) return null;
     try {
       final package = await ref.read(cbzPackageServiceProvider).loadOfflinePackage(chapterId);
@@ -540,6 +545,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   Future<void> _loadData({String? chapterId, String? edition, int? page, SeriesItem? seriesHint}) async {
     _cancelAutoNext();
+    _heartbeat.finish();
     _retryLoad = () => _loadData(chapterId: chapterId, edition: edition, page: page, seriesHint: seriesHint);
     setState(() {
       _isLoading = true;
@@ -583,7 +589,13 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
       final package = localPackage ?? (requestedId == null ? await _tryLoadOffline(chId) : null);
       if (!mounted) return;
-      await _loadChapterContent(series, targetChapter, package: package, edition: edition, page: page);
+      await _loadChapterContent(
+        series,
+        targetChapter,
+        package: ref.read(authStateProvider).isAuthenticated ? package : null,
+        edition: edition ?? (chapterId == null ? widget.language : null),
+        page: page,
+      );
     } catch (e) {
       debugPrint('[ComicReader API Error] $e');
       if (mounted) {
@@ -695,6 +707,18 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         if (readDto.languages.isNotEmpty) languages = readDto.languages;
         activeLanguage = readDto.language;
         currentChapter = ChapterItem.fromPublicReadDto(readDto);
+        if (!mounted) return;
+        if (!readDto.isFree && !ref.read(authStateProvider).isAuthenticated) {
+          setState(() {
+            _series = series;
+            _currentChapter = currentChapter.copyWith(pages: const []);
+            _activeLanguage = activeLanguage;
+            _chapterLanguages = languages;
+            _lockedByServer = true;
+            _isLoading = false;
+          });
+          return;
+        }
         direction = readDto.readingDirection;
 
         // DEC-04: lấy Cookie headers từ CookieJar cho ảnh trang truyện (1 helper tập trung).
@@ -843,6 +867,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(authStateProvider.select((auth) => auth.isAuthenticated), (previous, signedIn) {
+      if (previous == true && !signedIn) {
+        _loadData(chapterId: _currentChapter?.id, edition: _activeLanguage, page: _currentPage);
+      }
+    });
     ref.watch(contentLanguagesProvider);
     if (_isLoading) {
       return Scaffold(
@@ -1776,6 +1805,42 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
   /// Màn hình Paywall khóa chương truyện giao diện Dark Obsidian
   Widget _buildPaywallView(SeriesItem series, ChapterItem currentChapter) {
+    if (!ref.watch(authStateProvider).isAuthenticated) {
+      return Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: AppColors.darkBg,
+        endDrawer: _buildTableOfContentsDrawer(series, currentChapter),
+        appBar: AppBar(
+          title: Text(series.title),
+          leading: BackButton(onPressed: () => context.popOrGo('/series/${widget.seriesId}')),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_rounded, color: AppColors.primary, size: 40),
+                const SizedBox(height: 16),
+                Text('Đăng nhập để mở khóa Chương ${currentChapter.numberLabel}.', textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () async {
+                    if (!await ensureLoggedInForReading(context, ref, series: series) || !mounted) return;
+                    await _loadData(chapterId: currentChapter.id, edition: _activeLanguage);
+                  },
+                  child: const Text('Đăng nhập'),
+                ),
+                TextButton(
+                  onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+                  child: const Text('Chọn chương khác'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final wallet = ref.watch(walletNotifierProvider).asData?.value;
     final cachedVnd = PreferencesService.getLocalBalanceVnd();
     final balanceVnd = wallet?.balanceVnd ?? cachedVnd;

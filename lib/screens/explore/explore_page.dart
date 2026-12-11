@@ -360,12 +360,12 @@ class _HeroBanner extends ConsumerWidget {
 }
 
 /// "Tiếp tục đọc" gọn: chỉ hiện khi lịch sử đọc có bộ còn trong catalog.
-class _ContinueReading extends ConsumerWidget {
+class _ContinueReading extends StatelessWidget {
   final List<SeriesItem> all;
   const _ContinueReading({required this.all});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     ReadingHistoryEntry? entry;
     SeriesItem? series;
     for (final h in PreferencesService.getReadingHistory()) {
@@ -389,7 +389,7 @@ class _ContinueReading extends ConsumerWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => openReaderGuarded(context, ref, s.id, e.chapterId, series: s),
+          onTap: () => context.push(readerPath(s.id, e.chapterId)),
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Row(
