@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/pf_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -86,32 +87,11 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
         context.go('/login');
       }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.darkSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.darkBorder),
-          ),
-          behavior: SnackBarBehavior.floating,
-          content: Row(
-            children: [
-              const Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  msg,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      showPfToast(context, msg, icon: Icons.info_outline_rounded);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi khi đăng xuất: $e')));
+      showPfToast(context, 'Lỗi khi đăng xuất: $e', icon: Icons.error_outline_rounded);
     }
   }
 
@@ -125,21 +105,11 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
       if (!mounted) return;
       setState(() => _isLoading = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.darkSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.mint),
-          ),
-          behavior: SnackBarBehavior.floating,
-          content: Text(msg, style: const TextStyle(color: Colors.white)),
-        ),
-      );
+      showPfToast(context, msg);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Không thể xóa thiết bị: $e')));
+      showPfToast(context, 'Không thể xóa thiết bị: $e', icon: Icons.error_outline_rounded);
     }
   }
 
@@ -618,12 +588,7 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
 
                         if (context.mounted) {
                           Navigator.of(ctx).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: AppColors.darkSurface,
-                              content: Text(msg, style: const TextStyle(color: AppColors.mint)),
-                            ),
-                          );
+                          showPfToast(context, msg);
                         }
                       } catch (e) {
                         setDialogState(() {

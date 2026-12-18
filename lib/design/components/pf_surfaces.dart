@@ -255,9 +255,9 @@ class PfStatusStrip extends StatelessWidget {
     final c = context.pf;
     final (bg, fg) = switch (tone) {
       PfTone.info => (c.primaryContainer, c.onPrimaryContainer),
-      PfTone.success => (PfColors.successContainer, PfColors.success),
-      PfTone.warning => (PfColors.warningContainer, PfColors.warning),
-      PfTone.error => (PfColors.errorContainer, PfColors.error),
+      PfTone.success => (context.pf.successBg, context.pf.successFg),
+      PfTone.warning => (context.pf.warningBg, context.pf.warningFg),
+      PfTone.error => (context.pf.errorBg, context.pf.errorFg),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.md),

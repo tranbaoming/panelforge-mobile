@@ -106,13 +106,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         setState(() => _isPrivacyShieldActive = event.isCaptured);
       } else if (event.type == 'screenshotTaken') {
         setState(() => _isPrivacyShieldActive = true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('🔒 Bảo mật: Không được phép chụp màn hình nội dung bản quyền PanelForge.'),
-            backgroundColor: AppColors.rose,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showPfToast(context, 'Không hỗ trợ chụp hoặc quay màn hình khi đọc truyện.', icon: Icons.lock_rounded);
       }
     });
     final savedTheme = ReaderThemeMode.values.where((t) => t.name == _seriesSettings.theme).firstOrNull;
@@ -203,13 +197,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.printScreen) {
       if (mounted) {
         setState(() => _isPrivacyShieldActive = true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('🔒 Bảo mật: Không được phép chụp màn hình nội dung bản quyền PanelForge.'),
-            backgroundColor: AppColors.rose,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        showPfToast(context, 'Không hỗ trợ chụp hoặc quay màn hình khi đọc truyện.', icon: Icons.lock_rounded);
       }
       return true;
     }
@@ -357,28 +345,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       _showHud = false;
     });
     ScreenSecurityService.lockOrientation(MediaQuery.of(context).orientation);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: AppColors.darkSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.primary, width: 1.2),
-        ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-        content: Row(
-          children: [
-            const Icon(Icons.lock_rounded, color: AppColors.primary, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Đã khóa màn hình: Chống bấm nhầm & cố định xoay. Nhấn giữ 2s nút khóa góc dưới để mở lại.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
+    showPfToast(
+      context,
+      'Đã khóa màn hình: Chống bấm nhầm & cố định xoay. Nhấn giữ 2s nút khóa góc dưới để mở lại.',
+      icon: Icons.lock_rounded,
     );
   }
 
@@ -388,29 +358,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       _showHud = true;
     });
     ScreenSecurityService.unlockOrientation();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: AppColors.darkSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.mint, width: 1.2),
-        ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-        content: Row(
-          children: [
-            const Icon(Icons.lock_open_rounded, color: AppColors.mint, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Đã mở khóa thao tác màn hình.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    showPfToast(context, 'Đã mở khóa thao tác màn hình.', icon: Icons.lock_open_rounded);
   }
 
   /// Cùng quy tắc với SeriesDetailPage: Backend `isLocked`/`isUnlocked` + quyền sở hữu theo ấn bản ngôn ngữ.
@@ -739,39 +687,10 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             if (!mounted) return;
             final consumeResult = await ref.read(walletNotifierProvider.notifier).consumeChapterView(currentChapter.id);
             if (consumeResult.message != null && mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  backgroundColor: AppColors.darkSurface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(
-                      color: consumeResult.remainingViews == 0 ? AppColors.rose : AppColors.primary,
-                      width: 1,
-                    ),
-                  ),
-                  behavior: SnackBarBehavior.floating,
-                  duration: const Duration(seconds: 3),
-                  content: Row(
-                    children: [
-                      Icon(
-                        consumeResult.remainingViews == 0 ? Icons.lock_clock_rounded : Icons.visibility_rounded,
-                        color: consumeResult.remainingViews == 0 ? AppColors.rose : AppColors.primary,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          consumeResult.message!,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              showPfToast(
+                context,
+                consumeResult.message!,
+                icon: consumeResult.remainingViews == 0 ? Icons.lock_clock_rounded : Icons.visibility_rounded,
               );
             }
           });

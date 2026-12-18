@@ -32,7 +32,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
         children: [
           if (isOffline)
             ColoredBox(
-              color: PfColors.warningContainer,
+              color: context.pf.warningBg,
               child: SafeArea(
                 bottom: false,
                 child: PfOfflineBanner(actionLabel: 'Truyện đã tải', onAction: () => context.push('/downloads')),

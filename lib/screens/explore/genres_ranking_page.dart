@@ -276,13 +276,13 @@ class _RankBadge extends StatelessWidget {
       height: 32,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: top ? PfColors.warningContainer : c.surfaceContainerLow,
+        color: top ? context.pf.warningBg : c.surfaceContainerLow,
         borderRadius: BorderRadius.circular(PfRadius.tile),
       ),
       child: Text(
         '$rank',
         style: PfText.titleMd
-            .copyWith(color: top ? PfColors.warning : c.onSurface)
+            .copyWith(color: top ? context.pf.warningFg : c.onSurface)
             .copyWith(fontFeatures: PfText.tabular),
       ),
     );
@@ -302,7 +302,7 @@ class _MovementLabel extends StatelessWidget {
       MovementState.up => Text(
         '▲ ${movement.delta ?? ''}',
         semanticsLabel: 'Lên ${movement.delta ?? ''} hạng',
-        style: style.copyWith(color: PfColors.success),
+        style: style.copyWith(color: context.pf.successFg),
       ),
       MovementState.down => Text(
         '▼ ${(movement.delta ?? 0).abs()}',

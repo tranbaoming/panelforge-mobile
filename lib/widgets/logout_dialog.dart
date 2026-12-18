@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/pf_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -21,20 +22,13 @@ Future<void> showLogoutConfirmDialog(BuildContext context, WidgetRef ref) async 
           const SizedBox(width: 8),
           Text(
             'Xác nhận đăng xuất',
-            style: GoogleFonts.newsreader(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
+            style: GoogleFonts.newsreader(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
           ),
         ],
       ),
       content: Text(
         'Bạn có chắc chắn muốn đăng xuất khỏi PanelForge và quay lại màn hình Đăng nhập?',
-        style: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          color: AppColors.darkTextSecondary,
-        ),
+        style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary),
       ),
       actions: [
         TextButton(
@@ -61,21 +55,7 @@ Future<void> showLogoutConfirmDialog(BuildContext context, WidgetRef ref) async 
     ref.read(authStateProvider.notifier).setUnauthenticated();
     if (context.mounted) {
       context.go('/login');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.darkSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.darkBorder),
-          ),
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            'Bạn đã đăng xuất khỏi PanelForge',
-            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 13),
-          ),
-        ),
-      );
+      showPfToast(context, 'Bạn đã đăng xuất khỏi PanelForge');
     }
   }
 }
-

@@ -98,22 +98,23 @@ void showPfToast(BuildContext context, String message, {IconData? icon, String? 
   if (messenger == null) return;
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 3),
-        content: Row(
-          children: [
-            Icon(icon ?? Icons.check_circle_rounded, size: 20, color: Colors.white),
-            const SizedBox(width: PfSpace.sm),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        action: actionLabel == null
-            ? null
-            : SnackBarAction(label: actionLabel, textColor: const Color(0xFFB5C4FF), onPressed: onAction ?? () {}),
-      ),
-    );
+    ..showSnackBar(pfToastSnackBar(message, icon: icon, actionLabel: actionLabel, onAction: onAction));
 }
+
+/// SnackBar kiểu toast M15-D, cho nơi đã giữ sẵn `ScaffoldMessenger` (vd. sau khi đóng sheet).
+SnackBar pfToastSnackBar(String message, {IconData? icon, String? actionLabel, VoidCallback? onAction}) => SnackBar(
+  duration: const Duration(seconds: 3),
+  content: Row(
+    children: [
+      Icon(icon ?? Icons.check_circle_rounded, size: 20, color: Colors.white),
+      const SizedBox(width: PfSpace.sm),
+      Expanded(child: Text(message)),
+    ],
+  ),
+  action: actionLabel == null
+      ? null
+      : SnackBarAction(label: actionLabel, textColor: const Color(0xFFB5C4FF), onPressed: onAction ?? () {}),
+);
 
 /// Khối xương (skeleton) nhấp nháy nhẹ.
 class PfSkeleton extends StatefulWidget {
@@ -190,6 +191,48 @@ class PfCoverGridSkeleton extends StatelessWidget {
   }
 }
 
+/// Skeleton danh sách hàng (bìa nhỏ + 2 dòng chữ) cho các màn dạng list (M15-B).
+class PfListSkeleton extends StatelessWidget {
+  const PfListSkeleton({super.key, this.count = 5, this.leadingSize = 48});
+
+  final int count;
+  final double leadingSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Đang tải',
+      child: Padding(
+        padding: const EdgeInsets.all(PfSpace.screenMargin),
+        child: Column(
+          children: [
+            for (var i = 0; i < count; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: PfSpace.md),
+                child: Row(
+                  children: [
+                    PfSkeleton(width: leadingSize, height: leadingSize),
+                    const SizedBox(width: PfSpace.md),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          PfSkeleton(height: 14),
+                          SizedBox(height: PfSpace.sm),
+                          PfSkeleton(height: 12, width: 120),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Thẻ lỗi / trống: icon tròn, tiêu đề, mô tả, nút hành động (M15-C).
 class PfMessageCard extends StatelessWidget {
   const PfMessageCard({
@@ -223,9 +266,9 @@ class PfMessageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.pf;
     final (bg, fg) = switch (tone) {
-      PfTone.error => (PfColors.errorContainer, PfColors.error),
-      PfTone.warning => (PfColors.warningContainer, PfColors.warning),
-      PfTone.success => (PfColors.successContainer, PfColors.success),
+      PfTone.error => (context.pf.errorBg, context.pf.errorFg),
+      PfTone.warning => (context.pf.warningBg, context.pf.warningFg),
+      PfTone.success => (context.pf.successBg, context.pf.successFg),
       PfTone.info => (c.primaryContainer, c.primary),
     };
     return PfCard(
@@ -282,20 +325,20 @@ class PfOfflineBanner extends StatelessWidget {
       liveRegion: true,
       child: Container(
         width: double.infinity,
-        color: PfColors.warningContainer,
+        color: context.pf.warningBg,
         padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin, vertical: PfSpace.sm),
         child: Row(
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 18, color: PfColors.warning),
+            Icon(Icons.cloud_off_rounded, size: 18, color: context.pf.warningFg),
             const SizedBox(width: PfSpace.sm),
             Expanded(
-              child: Text(message, style: PfText.labelMd.copyWith(color: PfColors.warning)),
+              child: Text(message, style: PfText.labelMd.copyWith(color: context.pf.warningFg)),
             ),
             if (actionLabel != null && onAction != null)
               TextButton(
                 onPressed: onAction,
                 style: TextButton.styleFrom(
-                  foregroundColor: PfColors.warning,
+                  foregroundColor: context.pf.warningFg,
                   textStyle: PfText.bodySm,
                   minimumSize: const Size(44, 36),
                   padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm),

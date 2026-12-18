@@ -69,6 +69,14 @@ class PfColors extends ThemeExtension<PfColors> {
 
   bool get isDark => brightness == Brightness.dark;
 
+  // ── Màu trạng thái theo chế độ (M16): chữ/biểu tượng sáng hơn và nền trầm hơn ở chế độ tối ──
+  Color get successFg => isDark ? const Color(0xFF4ADE80) : success;
+  Color get successBg => isDark ? const Color(0xFF12291B) : successContainer;
+  Color get warningFg => isDark ? const Color(0xFFFBBF24) : warning;
+  Color get warningBg => isDark ? const Color(0xFF2E2410) : warningContainer;
+  Color get errorFg => isDark ? const Color(0xFFFB7185) : error;
+  Color get errorBg => isDark ? const Color(0xFF2E1219) : errorContainer;
+
   LinearGradient get stageGradient =>
       LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [stageStart, stageEnd]);
 

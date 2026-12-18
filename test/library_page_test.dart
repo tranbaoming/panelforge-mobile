@@ -42,9 +42,9 @@ class _FakeCbz extends CbzPackageService {
 
 /// Dùng cho ảnh chụp cục bộ (test/_shots).
 Future<void> m7SeedForShots() => _seed();
-Future<void> m7PumpForShots(WidgetTester tester) => _pump(tester);
+Future<void> m7PumpForShots(WidgetTester tester, {ThemeData? theme}) => _pump(tester, theme: theme);
 
-Future<_FakeCbz> _pump(WidgetTester tester) async {
+Future<_FakeCbz> _pump(WidgetTester tester, {ThemeData? theme}) async {
   final cbz = _FakeCbz();
   final router = GoRouter(
     routes: [
@@ -63,7 +63,7 @@ Future<_FakeCbz> _pump(WidgetTester tester) async {
         ),
         cbzPackageServiceProvider.overrideWithValue(cbz),
       ],
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(theme: theme, routerConfig: router),
     ),
   );
   await tester.pumpAndSettle();

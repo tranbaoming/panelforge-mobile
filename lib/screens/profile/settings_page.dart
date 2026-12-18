@@ -280,7 +280,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Huỷ')),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(confirmLabel, style: const TextStyle(color: PfColors.error)),
+          child: Text(confirmLabel, style: TextStyle(color: context.pf.errorFg)),
         ),
       ],
     ),

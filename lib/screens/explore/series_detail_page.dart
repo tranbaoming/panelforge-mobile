@@ -737,7 +737,7 @@ class _EpisodeRow extends ConsumerWidget {
         semantics: 'Khóa, giá ${PfFormat.vnd(chapter.priceVndFor(language))}',
       );
     } else if (locked && unlocked) {
-      trailing = const _StatusText(icon: Icons.check_rounded, text: 'Đã mua', color: PfColors.success);
+      trailing = _StatusText(icon: Icons.check_rounded, text: 'Đã mua', color: context.pf.successFg);
     }
 
     Widget? download;
@@ -749,9 +749,9 @@ class _EpisodeRow extends ConsumerWidget {
               child: CircularProgressIndicator(value: progress > 0 ? progress : null, strokeWidth: 2),
             )
           : downloaded
-          ? const Tooltip(
+          ? Tooltip(
               message: 'Đã lưu offline',
-              child: Icon(Icons.offline_pin_rounded, size: 20, color: PfColors.success),
+              child: Icon(Icons.offline_pin_rounded, size: 20, color: context.pf.successFg),
             )
           : IconButton(
               tooltip: 'Tải để đọc offline',

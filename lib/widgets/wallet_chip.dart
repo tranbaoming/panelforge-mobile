@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../design/pf_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/api_dtos.dart';
 import '../navigation/read_guard.dart';
 import '../providers/api_providers.dart';
@@ -34,20 +34,7 @@ class WalletChip extends ConsumerWidget {
       onTap: () {
         final authState = ref.read(authStateProvider);
         if (!authState.isAuthenticated) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: AppColors.darkSurface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: const BorderSide(color: AppColors.primary),
-              ),
-              behavior: SnackBarBehavior.floating,
-              content: Text(
-                'Vui lòng đăng nhập tài khoản Độc giả để nạp và quản lý Ví tiền.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: Colors.white),
-              ),
-            ),
-          );
+          showPfToast(context, 'Vui lòng đăng nhập tài khoản Độc giả để nạp và quản lý Ví tiền.');
           openLoginForCurrentRoute(context);
         } else {
           WalletTopupDialog.show(context);

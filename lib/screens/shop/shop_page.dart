@@ -253,7 +253,7 @@ class _TxRow extends StatelessWidget {
             Text(
               PfFormat.vnd(tx.amountVnd, signed: true),
               style: PfText.bodySm.copyWith(
-                color: positive ? PfColors.success : c.onSurface,
+                color: positive ? context.pf.successFg : c.onSurface,
                 fontWeight: FontWeight.w700,
                 fontFeatures: PfText.tabular,
               ),

@@ -4,10 +4,10 @@ import '../../widgets/motion.dart';
 
 class AppColors {
   // Brand / Accent
-  static const Color primary = Color(0xFFF97316); // Tangerine Citrus
-  static const Color primaryLight = Color(0xFFFF8C38);
-  static const Color primaryDark = Color(0xFFEA580C);
-  static const Color primarySubtle = Color(0x26F97316); // 15% opacity
+  static const Color primary = Color(0xFF255CEB); // = PfColors.accent (redesign)
+  static const Color primaryLight = Color(0xFF5B85F0);
+  static const Color primaryDark = Color(0xFF1B47BD);
+  static const Color primarySubtle = Color(0x26255CEB); // 15% opacity
 
   // Light Theme (Paper Vellum)
   static const Color lightBg = Color(0xFFFCF9F2);
@@ -38,7 +38,7 @@ class AppColors {
   static const Color gold = Color(0xFFFBBF24);
 
   // Huy hiệu trạng thái
-  static const Color badgeNewText = Color(0xFFFB923C); // chữ trên nền cam trong suốt [primarySubtle]
+  static const Color badgeNewText = Color(0xFF255CEB); // chữ trên nền cam trong suốt [primarySubtle]
   static const Color badgeUp = Color(0xFF0EA5E9); // UP: xanh da trời
   static const Color badgeSale = Color(0xFFF43F5E); // SALE: hồng đỏ
 }
@@ -319,37 +319,39 @@ class ForgeColors {
   static bool get isDark => _dark;
   static void apply(Brightness brightness) => _dark = brightness == Brightness.dark;
 
-  static const masthead = Color(0xFF302029);
-  static const onMasthead = Color(0xFFFFF7F1);
-  static const action = Color(0xFFB83808);
-  static Color get actionText => _dark ? accentText : action;
-  static Color get bg => _dark ? const Color(0xFF1D171A) : const Color(0xFFFAF5EF);
-  static Color get surface => _dark ? const Color(0xFF2D2327) : const Color(0xFFFFFCF8);
+  // Bảng màu cũ ánh xạ sang token của redesign (lib/design/pf_tokens.dart) để widget chưa viết lại
+  // vẫn đúng màu ở cả chế độ sáng và tối (TASK-40.18).
+  static const masthead = Color(0xFF141518);
+  static const onMasthead = Color(0xFFFFFFFF);
+  static const action = Color(0xFF255CEB);
+  static Color get actionText => action;
+  static Color get bg => _dark ? const Color(0xFF111214) : const Color(0xFFF2F1EE);
+  static Color get surface => _dark ? const Color(0xFF1C1D22) : const Color(0xFFFFFFFF);
   static Color get card => surface;
   static Color get tile => surface;
   static Color get navBar => bg;
   static Color get bottomBar => bg;
-  static Color get chip => _dark ? const Color(0xFF382B30) : const Color(0xFFF2E6DB);
-  static Color get divider => _dark ? const Color(0xFF44363B) : const Color(0xFFE5D9CE);
+  static Color get chip => _dark ? const Color(0xFF16171B) : const Color(0xFFF7F6F3);
+  static Color get divider => _dark ? const Color(0xFF2A2B31) : const Color(0xFFE6E3DE);
   static Color get border => divider;
-  static Color get searchBorder => _dark ? const Color(0xFF69575D) : const Color(0xFFAA9B91);
-  static Color get text => _dark ? onMasthead : const Color(0xFF25191C);
-  static Color get textSoft => _dark ? const Color(0xFFDCCDD0) : const Color(0xFF675852);
+  static Color get searchBorder => _dark ? const Color(0xFF3A3B42) : const Color(0xFFD6D3CD);
+  static Color get text => _dark ? const Color(0xFFF3F2EF) : const Color(0xFF18181B);
+  static Color get textSoft => _dark ? const Color(0xFFD6D3CD) : const Color(0xFF3B3A38);
 
-  /// Cam cháy — chỉ dùng cho hành động chính (nút Đọc, nút giá nạp, tab đang mở).
-  static const Color accent = Color(0xFFF97316);
-  static const Color accentSoft = Color(0x26F97316);
-  static const Color accentText = Color(0xFFFB923C);
+  /// Màu nhấn (= PfColors.accent) — chỉ dùng cho hành động chính.
+  static const Color accent = Color(0xFF255CEB);
+  static const Color accentSoft = Color(0x26255CEB);
+  static const Color accentText = Color(0xFF5B85F0);
 
   /// Vàng hổ phách — tiền tệ Ví, thanh số chương / giá mở khóa.
-  static const Color gold = Color(0xFFFBBF24);
+  static const Color gold = Color(0xFFF59E0B);
   static const Color up = Color(0xFF0EA5E9);
   static const Color sale = Color(0xFFF43F5E);
   static const Color hot = Color(0xFFFF3D1F);
-  static const Color muted = Color(0xFF9CA3AF);
+  static const Color muted = Color(0xFF8C8984);
   static const Color blue = Color(0xFF2B95FF);
-  static const Color green = Color(0xFF22C55E);
-  static const Color danger = Color(0xFFEF4444);
+  static const Color green = Color(0xFF15803D);
+  static const Color danger = Color(0xFFBE123C);
 }
 
 /// Kiểu chữ số canh cột (giá, số dư, số chương, lượt đọc) — `FontFeature.tabularFigures()` giữ các chữ số

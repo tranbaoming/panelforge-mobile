@@ -191,9 +191,9 @@ class _OrderRow extends StatelessWidget {
     final c = context.pf;
     final t = order.createdAt.toLocal();
     final (Color statusColor, bool credited) = switch (order.status) {
-      WalletOrderStatus.approved => (PfColors.success, true),
-      WalletOrderStatus.pending => (PfColors.warning, false),
-      WalletOrderStatus.rejected => (PfColors.error, false),
+      WalletOrderStatus.approved => (context.pf.successFg, true),
+      WalletOrderStatus.pending => (context.pf.warningFg, false),
+      WalletOrderStatus.rejected => (context.pf.errorFg, false),
       WalletOrderStatus.expired => (c.onSurfaceMeta, false),
     };
     return InkWell(
@@ -220,7 +220,7 @@ class _OrderRow extends StatelessWidget {
                     style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
                   ),
                   if (order.status == WalletOrderStatus.rejected && (order.rejectionReason?.isNotEmpty ?? false))
-                    Text(order.rejectionReason!, style: PfText.labelMd.copyWith(color: PfColors.error)),
+                    Text(order.rejectionReason!, style: PfText.labelMd.copyWith(color: context.pf.errorFg)),
                 ],
               ),
             ),
@@ -230,7 +230,7 @@ class _OrderRow extends StatelessWidget {
                 Text(
                   credited ? PfFormat.vnd(order.amountVnd, signed: true) : PfFormat.vnd(order.amountVnd),
                   style: PfText.bodySm.copyWith(
-                    color: credited ? PfColors.success : c.onSurface,
+                    color: credited ? context.pf.successFg : c.onSurface,
                     fontWeight: FontWeight.w700,
                     fontFeatures: PfText.tabular,
                   ),

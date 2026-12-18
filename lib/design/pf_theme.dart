@@ -20,10 +20,10 @@ abstract final class PfTheme {
       onSecondary: Colors.white,
       tertiary: PfColors.star,
       onTertiary: Colors.black,
-      error: PfColors.error,
+      error: c.errorFg,
       onError: Colors.white,
-      errorContainer: PfColors.errorContainer,
-      onErrorContainer: PfColors.error,
+      errorContainer: c.errorBg,
+      onErrorContainer: c.errorFg,
       surface: c.surface,
       onSurface: c.onSurface,
       onSurfaceVariant: c.onSurfaceMeta,
@@ -147,9 +147,9 @@ abstract final class PfTheme {
           borderRadius: PfRadius.tileAll,
           borderSide: BorderSide(color: c.primary, width: 2),
         ),
-        errorBorder: const OutlineInputBorder(
+        errorBorder: OutlineInputBorder(
           borderRadius: PfRadius.tileAll,
-          borderSide: BorderSide(color: PfColors.error),
+          borderSide: BorderSide(color: c.errorFg),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(

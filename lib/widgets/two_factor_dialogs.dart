@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../design/pf_ui.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
@@ -18,9 +19,7 @@ Future<void> showTwoFactorSetupSheet(BuildContext context, WidgetRef ref) {
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: ForgeColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (ctx) => const _TwoFactorSetupSheet(),
   );
 }
@@ -117,12 +116,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
       final message = await ref.read(authStateProvider.notifier).confirmTwoFactorSetup(code);
       if (!mounted) return;
       navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      messenger.showSnackBar(pfToastSnackBar(message));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -147,10 +141,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: ForgeColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+                decoration: BoxDecoration(color: ForgeColors.border, borderRadius: BorderRadius.circular(2)),
               ),
             ),
             const SizedBox(height: 16),
@@ -193,10 +184,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Đóng'),
-                    ),
+                    child: OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Đóng')),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -234,7 +222,11 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
               const SizedBox(height: 14),
               Text(
                 'Hoặc nhập khóa thủ công:',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: ForgeColors.muted),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: ForgeColors.muted,
+                ),
               ),
               const SizedBox(height: 6),
               Container(
@@ -294,10 +286,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
                 style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft, height: 1.4),
               ),
               const SizedBox(height: 10),
-              if (_submitError != null) ...[
-                _ErrorBanner(_submitError!),
-                const SizedBox(height: 10),
-              ],
+              if (_submitError != null) ...[_ErrorBanner(_submitError!), const SizedBox(height: 10)],
               TextField(
                 key: const ValueKey('2fa-setup-code'),
                 controller: _codeController,
@@ -308,8 +297,11 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _confirmSetup(),
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: ForgeText.tabular(fontSize: 22, fontWeight: FontWeight.w800, color: ForgeColors.text)
-                    .copyWith(letterSpacing: 6),
+                style: ForgeText.tabular(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: ForgeColors.text,
+                ).copyWith(letterSpacing: 6),
                 decoration: InputDecoration(
                   hintText: '000000',
                   counterText: '',
@@ -404,18 +396,10 @@ class _DisableTwoFactorDialogState extends ConsumerState<_DisableTwoFactorDialog
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     try {
-      final message = await ref.read(authStateProvider.notifier).disableTwoFactor(
-            code,
-            _passwordController.text,
-          );
+      final message = await ref.read(authStateProvider.notifier).disableTwoFactor(code, _passwordController.text);
       if (!mounted) return;
       navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      messenger.showSnackBar(pfToastSnackBar(message));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -440,11 +424,7 @@ class _DisableTwoFactorDialogState extends ConsumerState<_DisableTwoFactorDialog
           Expanded(
             child: Text(
               'Tắt xác thực 2 bước (2FA)',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: ForgeColors.text,
-              ),
+              style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: ForgeColors.text),
             ),
           ),
         ],
@@ -459,10 +439,7 @@ class _DisableTwoFactorDialogState extends ConsumerState<_DisableTwoFactorDialog
               style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.muted, height: 1.45),
             ),
             const SizedBox(height: 14),
-            if (_error != null) ...[
-              _ErrorBanner(_error!),
-              const SizedBox(height: 10),
-            ],
+            if (_error != null) ...[_ErrorBanner(_error!), const SizedBox(height: 10)],
             TextField(
               key: const ValueKey('2fa-disable-code'),
               controller: _codeController,
@@ -508,10 +485,7 @@ class _DisableTwoFactorDialogState extends ConsumerState<_DisableTwoFactorDialog
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Huỷ'),
-        ),
+        TextButton(onPressed: _submitting ? null : () => Navigator.of(context).pop(), child: const Text('Huỷ')),
         FilledButton(
           key: const ValueKey('2fa-disable-confirm'),
           onPressed: _submitting ? null : _submit,
@@ -546,10 +520,7 @@ class _ErrorBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: ForgeColors.danger.withValues(alpha: 0.4)),
       ),
-      child: Text(
-        message,
-        style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.danger, height: 1.35),
-      ),
+      child: Text(message, style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.danger, height: 1.35)),
     );
   }
 }

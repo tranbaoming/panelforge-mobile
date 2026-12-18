@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -19,28 +18,8 @@ import '../services/api_client.dart';
 import '../services/vietqr_payload.dart';
 import '../theme/app_theme.dart';
 
-SnackBar _paymentSnackBar(String message, {required IconData icon, required Color color}) {
-  return SnackBar(
-    behavior: SnackBarBehavior.floating,
-    backgroundColor: AppColors.darkSurface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: color),
-    ),
-    content: Row(
-      children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            message,
-            style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
-          ),
-        ),
-      ],
-    ),
-  );
-}
+SnackBar _paymentSnackBar(String message, {required IconData icon, required Color color}) =>
+    pfToastSnackBar(message, icon: icon);
 
 /// SnackBar yêu cầu đăng nhập khi Guest bấm mua chương / nạp Ví.
 void showLoginRequiredSnackBar(BuildContext context, String message) {
@@ -374,19 +353,19 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
     return Container(
       key: const ValueKey('vietqr-status'),
       padding: const EdgeInsets.all(PfSpace.md),
-      decoration: BoxDecoration(color: PfColors.warningContainer, borderRadius: PfRadius.tileAll),
+      decoration: BoxDecoration(color: context.pf.warningBg, borderRadius: PfRadius.tileAll),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.hourglass_top_rounded, size: 18, color: PfColors.warning),
+              Icon(Icons.hourglass_top_rounded, size: 18, color: context.pf.warningFg),
               const SizedBox(width: PfSpace.sm),
               Expanded(
                 child: Text(
                   timedOut ? 'Đang chờ thanh toán · đã quá 15 phút' : 'Đang chờ thanh toán · còn $countdown',
                   style: PfText.bodySm.copyWith(
-                    color: PfColors.warning,
+                    color: context.pf.warningFg,
                     fontWeight: FontWeight.w700,
                     fontFeatures: PfText.tabular,
                   ),
@@ -399,11 +378,11 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
             timedOut
                 ? 'Nếu bạn đã chuyển khoản, tiền vẫn được cộng khi khớp nội dung. Chưa chuyển thì hãy tạo đơn mới.'
                 : 'Ghi đúng nội dung để hệ thống tự cộng tiền. Nếu chưa khớp, Admin sẽ duyệt tay.',
-            style: PfText.labelMd.copyWith(color: PfColors.warning),
+            style: PfText.labelMd.copyWith(color: context.pf.warningFg),
           ),
           if (_connectionIssue) ...[
             const SizedBox(height: PfSpace.xs),
-            Text('Mất kết nối tới máy chủ, đang thử lại...', style: PfText.labelMd.copyWith(color: PfColors.error)),
+            Text('Mất kết nối tới máy chủ, đang thử lại...', style: PfText.labelMd.copyWith(color: context.pf.errorFg)),
           ],
         ],
       ),

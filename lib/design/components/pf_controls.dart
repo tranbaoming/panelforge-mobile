@@ -355,7 +355,7 @@ class PfSettingsRow extends StatelessWidget {
                     Text(
                       title,
                       style: PfText.bodyMd.copyWith(
-                        color: destructive ? PfColors.error : c.onSurface,
+                        color: destructive ? context.pf.errorFg : c.onSurface,
                         fontWeight: destructive ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),

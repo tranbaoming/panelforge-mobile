@@ -435,20 +435,20 @@ class _PendingOrderCard extends StatelessWidget {
     return Container(
       key: const ValueKey('topup-pending-order'),
       padding: const EdgeInsets.all(PfSpace.md),
-      decoration: BoxDecoration(color: PfColors.warningContainer, borderRadius: PfRadius.tileAll),
+      decoration: BoxDecoration(color: context.pf.warningBg, borderRadius: PfRadius.tileAll),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Icon(Icons.hourglass_top_rounded, size: 18, color: PfColors.warning),
+              Icon(Icons.hourglass_top_rounded, size: 18, color: context.pf.warningFg),
               const SizedBox(width: PfSpace.sm),
               Expanded(
                 child: Text(
                   'Đơn nạp ${formatVnd(order.amountVnd)} đang chờ thanh toán'
                   '${countdown == null ? '' : ' · còn $countdown'}',
                   style: PfText.bodySm.copyWith(
-                    color: PfColors.warning,
+                    color: context.pf.warningFg,
                     fontWeight: FontWeight.w700,
                     fontFeatures: PfText.tabular,
                   ),

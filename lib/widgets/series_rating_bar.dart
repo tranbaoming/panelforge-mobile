@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/pf_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/comic_model.dart';
@@ -54,8 +55,10 @@ class _SeriesRatingBarState extends ConsumerState<SeriesRatingBar> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is ApiException ? e.message : 'Không gửi được đánh giá. Vui lòng thử lại.')),
+      showPfToast(
+        context,
+        e is ApiException ? e.message : 'Không gửi được đánh giá. Vui lòng thử lại.',
+        icon: Icons.error_outline_rounded,
       );
     } finally {
       if (mounted) setState(() => _saving = false);

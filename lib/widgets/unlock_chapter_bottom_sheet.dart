@@ -204,28 +204,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     widget.onUnlocked();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.darkSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.mint),
-        ),
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_rounded, color: AppColors.mint, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    messenger.showSnackBar(pfToastSnackBar(message, icon: Icons.check_circle_rounded));
     final alreadyOnReader =
         router != null &&
         widget.series != null &&

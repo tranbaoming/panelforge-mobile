@@ -77,8 +77,10 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is ApiException ? e.message : 'Không gửi được đánh giá. Vui lòng thử lại.')),
+      showPfToast(
+        context,
+        e is ApiException ? e.message : 'Không gửi được đánh giá. Vui lòng thử lại.',
+        icon: Icons.error_outline_rounded,
       );
     } finally {
       if (mounted) setState(() => _saving = false);

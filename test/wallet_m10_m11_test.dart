@@ -127,7 +127,7 @@ class _Api extends MonetizationService {
       TransactionStatusDto(orderCode: orderCode, status: 'Pending', isCompleted: false, amountVnd: 100000);
 }
 
-Widget _host(Widget page, MonetizationService api, {List<String>? pushed}) {
+Widget _host(Widget page, MonetizationService api, {List<String>? pushed, ThemeData? theme}) {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => page),
@@ -146,7 +146,7 @@ Widget _host(Widget page, MonetizationService api, {List<String>? pushed}) {
   );
   return ProviderScope(
     overrides: [authStateProvider.overrideWith(_ReaderAuth.new), monetizationServiceProvider.overrideWithValue(api)],
-    child: MaterialApp.router(routerConfig: router),
+    child: MaterialApp.router(theme: theme, routerConfig: router),
   );
 }
 
@@ -225,4 +225,4 @@ void main() {
 }
 
 /// Host cho ảnh chụp cục bộ (test/_shots).
-Widget m10m11ShotHost(Widget page) => _host(page, _Api());
+Widget m10m11ShotHost(Widget page, {ThemeData? theme}) => _host(page, _Api(), theme: theme);

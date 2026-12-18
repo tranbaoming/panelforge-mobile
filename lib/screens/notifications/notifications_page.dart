@@ -193,7 +193,7 @@ class _NoticeTile extends StatelessWidget {
       NoticeCategory.newEpisode => (Icons.menu_book_rounded, PfColors.accent),
       NoticeCategory.transaction => (
         Icons.payments_outlined,
-        notice.order?.status == WalletOrderStatus.rejected ? PfColors.error : PfColors.success,
+        notice.order?.status == WalletOrderStatus.rejected ? context.pf.errorFg : context.pf.successFg,
       ),
       NoticeCategory.system => (Icons.campaign_outlined, c.onSurfaceMeta),
     };

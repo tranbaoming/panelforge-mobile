@@ -143,7 +143,7 @@ Widget _removeButton(String title, VoidCallback onPressed, {Key? key}) => Builde
   builder: (context) => IconButton(
     key: key,
     tooltip: 'Xóa $title',
-    icon: const Icon(Icons.remove_circle_rounded, color: PfColors.error),
+    icon: Icon(Icons.remove_circle_rounded, color: context.pf.errorFg),
     onPressed: onPressed,
   ),
 );
@@ -291,7 +291,7 @@ class _PurchasedList extends ConsumerWidget {
     return ref
         .watch(purchasedEpisodesProvider)
         .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const PfListSkeleton(),
           error: (_, _) => _Empty(
             'Không tải được danh sách đã mua.',
             action: PfLinkButton(label: 'Thử lại', onPressed: () => ref.invalidate(purchasedEpisodesProvider)),
