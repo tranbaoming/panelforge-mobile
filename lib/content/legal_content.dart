@@ -331,5 +331,10 @@ final _faqGooglePlay = _replaceSections(faqDocument, {
 
 /// Văn bản theo nền tảng: [googlePlayBilling] = true (Android) dùng bản thanh toán Google Play, không nhắc VietQR.
 Map<String, LegalDocument> legalDocumentsFor({required bool googlePlayBilling}) => googlePlayBilling
-    ? {'terms': _termsGooglePlay, 'privacy': _privacyGooglePlay, 'copyright': copyrightNotice, 'faq': _faqGooglePlay}
+    ? {
+        'terms': _termsGooglePlay,
+        'privacy': _privacyGooglePlay,
+        'copyright': copyrightNotice,
+        'faq': _faqGooglePlay,
+      }
     : legalDocuments;

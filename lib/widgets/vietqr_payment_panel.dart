@@ -229,7 +229,9 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 320),
-                  child: LayoutBuilder(builder: (context, constraints) => _buildQr(order, constraints.maxWidth)),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => _buildQr(order, constraints.maxWidth),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),

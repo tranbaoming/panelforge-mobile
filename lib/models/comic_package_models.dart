@@ -7,7 +7,12 @@ class NormalizedBounds {
   final double w;
   final double h;
 
-  const NormalizedBounds({required this.x, required this.y, required this.w, required this.h});
+  const NormalizedBounds({
+    required this.x,
+    required this.y,
+    required this.w,
+    required this.h,
+  });
 
   factory NormalizedBounds.fromJson(Map<String, dynamic> json) {
     return NormalizedBounds(
@@ -38,7 +43,12 @@ class NormalizedBounds {
       }
       final parts = trimmed.split(',').map((p) => double.tryParse(p.trim())).toList();
       if (parts.length == 4 && parts.every((p) => p != null)) {
-        return NormalizedBounds(x: parts[0]!, y: parts[1]!, w: parts[2]!, h: parts[3]!);
+        return NormalizedBounds(
+          x: parts[0]!,
+          y: parts[1]!,
+          w: parts[2]!,
+          h: parts[3]!,
+        );
       }
     }
     return null;
@@ -49,10 +59,25 @@ class NormalizedBounds {
     return px >= x && px <= (x + w) && py >= y && py <= (y + h);
   }
 
-  Map<String, dynamic> toJson() => {'x': x, 'y': y, 'w': w, 'h': h};
+  Map<String, dynamic> toJson() => {
+        'x': x,
+        'y': y,
+        'w': w,
+        'h': h,
+      };
 
-  NormalizedBounds copyWith({double? x, double? y, double? w, double? h}) {
-    return NormalizedBounds(x: x ?? this.x, y: y ?? this.y, w: w ?? this.w, h: h ?? this.h);
+  NormalizedBounds copyWith({
+    double? x,
+    double? y,
+    double? w,
+    double? h,
+  }) {
+    return NormalizedBounds(
+      x: x ?? this.x,
+      y: y ?? this.y,
+      w: w ?? this.w,
+      h: h ?? this.h,
+    );
   }
 
   @override
@@ -66,7 +91,12 @@ class PanelInfo {
   final int readingOrder;
   final NormalizedBounds bounds;
 
-  const PanelInfo({required this.id, required this.pageIndex, required this.readingOrder, required this.bounds});
+  const PanelInfo({
+    required this.id,
+    required this.pageIndex,
+    required this.readingOrder,
+    required this.bounds,
+  });
 
   factory PanelInfo.fromJson(Map<String, dynamic> json) {
     return PanelInfo(
@@ -80,11 +110,11 @@ class PanelInfo {
   }
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'pageIndex': pageIndex,
-    'readingOrder': readingOrder,
-    'bounds': bounds.toJson(),
-  };
+        'id': id,
+        'pageIndex': pageIndex,
+        'readingOrder': readingOrder,
+        'bounds': bounds.toJson(),
+      };
 
   @override
   String toString() => 'PanelInfo(id: $id, page: $pageIndex, order: $readingOrder)';
@@ -97,7 +127,12 @@ class TextRegion {
   final NormalizedBounds bounds;
   final String type; // 'speech', 'thought', 'narration', 'sfx'
 
-  const TextRegion({required this.id, required this.pageIndex, required this.bounds, this.type = 'speech'});
+  const TextRegion({
+    required this.id,
+    required this.pageIndex,
+    required this.bounds,
+    this.type = 'speech',
+  });
 
   factory TextRegion.fromJson(Map<String, dynamic> json) {
     return TextRegion(
@@ -110,7 +145,12 @@ class TextRegion {
     );
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'pageIndex': pageIndex, 'bounds': bounds.toJson(), 'type': type};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'pageIndex': pageIndex,
+        'bounds': bounds.toJson(),
+        'type': type,
+      };
 
   @override
   String toString() => 'TextRegion(id: $id, page: $pageIndex, type: $type)';
@@ -123,7 +163,12 @@ class TranslationEntry {
   final String? furiganaOrNote;
   final String? ttsText;
 
-  const TranslationEntry({required this.regionId, required this.text, this.furiganaOrNote, this.ttsText});
+  const TranslationEntry({
+    required this.regionId,
+    required this.text,
+    this.furiganaOrNote,
+    this.ttsText,
+  });
 
   factory TranslationEntry.fromJson(Map<String, dynamic> json) {
     return TranslationEntry(
@@ -135,11 +180,11 @@ class TranslationEntry {
   }
 
   Map<String, dynamic> toJson() => {
-    'regionId': regionId,
-    'text': text,
-    if (furiganaOrNote != null) 'furiganaOrNote': furiganaOrNote,
-    if (ttsText != null) 'ttsText': ttsText,
-  };
+        'regionId': regionId,
+        'text': text,
+        if (furiganaOrNote != null) 'furiganaOrNote': furiganaOrNote,
+        if (ttsText != null) 'ttsText': ttsText,
+      };
 
   @override
   String toString() => 'TranslationEntry(regionId: $regionId, text: $text)';
@@ -176,13 +221,13 @@ class ComicManifest {
   }
 
   Map<String, dynamic> toJson() => {
-    'version': version,
-    'seriesId': seriesId,
-    'chapterId': chapterId,
-    'readingDirection': readingDirection,
-    'pageFiles': pageFiles,
-    'webtoonTileSpacing': webtoonTileSpacing,
-  };
+        'version': version,
+        'seriesId': seriesId,
+        'chapterId': chapterId,
+        'readingDirection': readingDirection,
+        'pageFiles': pageFiles,
+        'webtoonTileSpacing': webtoonTileSpacing,
+      };
 
   String toJsonString() => jsonEncode(toJson());
 
@@ -195,10 +240,8 @@ class LoadedComicPackage {
   final ComicManifest manifest;
   final List<PanelInfo> panels;
   final List<TextRegion> textRegions;
-
   /// Ngôn ngữ -> regionId -> TranslationEntry (VD: {"vi": {"reg_1": ...}, "en": ...})
   final Map<String, Map<String, TranslationEntry>> translations;
-
   /// Đường dẫn thư mục cục bộ lưu trữ các file .webp và metadata đã giải nén
   final String localDirectoryPath;
 
@@ -259,3 +302,4 @@ class LoadedComicPackage {
   String toString() =>
       'LoadedComicPackage(chapter: ${manifest.chapterId}, pages: $totalPages, langs: $availableLanguages)';
 }
+

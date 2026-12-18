@@ -140,17 +140,17 @@ class _Block extends StatelessWidget {
                 return FadeSlideIn(
                   index: i,
                   child: Align(
-                    alignment: Alignment.topCenter,
-                    child: CoverTitleCard(
-                      series: s,
-                      width: ForYouPage._cardWidth,
-                      isNew: sections.isNew(s),
-                      isUpdated: sections.isUpdated(s),
-                      pillLabel: '${s.totalChapters} chương',
-                      pillIcon: Icons.menu_book_rounded,
-                      onTap: () => context.push('/series/${s.id}'),
-                    ),
+                  alignment: Alignment.topCenter,
+                  child: CoverTitleCard(
+                    series: s,
+                    width: ForYouPage._cardWidth,
+                    isNew: sections.isNew(s),
+                    isUpdated: sections.isUpdated(s),
+                    pillLabel: '${s.totalChapters} chương',
+                    pillIcon: Icons.menu_book_rounded,
+                    onTap: () => context.push('/series/${s.id}'),
                   ),
+                ),
                 );
               },
             ),

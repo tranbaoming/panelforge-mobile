@@ -77,13 +77,15 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
     try {
       final msg = await ref.read(authServiceProvider).revokeSession(session.sessionId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating),
+      );
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Không thể đăng xuất thiết bị: $e'), behavior: SnackBarBehavior.floating));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không thể đăng xuất thiết bị: $e'), behavior: SnackBarBehavior.floating),
+      );
     } finally {
       if (mounted) setState(() => _revokingId = null);
     }
@@ -118,136 +120,142 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.cloud_off_rounded, size: 42, color: ForgeColors.muted),
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: ForgeColors.accent),
-                      onPressed: _load,
-                      child: const Text('Thử lại'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: ForgeColors.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: ForgeColors.divider),
-                    ),
-                    child: Row(
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.devices_rounded, color: ForgeColors.accent),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Tài khoản cho phép tối đa ${_data?.maxConcurrentSessions ?? 3} thiết bị đăng nhập đồng thời. '
-                            'Khi đăng nhập thêm, thiết bị cũ nhất sẽ tự động đăng xuất.',
-                            style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.textSoft),
-                          ),
+                        Icon(Icons.cloud_off_rounded, size: 42, color: ForgeColors.muted),
+                        const SizedBox(height: 12),
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted),
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: ForgeColors.accent),
+                          onPressed: _load,
+                          child: const Text('Thử lại'),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  if (_data == null || _data!.sessions.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'Chưa ghi nhận thiết bị nào đang hoạt động.',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted),
-                      ),
-                    )
-                  else
-                    for (final session in _data!.sessions)
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
                       Container(
-                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: ForgeColors.surface,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: session.isCurrent ? ForgeColors.accent : ForgeColors.divider),
+                          border: Border.all(color: ForgeColors.divider),
                         ),
-                        child: ListTile(
-                          leading: Icon(
-                            session.isCurrent ? Icons.smartphone_rounded : Icons.devices_other_rounded,
-                            color: session.isCurrent ? ForgeColors.accent : ForgeColors.muted,
-                          ),
-                          title: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  session.deviceName,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontWeight: FontWeight.w700,
-                                    color: ForgeColors.text,
-                                  ),
-                                ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.devices_rounded, color: ForgeColors.accent),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Tài khoản cho phép tối đa ${_data?.maxConcurrentSessions ?? 3} thiết bị đăng nhập đồng thời. '
+                                'Khi đăng nhập thêm, thiết bị cũ nhất sẽ tự động đăng xuất.',
+                                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.textSoft),
                               ),
-                              if (session.isCurrent) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: ForgeColors.accentSoft,
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: Text(
-                                    'Thiết bị này',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: ForgeColors.accent,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: Text(
-                            'Hoạt động: ${_formatTime(session.lastActiveAt)}'
-                            '${session.ipAddress != null && session.ipAddress!.isNotEmpty ? '\nIP: ${session.ipAddress}' : ''}',
-                            style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
-                          ),
-                          isThreeLine: session.ipAddress != null && session.ipAddress!.isNotEmpty,
-                          trailing: session.isCurrent
-                              ? null
-                              : _revokingId == session.sessionId
-                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                              : TextButton(
-                                  onPressed: () => _revoke(session),
-                                  child: Text(
-                                    'Đăng xuất',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      color: AppColors.rose,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
+                            ),
+                          ],
                         ),
                       ),
-                ],
-              ),
-            ),
+                      const SizedBox(height: 16),
+                      if (_data == null || _data!.sessions.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            'Chưa ghi nhận thiết bị nào đang hoạt động.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted),
+                          ),
+                        )
+                      else
+                        for (final session in _data!.sessions)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: ForgeColors.surface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: session.isCurrent ? ForgeColors.accent : ForgeColors.divider,
+                              ),
+                            ),
+                            child: ListTile(
+                              leading: Icon(
+                                session.isCurrent ? Icons.smartphone_rounded : Icons.devices_other_rounded,
+                                color: session.isCurrent ? ForgeColors.accent : ForgeColors.muted,
+                              ),
+                              title: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      session.deviceName,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontWeight: FontWeight.w700,
+                                        color: ForgeColors.text,
+                                      ),
+                                    ),
+                                  ),
+                                  if (session.isCurrent) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: ForgeColors.accentSoft,
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        'Thiết bị này',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: ForgeColors.accent,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              subtitle: Text(
+                                'Hoạt động: ${_formatTime(session.lastActiveAt)}'
+                                '${session.ipAddress != null && session.ipAddress!.isNotEmpty ? '\nIP: ${session.ipAddress}' : ''}',
+                                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
+                              ),
+                              isThreeLine: session.ipAddress != null && session.ipAddress!.isNotEmpty,
+                              trailing: session.isCurrent
+                                  ? null
+                                  : _revokingId == session.sessionId
+                                      ? const SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: CircularProgressIndicator(strokeWidth: 2),
+                                        )
+                                      : TextButton(
+                                          onPressed: () => _revoke(session),
+                                          child: Text(
+                                            'Đăng xuất',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              color: AppColors.rose,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
     );
   }
 }

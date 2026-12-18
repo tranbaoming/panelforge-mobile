@@ -46,7 +46,8 @@ String updateDayLabel(UpdateDayGroup g) {
 class UpdatesByDayPage extends ConsumerWidget {
   const UpdatesByDayPage({super.key});
 
-  static Future<void> open(BuildContext context) => GoRouter.of(context).push('/schedule');
+  static Future<void> open(BuildContext context) =>
+      GoRouter.of(context).push('/schedule');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

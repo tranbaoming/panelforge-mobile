@@ -78,8 +78,8 @@ class GooglePlayBillingService {
     required this._isLoggedIn,
     Future<void> Function(PurchaseDetails purchase)? finish,
     InAppPurchase? iap,
-  }) : _iap = iap,
-       _finish = finish ?? ((p) => _consumeOrComplete(iap ?? InAppPurchase.instance, p));
+  })  : _iap = iap,
+        _finish = finish ?? ((p) => _consumeOrComplete(iap ?? InAppPurchase.instance, p));
 
   /// Sự kiện giao dịch cho UI (tắt vòng quay, hiện thông báo).
   Stream<BillingEvent> get events => _events.stream;
@@ -89,11 +89,14 @@ class GooglePlayBillingService {
   /// Bắt đầu nghe luồng giao dịch. [purchaseStream] chỉ truyền khi test.
   void start({Stream<List<PurchaseDetails>>? purchaseStream}) {
     if (_subscription != null) return;
-    _subscription = (purchaseStream ?? _store.purchaseStream).listen((purchases) async {
-      for (final purchase in purchases) {
-        await handlePurchase(purchase);
-      }
-    }, onError: (Object err) => _emit(BillingFailed('Lỗi luồng thanh toán Google Play: $err')));
+    _subscription = (purchaseStream ?? _store.purchaseStream).listen(
+      (purchases) async {
+        for (final purchase in purchases) {
+          await handlePurchase(purchase);
+        }
+      },
+      onError: (Object err) => _emit(BillingFailed('Lỗi luồng thanh toán Google Play: $err')),
+    );
   }
 
   /// Gửi lại các giao dịch đã trả tiền nhưng chưa xác thực xong (vd. mất mạng lúc mua).
@@ -158,19 +161,16 @@ class GooglePlayBillingService {
     } on ApiException catch (e) {
       final code = e.statusCode;
       final rejected = code == 400 || code == 409;
-      _emit(
-        BillingFailed(
-          rejected
-              ? e.message
-              : 'Chưa xác thực được giao dịch, PanelForge sẽ tự thử lại khi bạn mở app. (${e.message})',
-          retryable: !rejected,
-        ),
-      );
+      _emit(BillingFailed(
+        rejected ? e.message : 'Chưa xác thực được giao dịch, PanelForge sẽ tự thử lại khi bạn mở app. (${e.message})',
+        retryable: !rejected,
+      ));
     } catch (e) {
       debugPrint('[GooglePlayBilling] Lỗi xác thực giao dịch: $e');
-      _emit(
-        const BillingFailed('Chưa xác thực được giao dịch, PanelForge sẽ tự thử lại khi bạn mở app.', retryable: true),
-      );
+      _emit(const BillingFailed(
+        'Chưa xác thực được giao dịch, PanelForge sẽ tự thử lại khi bạn mở app.',
+        retryable: true,
+      ));
     } finally {
       _inFlight.remove(token);
     }

@@ -14,16 +14,24 @@ import 'catalog_service.dart';
 import 'preferences_service.dart';
 
 /// Trạng thái tải gói truyện offline
-enum DownloadStatus { idle, downloading, extracting, completed, failed }
+enum DownloadStatus {
+  idle,
+  downloading,
+  extracting,
+  completed,
+  failed,
+}
 
 /// Dịch vụ xử lý định dạng Comic Package v1.0 (CBZ + Custom Manifest)
 class CbzPackageService {
   final ApiClient _client;
   final CatalogService _catalogService;
 
-  CbzPackageService({ApiClient? client, CatalogService? catalogService})
-    : _client = client ?? ApiClient(),
-      _catalogService = catalogService ?? CatalogService();
+  CbzPackageService({
+    ApiClient? client,
+    CatalogService? catalogService,
+  })  : _client = client ?? ApiClient(),
+        _catalogService = catalogService ?? CatalogService();
 
   Dio get _dio => _client.dio;
 
@@ -219,7 +227,10 @@ class CbzPackageService {
             }
           }
 
-          return LoadedComicPackage(manifest: manifest, localDirectoryPath: cacheDir.path);
+          return LoadedComicPackage(
+            manifest: manifest,
+            localDirectoryPath: cacheDir.path,
+          );
         }
       }
     } catch (e) {
@@ -357,7 +368,10 @@ class CbzPackageService {
       final imageEntities = await dir.list().where((e) {
         if (e is! File) return false;
         final name = e.path.toLowerCase();
-        return name.endsWith('.webp') || name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg');
+        return name.endsWith('.webp') ||
+            name.endsWith('.png') ||
+            name.endsWith('.jpg') ||
+            name.endsWith('.jpeg');
       }).toList();
 
       imageEntities.sort((a, b) => a.path.compareTo(b.path));
@@ -395,9 +409,7 @@ class CbzPackageService {
     if (await textRegionsFile.exists()) {
       try {
         final raw = jsonDecode(await textRegionsFile.readAsString());
-        final list = raw is List
-            ? raw
-            : (raw is Map ? (raw['regions'] as List? ?? raw['textRegions'] as List? ?? []) : []);
+        final list = raw is List ? raw : (raw is Map ? (raw['regions'] as List? ?? raw['textRegions'] as List? ?? []) : []);
         for (final item in list) {
           if (item is Map<String, dynamic>) {
             textRegions.add(TextRegion.fromJson(item));
@@ -473,7 +485,8 @@ class DownloadProgressNotifier extends Notifier<Map<String, double>> {
   }
 }
 
-final downloadProgressProvider = NotifierProvider<DownloadProgressNotifier, Map<String, double>>(
+final downloadProgressProvider =
+    NotifierProvider<DownloadProgressNotifier, Map<String, double>>(
   DownloadProgressNotifier.new,
 );
 
@@ -487,7 +500,8 @@ class DownloadStatusNotifier extends Notifier<Map<String, DownloadStatus>> {
   }
 }
 
-final downloadStatusProvider = NotifierProvider<DownloadStatusNotifier, Map<String, DownloadStatus>>(
+final downloadStatusProvider =
+    NotifierProvider<DownloadStatusNotifier, Map<String, DownloadStatus>>(
   DownloadStatusNotifier.new,
 );
 
@@ -524,7 +538,8 @@ class DownloadedChaptersNotifier extends Notifier<Set<String>> {
 }
 
 /// Provider danh sách các Chapter ID đã tải offline
-final downloadedChaptersProvider = NotifierProvider<DownloadedChaptersNotifier, Set<String>>(
+final downloadedChaptersProvider =
+    NotifierProvider<DownloadedChaptersNotifier, Set<String>>(
   DownloadedChaptersNotifier.new,
 );
 

@@ -14,7 +14,9 @@ void configureBundledFonts() {
       'inter': 'Inter',
     };
     for (final family in fontFamilies.entries) {
-      final license = await rootBundle.loadString('assets/fonts/${family.key}/OFL.txt');
+      final license = await rootBundle.loadString(
+        'assets/fonts/${family.key}/OFL.txt',
+      );
       yield LicenseEntryWithLineBreaks([family.value], license);
     }
   });

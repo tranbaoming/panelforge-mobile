@@ -30,7 +30,12 @@ class AuthInterceptor extends QueuedInterceptor {
   final VoidCallback onSessionExpired;
   final Dio Function()? refreshDioFactory;
 
-  AuthInterceptor({required this.dio, required this.cookieJar, required this.onSessionExpired, this.refreshDioFactory});
+  AuthInterceptor({
+    required this.dio,
+    required this.cookieJar,
+    required this.onSessionExpired,
+    this.refreshDioFactory,
+  });
 
   /// Các endpoint không thử silent refresh khi gặp 401 (do 401 là kết quả nghiệp vụ hợp lệ)
   static final RegExp _authEndpoints = RegExp(
@@ -108,11 +113,15 @@ class AuthInterceptor extends QueuedInterceptor {
       return data.map((e) => redactForLog(e)).toList();
     }
     if (data is FormData) {
-      return {for (final entry in data.fields) entry.key: isSensitiveKey(entry.key) ? redactedValue : entry.value};
+      return {
+        for (final entry in data.fields)
+          entry.key: isSensitiveKey(entry.key) ? redactedValue : entry.value,
+      };
     }
     if (data is String) {
       final trimmed = data.trim();
-      if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+      if ((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+          (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
         try {
           final decoded = jsonDecode(trimmed);
           return redactForLog(decoded, sensitiveEndpoint: sensitiveEndpoint);
@@ -138,9 +147,12 @@ class AuthInterceptor extends QueuedInterceptor {
     if (kDebugMode) {
       debugPrint('[API REQUEST] ${options.method} ${options.uri}');
       if (options.data != null) {
-        final isSensitive =
-            _sensitiveEndpoints.hasMatch(options.path) || _sensitiveEndpoints.hasMatch(options.uri.toString());
-        final sanitized = redactForLog(options.data, sensitiveEndpoint: isSensitive);
+        final isSensitive = _sensitiveEndpoints.hasMatch(options.path) ||
+            _sensitiveEndpoints.hasMatch(options.uri.toString());
+        final sanitized = redactForLog(
+          options.data,
+          sensitiveEndpoint: isSensitive,
+        );
         debugPrint('[API REQUEST BODY] $sanitized');
       }
     }
@@ -172,7 +184,12 @@ class AuthInterceptor extends QueuedInterceptor {
     if (status == 429) {
       const rateLimitMsg = 'Bạn đã thao tác quá nhanh. Vui lòng đợi 1 phút rồi thử lại.';
       return handler.reject(
-        DioException(requestOptions: err.requestOptions, response: err.response, type: err.type, error: rateLimitMsg),
+        DioException(
+          requestOptions: err.requestOptions,
+          response: err.response,
+          type: err.type,
+          error: rateLimitMsg,
+        ),
       );
     }
 
@@ -236,8 +253,7 @@ class AuthInterceptor extends QueuedInterceptor {
     _refreshCompleter = completer;
 
     try {
-      final refreshDio =
-          refreshDioFactory?.call() ??
+      final refreshDio = refreshDioFactory?.call() ??
           Dio(
             BaseOptions(
               baseUrl: ApiConfig.baseUrl,
@@ -259,7 +275,10 @@ class AuthInterceptor extends QueuedInterceptor {
         refreshDio.interceptors.add(CookieManager(cookieJar));
       }
 
-      final response = await refreshDio.post('/api/auth/refresh', data: {});
+      final response = await refreshDio.post(
+        '/api/auth/refresh',
+        data: {},
+      );
 
       final success = response.statusCode == 200;
       completer.complete(success);
@@ -309,7 +328,10 @@ class ApiClient {
         }
       } catch (_) {}
 
-      _cookieJar = PersistCookieJar(storage: secureStorage, persistSession: true);
+      _cookieJar = PersistCookieJar(
+        storage: secureStorage,
+        persistSession: true,
+      );
     } catch (e) {
       debugPrint('[ApiClient] Khởi tạo SecureCookieStorage thất bại: $e. Sử dụng CookieJar bộ nhớ tạm.');
       _cookieJar = CookieJar();
@@ -395,7 +417,11 @@ class ApiClient {
 
   Dio get dio => _dio;
 
-  Future<Response<T>> get<T>(String path, {Map<String, dynamic>? queryParameters, Options? options}) async {
+  Future<Response<T>> get<T>(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) async {
     try {
       return await _dio.get<T>(path, queryParameters: queryParameters, options: options);
     } on DioException catch (e) {
@@ -461,7 +487,8 @@ class ApiClient {
       }
     } else if (e.error is String && (e.error as String).isNotEmpty) {
       message = e.error as String;
-    } else if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
+    } else if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout) {
       message = 'Hết thời gian chờ kết nối tới máy chủ. Vui lòng kiểm tra lại mạng.';
     } else if (e.type == DioExceptionType.connectionError) {
       message = 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại kết nối mạng hoặc thiết lập máy chủ.';

@@ -56,11 +56,7 @@ class ForgePageTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) {
     if (ForgeMotion.reduced(context)) return child;
-    final primary = CurvedAnimation(
-      parent: animation,
-      curve: ForgeMotion.enterCurve,
-      reverseCurve: ForgeMotion.exitCurve,
-    );
+    final primary = CurvedAnimation(parent: animation, curve: ForgeMotion.enterCurve, reverseCurve: ForgeMotion.exitCurve);
     final secondary = CurvedAnimation(parent: secondaryAnimation, curve: ForgeMotion.enterCurve);
     return SlideTransition(
       position: Tween(begin: Offset.zero, end: const Offset(-0.04, 0)).animate(secondary),
@@ -101,10 +97,7 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
     final total = delay + ForgeMotion.entrance;
     final start = delay.inMicroseconds / total.inMicroseconds;
     _controller = AnimationController(vsync: this, duration: total)..forward();
-    _progress = CurvedAnimation(
-      parent: _controller!,
-      curve: Interval(start, 1, curve: ForgeMotion.enterCurve),
-    );
+    _progress = CurvedAnimation(parent: _controller!, curve: Interval(start, 1, curve: ForgeMotion.enterCurve));
   }
 
   @override
@@ -329,7 +322,10 @@ class HomeSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 20), child: SkeletonBox(height: 190, radius: 14)),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: SkeletonBox(height: 190, radius: 14),
+          ),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: SkeletonBox(width: 150, height: 18, radius: 4),

@@ -91,7 +91,11 @@ class TwoFactorSetupModel {
   final String authenticatorUri;
   final String formattedKey;
 
-  const TwoFactorSetupModel({required this.sharedKey, required this.authenticatorUri, required this.formattedKey});
+  const TwoFactorSetupModel({
+    required this.sharedKey,
+    required this.authenticatorUri,
+    required this.formattedKey,
+  });
 
   factory TwoFactorSetupModel.fromJson(Map<String, dynamic> json) {
     return TwoFactorSetupModel(
@@ -133,7 +137,9 @@ class AuthResponseModel {
     return AuthResponseModel(
       token: json['token']?.toString(),
       expiresAt: exp,
-      user: json['user'] is Map<String, dynamic> ? AuthUser.fromJson(json['user'] as Map<String, dynamic>) : null,
+      user: json['user'] is Map<String, dynamic>
+          ? AuthUser.fromJson(json['user'] as Map<String, dynamic>)
+          : null,
       requiresTwoFactor: json['requiresTwoFactor'] == true,
       twoFactorEmail: json['twoFactorEmail']?.toString(),
       message: json['message']?.toString(),
@@ -150,7 +156,11 @@ class WorkspaceSummary {
   final String name;
   final String role;
 
-  const WorkspaceSummary({required this.workspaceId, required this.name, required this.role});
+  const WorkspaceSummary({
+    required this.workspaceId,
+    required this.name,
+    required this.role,
+  });
 
   factory WorkspaceSummary.fromJson(Map<String, dynamic> json) {
     return WorkspaceSummary(
@@ -160,7 +170,11 @@ class WorkspaceSummary {
     );
   }
 
-  Map<String, dynamic> toJson() => {'workspaceId': workspaceId, 'name': name, 'role': role};
+  Map<String, dynamic> toJson() => {
+        'workspaceId': workspaceId,
+        'name': name,
+        'role': role,
+      };
 }
 
 /// Ngữ cảnh điều hướng Landing Context từ Backend (GET /api/auth/me/landing-context)
@@ -200,12 +214,12 @@ class LandingContext {
   }
 
   Map<String, dynamic> toJson() => {
-    'userId': userId,
-    'systemRole': systemRole,
-    'canCreateStudio': canCreateStudio,
-    'workspaces': workspaces.map((w) => w.toJson()).toList(),
-    'suggestedLanding': suggestedLanding,
-  };
+        'userId': userId,
+        'systemRole': systemRole,
+        'canCreateStudio': canCreateStudio,
+        'workspaces': workspaces.map((w) => w.toJson()).toList(),
+        'suggestedLanding': suggestedLanding,
+      };
 
   /// Kiểm tra xem tài khoản có vai trò quản trị hoặc sản xuất trên Web không
   bool get isRestrictedWebRole =>
@@ -238,7 +252,13 @@ class AuthState {
   final String? restrictionNotice;
   final bool isLoading;
 
-  const AuthState({required this.role, this.user, this.landingContext, this.restrictionNotice, this.isLoading = false});
+  const AuthState({
+    required this.role,
+    this.user,
+    this.landingContext,
+    this.restrictionNotice,
+    this.isLoading = false,
+  });
 
   bool get isAuthenticated =>
       (role == MobileAuthRole.reader || role == MobileAuthRole.restrictedReader) && user != null;
@@ -303,7 +323,10 @@ class ActiveSessionsResponse {
   final int maxConcurrentSessions;
   final List<ActiveSessionModel> sessions;
 
-  const ActiveSessionsResponse({required this.maxConcurrentSessions, required this.sessions});
+  const ActiveSessionsResponse({
+    required this.maxConcurrentSessions,
+    required this.sessions,
+  });
 
   factory ActiveSessionsResponse.fromJson(Map<String, dynamic> json) {
     final raw = json['sessions'];
@@ -321,3 +344,5 @@ class ActiveSessionsResponse {
     );
   }
 }
+
+

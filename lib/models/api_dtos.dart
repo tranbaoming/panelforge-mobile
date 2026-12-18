@@ -82,7 +82,7 @@ enum ChapterAccessPolicy {
   }
 }
 
-/// Trạng thái sở hữu của Reader cho từng chapter (hoặc từng ấn bản ngôn ngữ)
+  /// Trạng thái sở hữu của Reader cho từng chapter (hoặc từng ấn bản ngôn ngữ)
 class ChapterEntitlement {
   final String chapterId;
   final String? language;
@@ -186,7 +186,6 @@ class PublicSeriesDto {
   final String? coverUrl;
   final bool isCompleted;
   final DateTime? createdAt;
-
   /// Lượt đọc thật (bảng chapter_views): tổng và trong 1 / 7 / 30 ngày gần nhất.
   final int viewCount;
   final int viewsLast1Day;
@@ -324,9 +323,8 @@ class ChapterLanguageOption {
 
   Map<String, dynamic> toJson() => {'language': language, 'priceVnd': priceVnd, 'isUnlocked': isUnlocked};
 
-  static List<ChapterLanguageOption> listFromJson(dynamic raw) => (raw as List<dynamic>? ?? const [])
-      .map((e) => ChapterLanguageOption.fromJson(e as Map<String, dynamic>))
-      .toList();
+  static List<ChapterLanguageOption> listFromJson(dynamic raw) =>
+      (raw as List<dynamic>? ?? const []).map((e) => ChapterLanguageOption.fromJson(e as Map<String, dynamic>)).toList();
 }
 
 class PublicChapterSummaryDto {
@@ -454,7 +452,6 @@ class PublicSeriesDetailDto {
   final String? coverUrl;
   final bool isCompleted;
   final DateTime? createdAt;
-
   /// Lượt đọc thật (bảng chapter_views).
   final int viewCount;
 
@@ -1041,7 +1038,11 @@ class UserWalletDto {
     );
   }
 
-  UserWalletDto copyWith({int? balanceVnd, List<WalletTransactionDto>? transactions, Set<String>? unlockedChapterIds}) {
+  UserWalletDto copyWith({
+    int? balanceVnd,
+    List<WalletTransactionDto>? transactions,
+    Set<String>? unlockedChapterIds,
+  }) {
     return UserWalletDto(
       balanceVnd: balanceVnd ?? this.balanceVnd,
       transactions: transactions ?? this.transactions,
@@ -1301,3 +1302,4 @@ class TransactionStatusDto {
     );
   }
 }
+

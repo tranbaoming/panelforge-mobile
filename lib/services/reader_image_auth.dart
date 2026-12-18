@@ -12,8 +12,13 @@ class ReaderImageAuth {
   static const int maxMemCacheWidth = 2048;
 
   /// Tạo HTTP headers (gồm `Cookie` phiên và `User-Agent`) cho yêu cầu tải ảnh trang truyện.
-  static Future<Map<String, String>> headersForUrl(String url, {CookieJar? cookieJar}) async {
-    final headers = <String, String>{'User-Agent': ApiClient.getUserAgent()};
+  static Future<Map<String, String>> headersForUrl(
+    String url, {
+    CookieJar? cookieJar,
+  }) async {
+    final headers = <String, String>{
+      'User-Agent': ApiClient.getUserAgent(),
+    };
     final uri = Uri.tryParse(url);
     if (uri == null || (!uri.isScheme('http') && !uri.isScheme('https'))) {
       return headers;
@@ -41,9 +46,16 @@ class ReaderImageAuth {
   }
 
   /// Phiên bản tiện lợi lấy trực tiếp `MediaQuery` từ [BuildContext].
-  static int memCacheWidthForContext(BuildContext context, {double maxLogicalWidth = 680.0}) {
+  static int memCacheWidthForContext(
+    BuildContext context, {
+    double maxLogicalWidth = 680.0,
+  }) {
     final size = MediaQuery.sizeOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return computeMemCacheWidth(logicalWidth: size.width, devicePixelRatio: dpr, maxLogicalWidth: maxLogicalWidth);
+    return computeMemCacheWidth(
+      logicalWidth: size.width,
+      devicePixelRatio: dpr,
+      maxLogicalWidth: maxLogicalWidth,
+    );
   }
 }

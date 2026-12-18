@@ -14,7 +14,10 @@ class ScreenSecurityEvent {
 
   factory ScreenSecurityEvent.fromDynamic(dynamic raw) {
     if (raw is Map) {
-      return ScreenSecurityEvent(type: raw['type']?.toString() ?? '', isCaptured: raw['isCaptured'] == true);
+      return ScreenSecurityEvent(
+        type: raw['type']?.toString() ?? '',
+        isCaptured: raw['isCaptured'] == true,
+      );
     }
     return const ScreenSecurityEvent(type: '');
   }
@@ -84,7 +87,10 @@ class ScreenSecurityService {
   /// "MissingPluginException ... listen on channel com.panelforge/screen_security_events".
   static Stream<ScreenSecurityEvent> get securityEvents {
     if (!hasNativeEvents) return const Stream<ScreenSecurityEvent>.empty();
-    _eventsStream ??= _eventChannel.receiveBroadcastStream().map(ScreenSecurityEvent.fromDynamic).handleError((_) {});
+    _eventsStream ??= _eventChannel
+        .receiveBroadcastStream()
+        .map(ScreenSecurityEvent.fromDynamic)
+        .handleError((_) {});
     return _eventsStream!;
   }
 
@@ -102,7 +108,10 @@ class ScreenSecurityService {
   static Future<void> lockOrientation(Orientation orientation) async {
     try {
       if (orientation == Orientation.portrait) {
-        await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+        await SystemChrome.setPreferredOrientations([
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ]);
       } else {
         await SystemChrome.setPreferredOrientations([
           DeviceOrientation.landscapeLeft,
@@ -124,7 +133,8 @@ class ScreenSecurityService {
     if (event is! KeyDownEvent) return false;
 
     final key = event.logicalKey;
-    final isControlOrMeta = HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed;
+    final isControlOrMeta = HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
 
     // Ctrl+P / Cmd+P (Print)
     if (isControlOrMeta && key == LogicalKeyboardKey.keyP) {

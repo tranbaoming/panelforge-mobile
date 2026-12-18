@@ -98,8 +98,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
   static bool get _useGooglePlayBilling => GooglePlayBillingService.isSupportedPlatform;
 
-  Iterable<int> get _vndAmounts =>
-      _useGooglePlayBilling ? kTopupPackages.map((pkg) => pkg.amount) : kVietQrTopupAmounts;
+  Iterable<int> get _vndAmounts => _useGooglePlayBilling ? kTopupPackages.map((pkg) => pkg.amount) : kVietQrTopupAmounts;
 
   @override
   void initState() {
@@ -139,10 +138,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   Future<void> _startTopup() async {
     if (widget.embedded && !ref.read(authStateProvider).isAuthenticated) {
       showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để nạp tiền vào Ví.');
-      openLoginForCurrentRoute(
-        context,
-        fallbackRedirect: widget.seriesId != null ? '/series/${widget.seriesId}' : '/wallet',
-      );
+      openLoginForCurrentRoute(context, fallbackRedirect: widget.seriesId != null ? '/series/${widget.seriesId}' : '/wallet');
       return;
     }
     if (_useGooglePlayBilling) {
@@ -188,14 +184,9 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
           return;
         }
         if (order.isCompleted) {
-          await _onTopupApproved(
-            TransactionStatusDto(
-              orderCode: order.orderId,
-              status: order.status,
-              isCompleted: true,
-              amountVnd: order.amountVnd,
-            ),
-          );
+          await _onTopupApproved(TransactionStatusDto(
+            orderCode: order.orderId, status: order.status, isCompleted: true, amountVnd: order.amountVnd,
+          ));
           return;
         }
         setState(() {
@@ -360,13 +351,12 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
     Widget wrapBody(Widget child) => widget.embedded
         ? child
-        : SingleChildScrollView(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: child);
+        : SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: child,
+          );
 
-    if (userId != null &&
-        !_useGooglePlayBilling &&
-        !_isLoadingQr &&
-        pending != null &&
-        pending.orderId != _hiddenOrderId) {
+    if (userId != null && !_useGooglePlayBilling && !_isLoadingQr && pending != null && pending.orderId != _hiddenOrderId) {
       final order = pending;
       return wrapBody(
         VietQrPaymentPanel(
@@ -429,8 +419,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
 
           // Nút nạp tiền (Google Play Billing trên Android CH Play; fallback VietQR trên Desktop/Dev)
           ElevatedButton(
-            onPressed:
-                _isLoadingQr ||
+            onPressed: _isLoadingQr ||
                     _selectedAmountVnd < WalletTopupDialog.minTopupVnd ||
                     _selectedAmountVnd > WalletTopupDialog.maxTopupVnd
                 ? null
@@ -541,9 +530,7 @@ class WalletAmountGrid extends StatelessWidget {
                   child: OutlinedButton(
                     onPressed: enabled ? () => onSelected(amount) : null,
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: selectedAmount == amount
-                          ? palette.action.withValues(alpha: 0.10)
-                          : palette.field,
+                      backgroundColor: selectedAmount == amount ? palette.action.withValues(alpha: 0.10) : palette.field,
                       foregroundColor: selectedAmount == amount ? palette.action : palette.ink,
                       side: BorderSide(color: selectedAmount == amount ? palette.action : palette.border),
                       minimumSize: const Size(44, 48),

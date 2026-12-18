@@ -45,15 +45,12 @@ abstract class PreviewApi {
 
 class PreviewService implements PreviewApi {
   PreviewService({Dio? dio})
-    : _dio =
-          dio ??
-          Dio(
-            BaseOptions(
+      : _dio = dio ??
+            Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 30),
               headers: {'Accept': 'application/json'},
-            ),
-          );
+            ));
 
   final Dio _dio;
 

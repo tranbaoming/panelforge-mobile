@@ -11,7 +11,12 @@ class NoPrintSecurityOverlay extends StatefulWidget {
   final String? token;
   final VoidCallback? onSecurityTriggered;
 
-  const NoPrintSecurityOverlay({super.key, required this.child, this.token, this.onSecurityTriggered});
+  const NoPrintSecurityOverlay({
+    super.key,
+    required this.child,
+    this.token,
+    this.onSecurityTriggered,
+  });
 
   /// Hiển thị hộp thoại cảnh báo vi phạm bản quyền khi phát hiện lệnh in ấn
   static Future<void> showNoPrintAlert(BuildContext context) {
@@ -26,19 +31,30 @@ class NoPrintSecurityOverlay extends StatefulWidget {
         ),
         icon: Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.rose.withValues(alpha: 0.15), shape: BoxShape.circle),
+          decoration: BoxDecoration(
+            color: AppColors.rose.withValues(alpha: 0.15),
+            shape: BoxShape.circle,
+          ),
           child: const Icon(Icons.block_rounded, color: AppColors.rose, size: 36),
         ),
         title: Text(
           'CẢNH BÁO BẢO MẬT BẢN THẢO',
           textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(color: AppColors.rose, fontWeight: FontWeight.w800, fontSize: 16),
+          style: GoogleFonts.plusJakartaSans(
+            color: AppColors.rose,
+            fontWeight: FontWeight.w800,
+            fontSize: 16,
+          ),
         ),
         content: Text(
           '⛔ NGHIÊM CẤM IN ẤN: Bản thảo đang trong quá trình kiểm duyệt nội bộ. '
           'Hệ thống đã vô hiệu hóa chức năng In ấn, Xuất PDF và Sao chép theo quy định bản quyền của Studio.',
           textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 13.5, height: 1.5),
+          style: GoogleFonts.plusJakartaSans(
+            color: Colors.white,
+            fontSize: 13.5,
+            height: 1.5,
+          ),
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
@@ -50,7 +66,10 @@ class NoPrintSecurityOverlay extends StatefulWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Tôi Đã Hiểu & Đồng Ý', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700)),
+            child: Text(
+              'Tôi Đã Hiểu & Đồng Ý',
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -105,3 +124,4 @@ class _NoPrintSecurityOverlayState extends State<NoPrintSecurityOverlay> {
     );
   }
 }
+

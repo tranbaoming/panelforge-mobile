@@ -302,7 +302,6 @@ class SeriesItem {
   final String? logline;
   final String? teaser;
   final String? ageRating;
-
   /// Lượt đọc thật từ Backend (tổng / 1 ngày / 7 ngày / 30 ngày).
   final int views;
   final int viewsLast1Day;

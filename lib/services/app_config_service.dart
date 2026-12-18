@@ -46,7 +46,9 @@ class MobileAppConfig {
     List<int> parse(String v) {
       final clean = v.split('+').first.split('-').first.trim();
       final parts = clean.split('.');
-      return [for (var i = 0; i < 3; i++) i < parts.length ? (int.tryParse(parts[i]) ?? 0) : 0];
+      return [
+        for (var i = 0; i < 3; i++) i < parts.length ? (int.tryParse(parts[i]) ?? 0) : 0,
+      ];
     }
 
     final pa = parse(a);

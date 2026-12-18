@@ -65,10 +65,8 @@ class ReadLoginPromptSheet extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(
-                    'Tiếp Theo',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
+                  child: Text('Tiếp Theo',
+                      style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
               ),
               const SizedBox(height: 12),
@@ -116,11 +114,7 @@ class _CoverWithBadge extends StatelessWidget {
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
         children: [
-          SizedBox(
-            width: _coverW,
-            height: _coverH,
-            child: SeriesCover(series: s, radius: 8),
-          ),
+          SizedBox(width: _coverW, height: _coverH, child: SeriesCover(series: s, radius: 8)),
           Positioned(bottom: 0, child: badge),
         ],
       ),

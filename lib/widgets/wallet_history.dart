@@ -307,7 +307,10 @@ Future<void> showTransactionDisputeDialog(BuildContext context, String orderCode
           ],
         ),
         actions: [
-          TextButton(onPressed: submitting ? null : () => Navigator.of(ctx).pop(), child: const Text('Huỷ')),
+          TextButton(
+            onPressed: submitting ? null : () => Navigator.of(ctx).pop(),
+            child: const Text('Huỷ'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: submitting
@@ -315,9 +318,9 @@ Future<void> showTransactionDisputeDialog(BuildContext context, String orderCode
                 : () async {
                     final reason = controller.text.trim();
                     if (reason.length < 5) {
-                      ScaffoldMessenger.of(
-                        ctx,
-                      ).showSnackBar(const SnackBar(content: Text('Vui lòng nhập mô tả tối thiểu 5 ký tự.')));
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(content: Text('Vui lòng nhập mô tả tối thiểu 5 ký tự.')),
+                      );
                       return;
                     }
                     setState(() => submitting = true);
@@ -333,7 +336,9 @@ Future<void> showTransactionDisputeDialog(BuildContext context, String orderCode
                     } catch (e) {
                       setState(() => submitting = false);
                       if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Gửi báo lỗi thất bại: $e')));
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(content: Text('Gửi báo lỗi thất bại: $e')),
+                        );
                       }
                     }
                   },

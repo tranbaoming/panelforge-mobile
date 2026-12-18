@@ -33,7 +33,10 @@ class ScaffoldWithNavBar extends ConsumerWidget {
               color: PfColors.warningContainer,
               child: SafeArea(
                 bottom: false,
-                child: PfOfflineBanner(actionLabel: 'Truyện đã tải', onAction: () => context.push('/downloads')),
+                child: PfOfflineBanner(
+                  actionLabel: 'Truyện đã tải',
+                  onAction: () => context.push('/downloads'),
+                ),
               ),
             ),
           Expanded(
@@ -80,7 +83,11 @@ class _TabFade extends StatefulWidget {
 }
 
 class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: ForgeMotion.short, value: 1);
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: ForgeMotion.short,
+    value: 1,
+  );
   late final Animation<double> _curve = CurvedAnimation(parent: _controller, curve: ForgeMotion.enterCurve);
 
   @override

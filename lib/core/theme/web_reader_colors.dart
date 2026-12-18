@@ -22,10 +22,12 @@ class WebStudioColors {
   const WebStudioColors(this.dark);
   static const paper = WebStudioColors(false);
 
-  factory WebStudioColors.of(BuildContext context) => WebStudioColors(Theme.of(context).brightness == Brightness.dark);
+  factory WebStudioColors.of(BuildContext context) =>
+      WebStudioColors(Theme.of(context).brightness == Brightness.dark);
 
   final bool dark;
-  Color get background => dark ? const Color(0xFF141210) : const Color(0xFFFAF8F5);
+  Color get background =>
+      dark ? const Color(0xFF141210) : const Color(0xFFFAF8F5);
   Color get panel => dark ? const Color(0xFF181512) : const Color(0xFFFCFBF8);
   Color get field => dark ? const Color(0xFF1C1917) : Colors.white;
   Color get header => dark ? const Color(0xFF2A231C) : const Color(0xFFFBF5EC);
