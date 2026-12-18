@@ -44,14 +44,53 @@ void main() {
           );
     }
 
-    testWidgets('App opens straight to Home with four navigation destinations when not signed in', (WidgetTester tester) async {
+    testWidgets('App opens straight to Truyện with the five redesign tabs when not signed in', (WidgetTester tester) async {
       await openApp(tester);
 
       expect(find.byType(LoginPage), findsNothing);
       expect(find.text('PanelForge'), findsOneWidget);
-      for (final tab in ['Trang chủ', 'Tìm kiếm', 'Ví', 'Cá nhân']) {
+      for (final tab in ['Truyện', 'Thư viện', 'Ví', 'Thông báo', 'Hồ sơ']) {
         expect(find.byTooltip(tab), findsOneWidget);
       }
+    });
+
+    testWidgets('every redesign route opens and old paths redirect to the new tabs', (WidgetTester tester) async {
+      await openApp(tester);
+      final router = containerOf(tester).read(appRouterProvider);
+
+      for (final path in const [
+        '/library',
+        '/wallet',
+        '/notifications',
+        '/profile',
+        '/search',
+        '/genres',
+        '/ranking',
+        '/schedule',
+        '/wallet/history',
+        '/wallet/purchased',
+        '/notifications/settings',
+        '/downloads',
+        '/series/s1',
+        '/',
+      ]) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, path, reason: path);
+        expect(find.textContaining('Page Not Found'), findsNothing, reason: path);
+        expect(tester.takeException(), isNull, reason: path);
+      }
+
+      for (final (legacy, target) in const [('/shop', '/wallet'), ('/activity', '/notifications'), ('/for-you', '/')]) {
+        router.go(legacy);
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, target, reason: legacy);
+      }
+    });
+
+    test('legacyRouteRedirect keeps the query string', () {
+      expect(legacyRouteRedirect(Uri.parse('/shop?topup=1')), '/wallet?topup=1');
+      expect(legacyRouteRedirect(Uri.parse('/series/abc')), isNull);
     });
 
     testWidgets('A chapter link opens the Reader for guests and can return to browsing', (
@@ -69,7 +108,7 @@ void main() {
       router.pop();
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsNothing);
-      expect(find.byTooltip('Trang chủ'), findsOneWidget);
+      expect(find.byTooltip('Truyện'), findsOneWidget);
     });
 
     testWidgets('After signing in with a Reader redirect, the requested chapter opens', (WidgetTester tester) async {
@@ -150,7 +189,7 @@ void main() {
     testWidgets('Search tab responds to text input', (WidgetTester tester) async {
       await openApp(tester);
 
-      await tester.tap(find.byTooltip('Tìm kiếm'));
+      containerOf(tester).read(appRouterProvider).push('/search');
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField).first, 'Solo Leveling');
@@ -162,7 +201,7 @@ void main() {
     // Cài đặt mở từ bánh răng (tooltip "Cài đặt") ở tab Cá nhân.
     Future<void> openSettings(WidgetTester tester) async {
       if (find.byType(SettingsPage).evaluate().isNotEmpty) return;
-      await tester.tap(find.byTooltip('Cá nhân'));
+      await tester.tap(find.byTooltip('Hồ sơ'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Cài đặt'));
       await tester.pumpAndSettle();
@@ -200,7 +239,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await openApp(tester);
-      await tester.tap(find.byTooltip('Cá nhân'));
+      await tester.tap(find.byTooltip('Hồ sơ'));
       await tester.pumpAndSettle();
 
       expect(find.text('Tạo tài khoản'), findsOneWidget);
@@ -322,13 +361,11 @@ void main() {
       expect(PreferencesService.getKeepScreenOn(), isTrue);
     });
 
-    testWidgets('Notifications page (from Profile) lists activity without Review center', (
+    testWidgets('Thông báo tab lists activity without Review center', (
       WidgetTester tester,
     ) async {
       await openApp(tester);
-      await tester.tap(find.byTooltip('Cá nhân'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Thông báo'));
+      await tester.tap(find.byTooltip('Thông báo').last);
       await tester.pumpAndSettle();
 
       expect(find.text('GIAO DỊCH VÍ'), findsOneWidget);

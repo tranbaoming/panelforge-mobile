@@ -260,9 +260,16 @@ class PfMessageCard extends StatelessWidget {
 
 /// Dải "Đang ngoại tuyến" dưới top bar (M15-A).
 class PfOfflineBanner extends StatelessWidget {
-  const PfOfflineBanner({super.key, this.message = 'Đang ngoại tuyến · chỉ đọc được truyện đã tải'});
+  const PfOfflineBanner({
+    super.key,
+    this.message = 'Đang ngoại tuyến · chỉ đọc được truyện đã tải',
+    this.actionLabel,
+    this.onAction,
+  });
 
   final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -279,6 +286,17 @@ class PfOfflineBanner extends StatelessWidget {
             Expanded(
               child: Text(message, style: PfText.labelMd.copyWith(color: PfColors.warning)),
             ),
+            if (actionLabel != null && onAction != null)
+              TextButton(
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  foregroundColor: PfColors.warning,
+                  textStyle: PfText.bodySm,
+                  minimumSize: const Size(44, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm),
+                ),
+                child: Text(actionLabel!),
+              ),
           ],
         ),
       ),

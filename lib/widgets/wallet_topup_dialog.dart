@@ -66,7 +66,7 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
     final container = ProviderScope.containerOf(context, listen: false);
     if (!container.read(authStateProvider).isAuthenticated) {
       showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để nạp tiền vào Ví.');
-      openLoginForCurrentRoute(context, fallbackRedirect: seriesId != null ? '/series/$seriesId' : '/shop');
+      openLoginForCurrentRoute(context, fallbackRedirect: seriesId != null ? '/series/$seriesId' : '/wallet');
       return Future.value();
     }
     return showDialog(
@@ -138,7 +138,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   Future<void> _startTopup() async {
     if (widget.embedded && !ref.read(authStateProvider).isAuthenticated) {
       showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để nạp tiền vào Ví.');
-      openLoginForCurrentRoute(context, fallbackRedirect: widget.seriesId != null ? '/series/${widget.seriesId}' : '/shop');
+      openLoginForCurrentRoute(context, fallbackRedirect: widget.seriesId != null ? '/series/${widget.seriesId}' : '/wallet');
       return;
     }
     if (_useGooglePlayBilling) {
@@ -200,7 +200,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
       if (!mounted) return;
       setState(() => _isLoadingQr = false);
       if (e is ApiException && e.statusCode == 401) {
-        final fallback = widget.seriesId != null ? '/series/${widget.seriesId}' : '/shop';
+        final fallback = widget.seriesId != null ? '/series/${widget.seriesId}' : '/wallet';
         if (!widget.embedded) Navigator.of(context).pop();
         showLoginRequiredSnackBar(context, 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để nạp tiền.');
         openLoginForCurrentRoute(context, fallbackRedirect: fallback);

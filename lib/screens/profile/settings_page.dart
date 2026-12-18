@@ -441,7 +441,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _Item(
             'Thông báo',
             subtitle: 'Thông báo, chương mới của truyện theo dõi, giao dịch Ví',
-            onTap: () => context.push('/activity'),
+            onTap: () => context.go('/notifications'),
           ),
           _Item(
             'Truyện đã tải',

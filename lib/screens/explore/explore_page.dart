@@ -33,16 +33,21 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
       _,
       next,
     ) {
+      // fireImmediately chạy ngay trong initState (lúc cây đang dựng): mọi lần ghi provider
+      // phải đợi sau frame, nếu không Riverpod báo "modify a provider while building".
       next.whenOrNull(
         data: (items) {
-          ref.read(walletNotifierProvider.notifier).refresh(silent: true);
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => _maybeShowNewSeriesPromo(items),
-          );
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            ref.read(walletNotifierProvider.notifier).refresh(silent: true);
+            _maybeShowNewSeriesPromo(items);
+          });
         },
         error: (e, _) {
           debugPrint('[Catalog Load Error] $e');
-          ref.read(isServerConnectedProvider.notifier).setConnected(false);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) ref.read(isServerConnectedProvider.notifier).setConnected(false);
+          });
         },
       );
     }, fireImmediately: true);
@@ -375,7 +380,7 @@ class _TopBar extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Tìm truyện',
-                onPressed: () => context.go('/search'),
+                onPressed: () => context.push('/search'),
                 icon: const Icon(
                   Icons.search_rounded,
                   color: WebCatalogColors.onNight,

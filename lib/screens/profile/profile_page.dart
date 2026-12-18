@@ -71,7 +71,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 label: Text(unreadNotifications > 99 ? '99+' : '$unreadNotifications'),
                 child: Icon(Icons.notifications_none_rounded, color: ForgeColors.text),
               ),
-              onPressed: () => context.push('/activity'),
+              onPressed: () => context.go('/notifications'),
             ),
             IconButton(
               tooltip: 'Cài đặt',
@@ -278,7 +278,7 @@ class _AccountCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 TextButton(
-                  onPressed: () => context.go('/shop'),
+                  onPressed: () => context.go('/wallet'),
                   style: TextButton.styleFrom(foregroundColor: ForgeColors.accent),
                   child: const Text('Nạp Ví', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),

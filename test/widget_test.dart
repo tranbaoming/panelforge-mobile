@@ -10,6 +10,6 @@ void main() {
 
     // Lazy Authentication: mở app vào thẳng Trang chủ (logo PanelForge), không qua màn Đăng nhập.
     expect(find.text('PanelForge'), findsOneWidget);
-    expect(find.byTooltip('Trang chủ'), findsOneWidget);
+    expect(find.byTooltip('Truyện'), findsOneWidget);
   });
 }

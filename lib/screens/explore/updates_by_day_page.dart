@@ -47,7 +47,7 @@ class UpdatesByDayPage extends ConsumerWidget {
   const UpdatesByDayPage({super.key});
 
   static Future<void> open(BuildContext context) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdatesByDayPage()));
+      GoRouter.of(context).push('/schedule');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

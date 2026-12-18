@@ -39,7 +39,7 @@ class RankingPage extends ConsumerStatefulWidget {
   const RankingPage({super.key, this.initialPeriod = RankingPeriod.week});
 
   static Future<void> open(BuildContext context) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RankingPage()));
+      GoRouter.of(context).push('/ranking');
 
   @override
   ConsumerState<RankingPage> createState() => _RankingPageState();

@@ -67,7 +67,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Bạn đang ngoại tuyến'), findsOneWidget);
+      expect(find.text('Đang ngoại tuyến · chỉ đọc được truyện đã tải'), findsOneWidget);
       expect(find.text('Truyện đã tải'), findsOneWidget);
 
       await tester.tap(find.text('Truyện đã tải'));
@@ -107,7 +107,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Bạn đang ngoại tuyến'), findsNothing);
+      expect(find.text('Đang ngoại tuyến · chỉ đọc được truyện đã tải'), findsNothing);
     });
   });
 }

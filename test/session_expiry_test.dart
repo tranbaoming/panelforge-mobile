@@ -164,7 +164,7 @@ void main() {
       final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
       final router = container.read(appRouterProvider);
 
-      router.go('/shop');
+      router.go('/wallet');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(container.read(authStateProvider).isAuthenticated, isTrue);
@@ -177,7 +177,7 @@ void main() {
       expect(container.read(authStateProvider).isAuthenticated, isFalse);
       expect(find.byType(LoginPage), findsOneWidget);
       final loginWidget = tester.widget<LoginPage>(find.byType(LoginPage));
-      expect(loginWidget.redirect, '/shop');
+      expect(loginWidget.redirect, '/wallet');
     });
   });
 }

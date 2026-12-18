@@ -8,7 +8,9 @@ import '../screens/auth/login_page.dart';
 import '../screens/explore/browse_page.dart';
 import '../screens/explore/explore_page.dart';
 import '../screens/explore/search_page.dart';
-import '../screens/foryou/for_you_page.dart';
+import '../screens/common/pending_redesign_page.dart';
+import '../screens/explore/ranking_page.dart';
+import '../screens/explore/updates_by_day_page.dart';
 import '../screens/shop/shop_page.dart';
 import '../screens/profile/active_devices_page.dart';
 import '../screens/profile/activity_page.dart';
@@ -23,10 +25,10 @@ import 'read_guard.dart';
 import 'scaffold_with_nav_bar.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<NavigatorState> _exploreNavigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<NavigatorState> _shopNavigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<NavigatorState> _forYouNavigatorKey = GlobalKey<NavigatorState>();
-final GlobalKey<NavigatorState> _searchNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> _storiesNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> _libraryNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> _walletNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> _notificationsNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _profileNavigatorKey = GlobalKey<NavigatorState>();
 
 final appRouterConfigProvider = Provider<RouterConfig<RouteMatchList>>((ref) {
@@ -71,50 +73,46 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: webPreviewInitialLocation(Uri.base) ?? '/',
+    redirect: (context, state) => legacyRouteRedirect(state.uri),
     routes: [
-      // Màn hình Đăng nhập độc lập (Không có Bottom Navigation Bar)
+      // M14 — Đăng nhập / Đăng ký (không có thanh tab).
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/login',
         builder: (context, state) => LoginPage(redirect: safeLoginRedirect(state.uri.queryParameters['redirect'])),
       ),
 
-      // Bottom Navigation Stateful Shell Route
+      // 5 tab: Truyện / Thư viện / Ví / Thông báo / Hồ sơ.
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return ScaffoldWithNavBar(navigationShell: navigationShell);
-        },
+        builder: (context, state, navigationShell) => ScaffoldWithNavBar(navigationShell: navigationShell),
         branches: [
-          // Tab 1: Trang chủ
+          // M1 — Truyện (trang chủ, gồm cả "Dành cho bạn").
           StatefulShellBranch(
-            navigatorKey: _exploreNavigatorKey,
+            navigatorKey: _storiesNavigatorKey,
             routes: [GoRoute(path: '/', builder: (context, state) => const ExplorePage())],
           ),
-
-          // Tab 2: Dành cho bạn
+          // M7 — Thư viện.
           StatefulShellBranch(
-            navigatorKey: _forYouNavigatorKey,
-            routes: [GoRoute(path: '/for-you', builder: (context, state) => const ForYouPage())],
-          ),
-
-          // Tab 3: Tìm kiếm
-          StatefulShellBranch(
-            navigatorKey: _searchNavigatorKey,
-            routes: [GoRoute(path: '/search', builder: (context, state) => const SearchPage())],
-          ),
-
-          // Tab 4: Cửa hàng (Nạp Ví).
-          StatefulShellBranch(
-            navigatorKey: _shopNavigatorKey,
+            navigatorKey: _libraryNavigatorKey,
             routes: [
               GoRoute(
-                path: '/shop',
-                builder: (context, state) => const ShopPage(),
+                path: '/library',
+                builder: (context, state) =>
+                    const PendingRedesignPage(title: 'Thư viện', mockup: 'M7', isTabRoot: true),
               ),
             ],
           ),
-
-          // Tab 5: Cá nhân
+          // M8 — Ví.
+          StatefulShellBranch(
+            navigatorKey: _walletNavigatorKey,
+            routes: [GoRoute(path: '/wallet', builder: (context, state) => const ShopPage())],
+          ),
+          // M12 — Thông báo.
+          StatefulShellBranch(
+            navigatorKey: _notificationsNavigatorKey,
+            routes: [GoRoute(path: '/notifications', builder: (context, state) => const ActivityPage())],
+          ),
+          // M13 — Hồ sơ.
           StatefulShellBranch(
             navigatorKey: _profileNavigatorKey,
             routes: [GoRoute(path: '/profile', builder: (context, state) => const ProfilePage())],
@@ -122,75 +120,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
 
-      // Thông báo / Hoạt động — mở từ màn Cá nhân.
-      GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-        path: '/activity',
-        builder: (context, state) => const ActivityPage(),
-      ),
+      // M3 — Tìm kiếm (push từ icon kính lúp).
+      GoRoute(parentNavigatorKey: _rootNavigatorKey, path: '/search', builder: (context, state) => const SearchPage()),
 
-      // Truyện đã tải (offline) — mở từ Cài đặt.
-      GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-        path: '/downloads',
-        builder: (context, state) => const DownloadsPage(),
-      ),
-
-      // Cài đặt — mở từ bánh răng ở tab Cá nhân.
-      GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-        path: '/settings',
-        builder: (context, state) => const SettingsPage(),
-      ),
-
-      // Quản lý thiết bị đang đăng nhập (giới hạn tối đa 3 thiết bị).
-      GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-        path: '/settings/devices',
-        builder: (context, state) => const ActiveDevicesPage(),
-      ),
-
-      // Văn bản: terms | privacy | copyright | faq.
-      GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-        path: '/legal/:id',
-        builder: (context, state) => LegalPage(docId: state.pathParameters['id'] ?? ''),
-      ),
-
-      // Bản debug: gallery component redesign để so với mockup.
-      if (kDebugMode)
-        GoRoute(
-          parentNavigatorKey: _rootNavigatorKey,
-          path: '/debug/components',
-          builder: (context, state) => const PfGalleryPage(),
-        ),
-
-      // Tất cả thể loại (lưới 2 cột) — mở từ khối Thể loại ở Trang chủ.
+      // M2 — Thể loại / Xếp hạng.
       GoRoute(parentNavigatorKey: _rootNavigatorKey, path: '/genres', builder: (context, state) => const BrowsePage()),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/ranking',
+        builder: (context, state) => const RankingPage(),
+      ),
 
-      // Pushable Sub-routes on Root Navigator:
-      // 1. Series Detail Page: /series/:id
+      // M17 — Lịch ra tập.
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/schedule',
+        builder: (context, state) => const UpdatesByDayPage(),
+      ),
+
+      // M4 — Chi tiết truyện.
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/series/:id',
-        builder: (context, state) {
-          final seriesId = state.pathParameters['id'] ?? '';
-          return SeriesDetailPage(seriesId: seriesId);
-        },
+        builder: (context, state) => SeriesDetailPage(seriesId: state.pathParameters['id'] ?? ''),
       ),
 
-      // F-22: Xem thử chương cho người duyệt bên ngoài (link mời từ Producer > Preview links).
-      // Ngoài bottom nav, KHÔNG cần đăng nhập — redirect phía trên chỉ chặn `/reader/...`.
-      GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-        path: '/review/invite/:token',
-        builder: (context, state) => PreviewChapterPage(
-          key: ValueKey('preview-${state.pathParameters['token']}'),
-          token: state.pathParameters['token'] ?? '',
-        ),
-      ),
-
-      // 2. Comic Reader Page: /reader/:id?chapterId=...
+      // M5 — Trình đọc: /reader/:id?chapterId=...&lang=...
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/reader/:id',
@@ -206,6 +161,69 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
+
+      // M10 — Lịch sử nạp; M11 — Truyện đã mua.
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/wallet/history',
+        builder: (context, state) => const PendingRedesignPage(title: 'Lịch sử nạp', mockup: 'M10'),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/wallet/purchased',
+        builder: (context, state) => const PendingRedesignPage(title: 'Truyện đã mua', mockup: 'M11'),
+      ),
+
+      // M18 — Cài đặt thông báo.
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/notifications/settings',
+        builder: (context, state) => const PendingRedesignPage(title: 'Thông báo', mockup: 'M18'),
+      ),
+
+      // Cài đặt chi tiết (dần gộp vào M13 Hồ sơ).
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/settings',
+        builder: (context, state) => const SettingsPage(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/settings/devices',
+        builder: (context, state) => const ActiveDevicesPage(),
+      ),
+
+      // Truyện đã tải (offline).
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/downloads',
+        builder: (context, state) => const DownloadsPage(),
+      ),
+
+      // Văn bản: terms | privacy | copyright | faq.
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/legal/:id',
+        builder: (context, state) => LegalPage(docId: state.pathParameters['id'] ?? ''),
+      ),
+
+      // F-22: Xem thử chương cho người duyệt bên ngoài — không cần đăng nhập.
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/review/invite/:token',
+        builder: (context, state) => PreviewChapterPage(
+          key: ValueKey('preview-${state.pathParameters['token']}'),
+          token: state.pathParameters['token'] ?? '',
+        ),
+      ),
+
+      // Bản debug: gallery component redesign để so với mockup.
+      if (kDebugMode)
+        GoRoute(
+          parentNavigatorKey: _rootNavigatorKey,
+          path: '/debug/components',
+          builder: (context, state) => const PfGalleryPage(),
+        ),
     ],
   );
 
@@ -232,6 +250,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return router;
 });
+
+/// Đường dẫn của bản giao diện cũ → đường dẫn mới (link đã lưu, thông báo cũ, deep link).
+/// Trả `null` khi không cần đổi.
+String? legacyRouteRedirect(Uri uri) {
+  final target = switch (uri.path) {
+    '/for-you' => '/',
+    '/shop' => '/wallet',
+    '/activity' => '/notifications',
+    _ => null,
+  };
+  if (target == null) return null;
+  return uri.hasQuery ? '$target?${uri.query}' : target;
+}
 
 /// Flutter web dùng hash URL (`/#/...`). Link mời người duyệt của web lại có dạng đường dẫn thật
 /// `/review/invite/<token>`: khi trang web được mở thẳng bằng đường dẫn đó (không có `#/...`)
