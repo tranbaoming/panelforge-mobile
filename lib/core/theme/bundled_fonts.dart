@@ -11,6 +11,7 @@ void configureBundledFonts() {
       'newsreader': 'Newsreader',
       'jetbrainsmono': 'JetBrains Mono',
       'bebasneue': 'Bebas Neue',
+      'inter': 'Inter',
     };
     for (final family in fontFamilies.entries) {
       final license = await rootBundle.loadString(

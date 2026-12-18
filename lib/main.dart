@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme/bundled_fonts.dart';
+import 'design/pf_theme.dart';
 import 'navigation/app_router.dart';
 import 'providers/api_providers.dart';
 import 'providers/library_sync_provider.dart';
@@ -99,8 +100,8 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
       scaffoldMessengerKey: _messengerKey,
       title: 'PanelForge',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
+      theme: PfTheme.light,
+      darkTheme: PfTheme.dark,
       themeMode: ref.watch(appThemeModeProvider),
       routerConfig: router,
       // ForgeColors đọc độ sáng hiệu lực; đổi chế độ thì dựng lại cây để mọi màn hình lấy bảng màu mới.
