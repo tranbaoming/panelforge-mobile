@@ -2,8 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../core/theme/web_reader_colors.dart';
+import '../design/pf_ui.dart';
 import '../models/api_dtos.dart';
 import '../navigation/read_guard.dart';
 import '../providers/api_providers.dart';
@@ -23,24 +22,26 @@ const List<({int amount, String tag})> kTopupPackages = [
 ];
 const List<int> kVietQrTopupAmounts = [20000, 50000, 100000, 200000, 500000, 1000000];
 
+/// Form "Nạp tiền vào Ví" (M8). Nhúng trong tab Ví ([embedded]) hoặc mở thành sheet qua [show]
+/// (vd. từ sheet mở khóa tập khi thiếu số dư). Đơn VietQR mở sheet M9 ([showVietQrSheet]).
 class WalletTopupDialog extends ConsumerStatefulWidget {
   static const minTopupVnd = 1000;
   static const maxTopupVnd = 50000000;
 
-  final int initialTab;
+  /// Giá tham chiếu một tập trả phí để gợi ý "≈ N tập".
+  static const referenceEpisodePriceVnd = 5000;
+
   final bool closeOnApproved;
   final bool embedded;
 
   /// Ngữ cảnh bộ truyện đang đọc — giúp đơn nạp hiển thị đúng Studio trên màn hình Thanh toán của Producer.
   final String? seriesId;
 
-  /// Số tiền còn thiếu (vd. để mở khóa chương) — chọn sẵn mệnh giá nhỏ nhất đủ bù, giống bản web
-  /// (`/wallet?amount=<số còn thiếu>`).
+  /// Số tiền còn thiếu (vd. để mở khóa tập) — chọn sẵn mệnh giá nhỏ nhất đủ bù.
   final int? suggestedAmountVnd;
 
   const WalletTopupDialog({
     super.key,
-    this.initialTab = 0,
     this.seriesId,
     this.suggestedAmountVnd,
     this.closeOnApproved = false,
@@ -55,7 +56,8 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
     return kTopupPackages.last.amount;
   }
 
-  /// Mở Ví. Guest sẽ được yêu cầu đăng nhập trước khi thanh toán.
+  /// Mở form nạp (initialTab 0) hoặc lịch sử giao dịch (initialTab 1) thành sheet.
+  /// Guest sẽ được yêu cầu đăng nhập trước khi thanh toán.
   static Future<void> show(
     BuildContext context, {
     int initialTab = 0,
@@ -69,14 +71,18 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
       openLoginForCurrentRoute(context, fallbackRedirect: seriesId != null ? '/series/$seriesId' : '/wallet');
       return Future.value();
     }
-    return showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (context) => WalletTopupDialog(
-        initialTab: initialTab,
-        seriesId: seriesId,
-        suggestedAmountVnd: suggestedAmountVnd,
-        closeOnApproved: closeOnApproved,
+    if (initialTab == 1) {
+      return showPfSheet<void>(context, title: 'Lịch sử giao dịch', builder: (_) => const _HistorySheetBody());
+    }
+    return showPfSheet<void>(
+      context,
+      title: 'Nạp tiền vào Ví',
+      builder: (_) => SingleChildScrollView(
+        child: WalletTopupDialog(
+          seriesId: seriesId,
+          suggestedAmountVnd: suggestedAmountVnd,
+          closeOnApproved: closeOnApproved,
+        ),
       ),
     );
   }
@@ -85,60 +91,102 @@ class WalletTopupDialog extends ConsumerStatefulWidget {
   ConsumerState<WalletTopupDialog> createState() => _WalletTopupDialogState();
 }
 
-class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _HistorySheetBody extends ConsumerWidget {
+  const _HistorySheetBody();
 
-  // Tab 1: Mệnh giá nạp VNĐ
-  int _selectedAmountVnd = 50000;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final transactions = ref.watch(walletNotifierProvider).asData?.value.transactions ?? const [];
+    if (transactions.isEmpty) {
+      return const PfMessageCard(
+        icon: Icons.receipt_long_outlined,
+        title: 'Chưa có giao dịch nào',
+        message: 'Lịch sử nạp tiền và mở khóa tập sẽ hiển thị tại đây.',
+        tone: PfTone.info,
+      );
+    }
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.7,
+      child: WalletHistoryList(transactions: transactions),
+    );
+  }
+}
+
+class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> {
+  int _selectedAmountVnd = 100000;
   late final TextEditingController _amountController;
   bool _isLoadingQr = false;
-  ({String userId, TopupResponse order})? _topupData;
   String? _hiddenOrderId;
   StreamSubscription<BillingEvent>? _billingSub;
+  Timer? _clock;
 
   static bool get _useGooglePlayBilling => GooglePlayBillingService.isSupportedPlatform;
 
-  Iterable<int> get _vndAmounts => _useGooglePlayBilling ? kTopupPackages.map((pkg) => pkg.amount) : kVietQrTopupAmounts;
+  Iterable<int> get _vndAmounts =>
+      _useGooglePlayBilling ? kTopupPackages.map((pkg) => pkg.amount) : kVietQrTopupAmounts;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this, initialIndex: widget.initialTab.clamp(0, 1));
     final suggested = widget.suggestedAmountVnd;
+    if (_useGooglePlayBilling) _selectedAmountVnd = 50000;
     if (suggested != null && suggested > 0) {
       _selectedAmountVnd = _useGooglePlayBilling
           ? WalletTopupDialog.presetFor(suggested)
           : suggested.clamp(WalletTopupDialog.minTopupVnd, WalletTopupDialog.maxTopupVnd);
     }
-    _amountController = TextEditingController(text: _selectedAmountVnd.toString());
-    // Mở Ví từ bất kỳ đâu (Cài đặt, sheet mở khóa chương...) → lấy số dư & lịch sử mới nhất,
-    // giữ dữ liệu đang hiện trong lúc tải để không nháy.
+    _amountController = TextEditingController(
+      text: _vndAmounts.contains(_selectedAmountVnd) ? '' : _selectedAmountVnd.toString(),
+    );
+    // Mở Ví từ bất kỳ đâu → lấy số dư & lịch sử mới nhất, giữ dữ liệu đang hiện trong lúc tải để không nháy.
     Future.microtask(() {
       if (mounted && ref.read(authStateProvider).isAuthenticated) {
         ref.read(walletNotifierProvider.notifier).refresh(silent: true);
       }
     });
     if (_useGooglePlayBilling) {
-      // Thông báo kết quả do PanelForgeApp hiển thị; hộp thoại chỉ tắt trạng thái đang mua.
+      // Thông báo kết quả do PanelForgeApp hiển thị; form chỉ tắt trạng thái đang mua.
       _billingSub = ref.read(googlePlayBillingProvider).events.listen((event) {
         if (!mounted) return;
         if (_isLoadingQr) setState(() => _isLoadingQr = false);
       });
     }
+    // Đếm ngược của thẻ "đơn đang chờ".
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _pendingOrder() != null) setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _billingSub?.cancel();
+    _clock?.cancel();
     _amountController.dispose();
-    _tabController.dispose();
     super.dispose();
   }
 
+  String? get _userId {
+    final auth = ref.read(authStateProvider);
+    return auth.isAuthenticated ? auth.user?.id : null;
+  }
+
+  /// Đơn VietQR đang chờ của tài khoản này (lưu trên máy hoặc server trả trong Ví) — khôi phục khi mở lại.
+  TopupResponse? _pendingOrder() {
+    final userId = _userId;
+    if (userId == null || _useGooglePlayBilling) return null;
+    final order =
+        PreferencesService.getPendingTopup(userId) ?? ref.read(walletNotifierProvider).asData?.value.pendingTopup;
+    if (order == null || order.orderId == _hiddenOrderId) return null;
+    return order;
+  }
+
   Future<void> _startTopup() async {
-    if (widget.embedded && !ref.read(authStateProvider).isAuthenticated) {
+    if (!ref.read(authStateProvider).isAuthenticated) {
       showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để nạp tiền vào Ví.');
-      openLoginForCurrentRoute(context, fallbackRedirect: widget.seriesId != null ? '/series/${widget.seriesId}' : '/wallet');
+      openLoginForCurrentRoute(
+        context,
+        fallbackRedirect: widget.seriesId != null ? '/series/${widget.seriesId}' : '/wallet',
+      );
       return;
     }
     if (_useGooglePlayBilling) {
@@ -164,37 +212,42 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
   }
 
   Future<void> _generateVietQR() async {
-    final auth = ref.read(authStateProvider);
-    final userId = auth.isAuthenticated ? auth.user?.id : null;
-    setState(() {
-      _isLoadingQr = true;
-      _topupData = null;
-    });
-
+    final userId = _userId;
+    setState(() => _isLoadingQr = true);
     try {
-      final order = await ref
-          .read(monetizationServiceProvider)
-          .createVietQrOrder(purpose: PaymentPurpose.topup, amountVnd: _selectedAmountVnd, seriesId: widget.seriesId);
+      final order =
+          (await ref
+                  .read(monetizationServiceProvider)
+                  .createVietQrOrder(
+                    purpose: PaymentPurpose.topup,
+                    amountVnd: _selectedAmountVnd,
+                    seriesId: widget.seriesId,
+                  ))
+              .stampedAt(DateTime.now());
       if (userId != null && !order.isCompleted) {
-        unawaited(PreferencesService.savePendingTopup(userId, order));
+        await PreferencesService.savePendingTopup(userId, order);
       }
-      if (mounted) {
-        if (ref.read(authStateProvider).user?.id != userId) {
-          setState(() => _isLoadingQr = false);
-          return;
-        }
-        if (order.isCompleted) {
-          await _onTopupApproved(TransactionStatusDto(
-            orderCode: order.orderId, status: order.status, isCompleted: true, amountVnd: order.amountVnd,
-          ));
-          return;
-        }
-        setState(() {
-          _isLoadingQr = false;
-          _hiddenOrderId = null;
-          _topupData = userId == null ? null : (userId: userId, order: order);
-        });
+      if (!mounted) return;
+      if (_userId != userId) {
+        setState(() => _isLoadingQr = false);
+        return;
       }
+      setState(() {
+        _isLoadingQr = false;
+        _hiddenOrderId = null;
+      });
+      if (order.isCompleted) {
+        await _onTopupApproved(
+          TransactionStatusDto(
+            orderCode: order.orderId,
+            status: order.status,
+            isCompleted: true,
+            amountVnd: order.amountVnd,
+          ),
+        );
+        return;
+      }
+      await _openOrder(order);
     } catch (e) {
       debugPrint('[WalletTopupDialog] Tạo đơn VietQR thất bại: $e');
       if (!mounted) return;
@@ -213,123 +266,149 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
     }
   }
 
-  /// Producer đã duyệt đơn nạp trên Web → làm mới số dư thật từ `/api/wallet/me`.
+  /// Mở sheet M9 cho đơn [order]. Đóng sheet giữ đơn; huỷ thì bỏ đơn.
+  Future<void> _openOrder(TopupResponse order) {
+    final userId = _userId;
+    return showVietQrSheet(
+      context,
+      order: order,
+      onApproved: (status) async {
+        if (userId != null) await PreferencesService.clearPendingTopup(userId, order.orderId);
+        if (mounted) await _onTopupApproved(status);
+      },
+      onRejectedOrExpired: (_) {
+        if (userId != null) unawaited(PreferencesService.clearPendingTopup(userId, order.orderId));
+        if (mounted) setState(() => _hiddenOrderId = order.orderId);
+      },
+      onCancel: () => _cancelOrder(order),
+    );
+  }
+
+  void _cancelOrder(TopupResponse order) {
+    final userId = _userId;
+    if (userId != null) unawaited(PreferencesService.clearPendingTopup(userId, order.orderId));
+    if (mounted) setState(() => _hiddenOrderId = order.orderId);
+  }
+
+  /// Đơn nạp đã được duyệt → làm mới số dư thật từ `/api/wallet/me`.
   Future<void> _onTopupApproved(TransactionStatusDto status) async {
     await ref.read(walletNotifierProvider.notifier).refresh(silent: true);
     if (!mounted) return;
     setState(() {
       _hiddenOrderId = status.orderCode;
-      _topupData = null;
       _isLoadingQr = false;
     });
     showPaymentSuccessSnackBar(context, 'Nạp thành công +${formatVnd(status.amountVnd)} vào Ví!');
     if (widget.closeOnApproved && !widget.embedded) Navigator.of(context).pop();
   }
 
+  bool get _amountValid =>
+      _selectedAmountVnd >= WalletTopupDialog.minTopupVnd && _selectedAmountVnd <= WalletTopupDialog.maxTopupVnd;
+
   @override
   Widget build(BuildContext context) {
-    if (widget.embedded) {
-      return _buildTopupTab();
-    }
-    final palette = WebStudioColors.of(context);
-    final walletState = ref.watch(walletNotifierProvider);
-    final wallet = walletState.asData?.value;
-    final cachedVnd = PreferencesService.getLocalBalanceVnd();
-    final currentVnd = wallet?.balanceVnd ?? cachedVnd;
+    final c = context.pf;
+    ref.watch(walletNotifierProvider);
+    ref.watch(authStateProvider);
+    final pending = _pendingOrder();
+    return Column(
+      key: const ValueKey('wallet-topup-form'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (pending != null) ...[
+          _PendingOrderCard(order: pending, onResume: () => _openOrder(pending), onCancel: () => _cancelOrder(pending)),
+          const SizedBox(height: PfSpace.lg),
+        ],
+        WalletAmountGrid(
+          amounts: _vndAmounts,
+          selectedAmount: _selectedAmountVnd,
+          enabled: !_isLoadingQr,
+          onSelected: (amount) {
+            setState(() => _selectedAmountVnd = amount);
+            _amountController.clear();
+          },
+        ),
+        if (!_useGooglePlayBilling) ...[
+          const SizedBox(height: PfSpace.md),
+          Text('Hoặc nhập số khác', style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+          const SizedBox(height: PfSpace.xs),
+          TextField(
+            key: const ValueKey('topup-custom-amount'),
+            controller: _amountController,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              hintText: 'Tối thiểu ${formatVnd(WalletTopupDialog.minTopupVnd)}',
+              suffixText: 'đ',
+              errorText: _amountController.text.isNotEmpty && !_amountValid
+                  ? 'Từ ${formatVnd(WalletTopupDialog.minTopupVnd)} đến ${formatVnd(WalletTopupDialog.maxTopupVnd)}'
+                  : null,
+            ),
+            onChanged: (value) {
+              final amount = int.tryParse(value.replaceAll(RegExp(r'[^0-9]'), ''));
+              setState(() => _selectedAmountVnd = amount ?? 0);
+            },
+          ),
+        ],
+        const SizedBox(height: PfSpace.lg),
+        Text('Phương thức', style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+        const SizedBox(height: PfSpace.xs),
+        // Android (CH Play) chỉ nạp qua Google Play Billing; nơi khác nạp bằng chuyển khoản VietQR.
+        _MethodRow(
+          key: ValueKey(_useGooglePlayBilling ? 'method-google-play' : 'method-vietqr'),
+          icon: _useGooglePlayBilling ? Icons.shop_rounded : Icons.qr_code_2_rounded,
+          title: _useGooglePlayBilling ? 'Google Play' : 'Chuyển khoản VietQR',
+          subtitle: _useGooglePlayBilling ? 'Số dư được cộng ngay khi xác thực' : 'Tự cộng tiền khi khớp nội dung',
+        ),
+        const SizedBox(height: PfSpace.lg),
+        PfPrimaryButton(
+          key: const ValueKey('topup-submit'),
+          label: _amountValid ? 'Nạp ${formatVnd(_selectedAmountVnd)}' : 'Nạp tiền',
+          expand: true,
+          loading: _isLoadingQr,
+          onPressed: _isLoadingQr || !_amountValid ? null : _startTopup,
+        ),
+      ],
+    );
+  }
+}
 
-    return Dialog(
-      backgroundColor: palette.panel,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: palette.border),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 700),
-        child: Column(
+class _MethodRow extends StatelessWidget {
+  const _MethodRow({super.key, required this.icon, required this.title, required this.subtitle});
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    return Semantics(
+      selected: true,
+      inMutuallyExclusiveGroup: true,
+      label: title,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.sm),
+        decoration: BoxDecoration(
+          color: c.primaryContainer,
+          borderRadius: PfRadius.tileAll,
+          border: Border.all(color: c.primary, width: 2),
+        ),
+        child: Row(
           children: [
-            // Header Bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Ví Tiền PanelForge',
-                          style: GoogleFonts.newsreader(fontSize: 20, fontWeight: FontWeight.w700, color: palette.ink),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: palette.action.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: palette.action.withValues(alpha: 0.3)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.account_balance_wallet_rounded, size: 14, color: palette.action),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    currentVnd == null ? 'Đang tải...' : formatVnd(currentVnd),
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      color: palette.action,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Đóng',
-                    icon: Icon(Icons.close_rounded, color: palette.muted),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-
-            // Tab Bar
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(
-                color: palette.field,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: palette.border),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                indicatorSize: TabBarIndicatorSize.tab,
-                dividerColor: Colors.transparent,
-                indicator: BoxDecoration(color: palette.action, borderRadius: BorderRadius.circular(10)),
-                labelColor: palette.onAction,
-                unselectedLabelColor: palette.muted,
-                labelStyle: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700),
-                tabs: const [
-                  Tab(icon: Icon(Icons.qr_code_rounded, size: 16), text: 'Nạp Tiền Vào Ví'),
-                  Tab(icon: Icon(Icons.history_rounded, size: 16), text: 'Lịch Sử Giao Dịch'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Tab Bar Views
+            Icon(Icons.radio_button_checked_rounded, size: 20, color: c.primary),
+            const SizedBox(width: PfSpace.sm),
+            Icon(icon, size: 20, color: c.onSurface),
+            const SizedBox(width: PfSpace.sm),
             Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [_buildTopupTab(), _buildTransactionHistoryTab()],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: PfText.bodySm.copyWith(color: c.onSurface, fontWeight: FontWeight.w600),
+                  ),
+                  Text(subtitle, style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+                ],
               ),
             ),
           ],
@@ -337,166 +416,65 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
       ),
     );
   }
+}
 
-  // ─── TAB 1: NẠP TIỀN VÀO VÍ ────────────────────────────────────────────────
-  Widget _buildTopupTab() {
-    final palette = WebStudioColors.of(context);
-    final auth = ref.watch(authStateProvider);
-    final userId = auth.isAuthenticated ? auth.user?.id : null;
-    final sharedOrder = ref.watch(walletNotifierProvider).asData?.value.pendingTopup;
-    final local = _topupData;
-    final pending = userId == null
+/// Thẻ khôi phục đơn VietQR đang chờ khi mở lại Ví.
+class _PendingOrderCard extends StatelessWidget {
+  const _PendingOrderCard({required this.order, required this.onResume, required this.onCancel});
+
+  final TopupResponse order;
+  final VoidCallback onResume;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = order.expiresAt?.difference(DateTime.now());
+    final countdown = left == null || left.isNegative
         ? null
-        : (local?.userId == userId ? local?.order : null) ?? PreferencesService.getPendingTopup(userId) ?? sharedOrder;
-
-    Widget wrapBody(Widget child) => widget.embedded
-        ? child
-        : SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: child,
-          );
-
-    if (userId != null && !_useGooglePlayBilling && !_isLoadingQr && pending != null && pending.orderId != _hiddenOrderId) {
-      final order = pending;
-      return wrapBody(
-        VietQrPaymentPanel(
-          key: ValueKey(order.orderId),
-          order: order,
-          title: 'Quét mã VietQR để nạp ${formatVnd(order.amountVnd)} vào Ví',
-          onApproved: (status) async {
-            await PreferencesService.clearPendingTopup(userId, order.orderId);
-            if (mounted) await _onTopupApproved(status);
-          },
-          onRejectedOrExpired: (_) {
-            // Keep the result in the open dialog, but do not reopen a finished order next time.
-            _topupData = (userId: userId, order: order);
-            unawaited(PreferencesService.clearPendingTopup(userId, order.orderId));
-          },
-          onCancel: () {
-            unawaited(PreferencesService.clearPendingTopup(userId, order.orderId));
-            setState(() {
-              _hiddenOrderId = order.orderId;
-              _topupData = null;
-            });
-          },
-        ),
-      );
-    }
-
-    return wrapBody(
-      Column(
+        : '${left.inMinutes.toString().padLeft(2, '0')}:${(left.inSeconds % 60).toString().padLeft(2, '0')}';
+    return Container(
+      key: const ValueKey('topup-pending-order'),
+      padding: const EdgeInsets.all(PfSpace.md),
+      decoration: BoxDecoration(color: PfColors.warningContainer, borderRadius: PfRadius.tileAll),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Chọn mệnh giá nạp vào Ví:',
-            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: palette.ink),
-          ),
-          const SizedBox(height: 12),
-
-          WalletAmountGrid(
-            amounts: _vndAmounts,
-            selectedAmount: _selectedAmountVnd,
-            enabled: !_isLoadingQr,
-            onSelected: (amount) {
-              setState(() => _selectedAmountVnd = amount);
-              _amountController.text = amount.toString();
-            },
-          ),
-          const SizedBox(height: 16),
-
-          if (!_useGooglePlayBilling) ...[
-            TextField(
-              controller: _amountController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Số tiền nạp (VNĐ)',
-                helperText: 'Từ 1.000 đến 50.000.000 ₫',
-              ),
-              onChanged: (value) => setState(() => _selectedAmountVnd = int.tryParse(value.trim()) ?? 0),
-            ),
-          ],
-          const SizedBox(height: 14),
-
-          // Nút nạp tiền (Google Play Billing trên Android CH Play; fallback VietQR trên Desktop/Dev)
-          ElevatedButton(
-            onPressed: _isLoadingQr ||
-                    _selectedAmountVnd < WalletTopupDialog.minTopupVnd ||
-                    _selectedAmountVnd > WalletTopupDialog.maxTopupVnd
-                ? null
-                : _startTopup,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: palette.action,
-              foregroundColor: palette.onAction,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: _isLoadingQr
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: palette.onAction),
-                  )
-                : Text(
-                    _useGooglePlayBilling ? 'Thanh Toán Qua Google Play' : 'Tạo Mã VietQR Thanh Toán',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700),
+          Row(
+            children: [
+              const Icon(Icons.hourglass_top_rounded, size: 18, color: PfColors.warning),
+              const SizedBox(width: PfSpace.sm),
+              Expanded(
+                child: Text(
+                  'Đơn nạp ${formatVnd(order.amountVnd)} đang chờ thanh toán'
+                  '${countdown == null ? '' : ' · còn $countdown'}',
+                  style: PfText.bodySm.copyWith(
+                    color: PfColors.warning,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: PfText.tabular,
                   ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            _useGooglePlayBilling
-                ? 'Thanh toán an toàn qua Google Play Billing. Số dư được cộng ngay khi xác thực.'
-                : 'Số dư được cộng ngay khi Studio xác nhận đã nhận tiền.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted),
+          const SizedBox(height: PfSpace.sm),
+          Row(
+            children: [
+              PfLinkButton(key: const ValueKey('topup-pending-cancel'), label: 'Huỷ đơn', onPressed: onCancel),
+              const Spacer(),
+              PfPrimaryButton(
+                key: const ValueKey('topup-pending-resume'),
+                label: 'Tiếp tục thanh toán',
+                onPressed: onResume,
+              ),
+            ],
           ),
         ],
       ),
     );
   }
-
-  // ─── TAB 2: LỊCH SỬ GIAO DỊCH ──────────────────────────────────────────────
-  Widget _buildTransactionHistoryTab() {
-    final palette = WebStudioColors.of(context);
-    final transactions = ref.watch(walletNotifierProvider).asData?.value.transactions ?? const [];
-
-    if (transactions.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: palette.field,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: palette.border),
-                ),
-                child: Icon(Icons.receipt_long_outlined, size: 40, color: palette.muted),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Chưa có giao dịch nào',
-                style: GoogleFonts.newsreader(fontSize: 17, fontWeight: FontWeight.w600, color: palette.ink),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Lịch sử nạp tiền và thanh toán chapter sẽ hiển thị tại đây.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return WalletHistoryList(transactions: transactions);
-  }
 }
 
-/// The web wallet's two- or three-column preset grid, reused in the shop and payment form.
+/// Lưới 3×2 mệnh giá nạp (M8): ô 100.000đ gắn "PHỔ BIẾN" và gợi ý số tập đọc được.
 class WalletAmountGrid extends StatelessWidget {
   const WalletAmountGrid({
     super.key,
@@ -511,33 +489,71 @@ class WalletAmountGrid extends StatelessWidget {
   final int? selectedAmount;
   final bool enabled;
 
+  static const popularAmount = 100000;
+
   @override
   Widget build(BuildContext context) {
-    final palette = WebStudioColors.of(context);
+    final c = context.pf;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 390 && MediaQuery.textScalerOf(context).scale(14) <= 18 ? 3 : 2;
-        final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
+        final columns = MediaQuery.textScalerOf(context).scale(14) <= 18 && constraints.maxWidth >= 300 ? 3 : 2;
+        final width = (constraints.maxWidth - PfSpace.sm * (columns - 1)) / columns;
         return Wrap(
-          spacing: 12,
-          runSpacing: 12,
+          spacing: PfSpace.sm,
+          runSpacing: PfSpace.sm,
           children: [
             for (final amount in amounts)
               SizedBox(
                 width: width,
                 child: Semantics(
-                  selected: selectedAmount == null ? null : selectedAmount == amount,
-                  child: OutlinedButton(
-                    onPressed: enabled ? () => onSelected(amount) : null,
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: selectedAmount == amount ? palette.action.withValues(alpha: 0.10) : palette.field,
-                      foregroundColor: selectedAmount == amount ? palette.action : palette.ink,
-                      side: BorderSide(color: selectedAmount == amount ? palette.action : palette.border),
-                      minimumSize: const Size(44, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  button: true,
+                  selected: selectedAmount == amount,
+                  child: Material(
+                    color: selectedAmount == amount ? c.primaryContainer : c.surfaceContainerLow,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: PfRadius.tileAll,
+                      side: BorderSide(
+                        color: selectedAmount == amount ? c.primary : c.outline,
+                        width: selectedAmount == amount ? 2 : 1,
+                      ),
                     ),
-                    child: Text(formatVnd(amount), textAlign: TextAlign.center),
+                    child: InkWell(
+                      key: ValueKey('topup-amount-$amount'),
+                      customBorder: RoundedRectangleBorder(borderRadius: PfRadius.tileAll),
+                      onTap: enabled ? () => onSelected(amount) : null,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 64),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: PfSpace.xs, vertical: PfSpace.sm),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (amount == popularAmount)
+                                Text(
+                                  'PHỔ BIẾN',
+                                  style: PfText.labelSm.copyWith(color: c.primary, fontWeight: FontWeight.w700),
+                                ),
+                              Text(
+                                formatVnd(amount),
+                                textAlign: TextAlign.center,
+                                style: PfText.bodySm.copyWith(
+                                  color: c.onSurface,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: PfText.tabular,
+                                ),
+                              ),
+                              if (amount == popularAmount)
+                                Text(
+                                  '≈ ${amount ~/ WalletTopupDialog.referenceEpisodePriceVnd} tập '
+                                  '${formatVnd(WalletTopupDialog.referenceEpisodePriceVnd)}',
+                                  textAlign: TextAlign.center,
+                                  style: PfText.labelSm.copyWith(color: c.onSurfaceMeta),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

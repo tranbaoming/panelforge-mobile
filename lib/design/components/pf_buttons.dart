@@ -207,10 +207,13 @@ class PfCountBadge extends StatelessWidget {
 
 /// Liên kết chữ xanh "Xem tất cả ›".
 class PfLinkButton extends StatelessWidget {
-  const PfLinkButton({super.key, required this.label, required this.onPressed});
+  const PfLinkButton({super.key, required this.label, required this.onPressed, this.foreground});
 
   final String label;
   final VoidCallback? onPressed;
+
+  /// Màu chữ riêng (vd. chữ sáng trên sân khấu than chì).
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
@@ -219,7 +222,7 @@ class PfLinkButton extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(44, 44),
         padding: const EdgeInsets.symmetric(horizontal: PfSpace.xs),
-        foregroundColor: context.pf.isDark ? context.pf.onPrimaryContainer : context.pf.primary,
+        foregroundColor: foreground ?? (context.pf.isDark ? context.pf.onPrimaryContainer : context.pf.primary),
         textStyle: PfText.labelMd,
       ),
       child: Text(label),

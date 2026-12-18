@@ -45,7 +45,9 @@ void main() {
           );
     }
 
-    testWidgets('App opens straight to Truyện with the five redesign tabs when not signed in', (WidgetTester tester) async {
+    testWidgets('App opens straight to Truyện with the five redesign tabs when not signed in', (
+      WidgetTester tester,
+    ) async {
       await openApp(tester);
 
       expect(find.byType(LoginPage), findsNothing);
@@ -95,9 +97,7 @@ void main() {
       expect(legacyRouteRedirect(Uri.parse('/series/abc')), isNull);
     });
 
-    testWidgets('A chapter link opens the Reader for guests and can return to browsing', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('A chapter link opens the Reader for guests and can return to browsing', (WidgetTester tester) async {
       await openApp(tester);
 
       final router = containerOf(tester).read(appRouterProvider);
@@ -166,7 +166,7 @@ void main() {
       await tester.tap(find.byTooltip('Ví'));
       await tester.pumpAndSettle();
       expect(find.text('Đăng nhập để xem số dư Ví và nạp tiền.'), findsOneWidget);
-      expect(find.text('Ví PanelForge'), findsOneWidget);
+      expect(find.text('Số dư Ví'), findsOneWidget);
       expect(find.text('Nạp tiền vào Ví'), findsOneWidget);
       expect(find.text('GÓI VIP'), findsNothing);
       expect(find.text('20.000đ'), findsOneWidget);
@@ -361,9 +361,7 @@ void main() {
       expect(PreferencesService.getKeepScreenOn(), isTrue);
     });
 
-    testWidgets('Thông báo tab lists activity without Review center', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('Thông báo tab lists activity without Review center', (WidgetTester tester) async {
       await openApp(tester);
       await tester.tap(find.byTooltip('Thông báo').last);
       await tester.pumpAndSettle();

@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/models/api_dtos.dart';
 import 'package:panelforge/models/comic_model.dart';
-import 'package:panelforge/providers/api_providers.dart' show AuthNotifier, AuthState, AuthUser, MobileAuthRole, authStateProvider;
+import 'package:panelforge/providers/api_providers.dart'
+    show AuthNotifier, AuthState, AuthUser, MobileAuthRole, authStateProvider;
 import 'package:panelforge/services/monetization_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/unlock_chapter_bottom_sheet.dart';
@@ -69,14 +70,15 @@ void main() {
     final api = _WalletApi();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authStateProvider.overrideWith(_ReaderAuth.new), monetizationServiceProvider.overrideWithValue(api)],
+        overrides: [
+          authStateProvider.overrideWith(_ReaderAuth.new),
+          monetizationServiceProvider.overrideWithValue(api),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => WalletTopupDialog.show(context),
-                child: const Text('Open wallet'),
-              ),
+              builder: (context) =>
+                  TextButton(onPressed: () => WalletTopupDialog.show(context), child: const Text('Open wallet')),
             ),
           ),
         ),
@@ -84,7 +86,7 @@ void main() {
     );
     await tester.tap(find.text('Open wallet'));
     await tester.pumpAndSettle();
-    final create = find.text('Tạo Mã VietQR Thanh Toán');
+    final create = find.byKey(const ValueKey('topup-submit'));
     await tester.ensureVisible(create);
     await tester.tap(create);
     await tester.pumpAndSettle();
@@ -92,19 +94,23 @@ void main() {
     expect(tester.widget<VietQrPaymentPanel>(panel).order.orderId, 'PF123456');
     expect(PreferencesService.getPendingTopup('u2'), isNull);
 
+    // Đóng sheet M9: đơn vẫn chờ, form nạp hiện thẻ khôi phục và mở lại đúng đơn cũ.
     Navigator.of(tester.element(panel)).pop();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open wallet'));
+    expect(panel, findsNothing);
+    expect(find.byKey(const ValueKey('topup-pending-order')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('topup-pending-resume')));
     await tester.pumpAndSettle();
     expect(tester.widget<VietQrPaymentPanel>(panel).order.orderId, 'PF123456');
     expect(api.createRequests, 1);
 
-    final cancel = find.text('Huỷ / chọn lại');
+    final cancel = find.byKey(const ValueKey('vietqr-cancel'));
     await tester.ensureVisible(cancel);
     await tester.tap(cancel);
     await tester.pumpAndSettle();
     expect(PreferencesService.getPendingTopup('u1'), isNull);
     expect(panel, findsNothing);
+    expect(find.byKey(const ValueKey('topup-pending-order')), findsNothing);
   });
 
   group('Initial wallet balance & no fake 50.000đ (AUD-FL-07)', () {
@@ -131,7 +137,9 @@ void main() {
             walletNotifierProvider.overrideWith(_LoadingWalletNotifier.new),
             authStateProvider.overrideWith(_ReaderAuth.new),
           ],
-          child: const MaterialApp(home: Scaffold(body: Center(child: WalletChip(isServerConnected: true)))),
+          child: const MaterialApp(
+            home: Scaffold(body: Center(child: WalletChip(isServerConnected: true))),
+          ),
         ),
       );
       await tester.pump();
@@ -140,8 +148,9 @@ void main() {
       expect(find.text('50.000đ'), findsNothing);
     });
 
-    testWidgets('UnlockChapterBottomSheet shows loading state instead of fake 50.000đ while server is loading',
-        (tester) async {
+    testWidgets('UnlockChapterBottomSheet shows loading state instead of fake 50.000đ while server is loading', (
+      tester,
+    ) async {
       const chapter = ChapterItem(
         id: 'ch-1',
         number: 1,

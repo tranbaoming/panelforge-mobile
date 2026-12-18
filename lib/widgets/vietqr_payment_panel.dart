@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../core/theme/web_reader_colors.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../design/pf_ui.dart';
 import '../models/api_dtos.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
@@ -94,8 +100,10 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
   static const _maxPollingDuration = Duration(minutes: 15);
 
   Timer? _timer;
+  Timer? _clock;
+  late final DateTime _openedAt = DateTime.now();
+  bool _savingQr = false;
   DateTime? _pollingStartedAt;
-  bool _isWaitingConfirmation = false;
   bool _isChecking = false;
   bool _connectionIssue = false;
   bool _handledFinalStatus = false;
@@ -105,11 +113,23 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
   void initState() {
     super.initState();
     _startPolling();
+    // Đồng hồ đếm ngược hạn thanh toán.
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  DateTime get _deadline => widget.order.expiresAt ?? _openedAt.add(TopupResponse.validFor);
+
+  Duration get _remaining {
+    final left = _deadline.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _clock?.cancel();
     super.dispose();
   }
 
@@ -175,21 +195,8 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
     }
   }
 
-  void _onTransferred() {
-    setState(() => _isWaitingConfirmation = true);
-    if (_timer == null || !_timer!.isActive) _startPolling();
-    _checkStatus();
-  }
-
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.darkSurface,
-        content: Text(message, style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 12.5)),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    if (mounted) showPfToast(context, message);
   }
 
   void _copy(String value, String label) {
@@ -197,211 +204,207 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
     _showSnack('Đã sao chép $label');
   }
 
+  String _payload(TopupResponse order) =>
+      VietQrPayload.fromImageUrl(
+        order.qrCodeUrl,
+        amountVnd: order.amountVnd,
+        addInfo: order.requiredTransferContent,
+      )?.encode() ??
+      '';
+
+  /// Lưu mã QR thành ảnh PNG trong thư mục Tải về / tài liệu của ứng dụng.
+  Future<void> _saveQr() async {
+    final data = _payload(widget.order);
+    if (data.isEmpty || _savingQr) {
+      if (data.isEmpty) _showSnack('Không tạo được ảnh mã QR cho đơn này');
+      return;
+    }
+    setState(() => _savingQr = true);
+    try {
+      final file = await saveVietQrPng(data, widget.order.orderId);
+      _showSnack('Đã lưu ảnh mã QR: ${file.path}');
+    } catch (e) {
+      _showSnack('Không lưu được ảnh mã QR');
+    } finally {
+      if (mounted) setState(() => _savingQr = false);
+    }
+  }
+
+  /// Mở ứng dụng ngân hàng qua liên kết VietQR (dl.vietqr.io) — điền sẵn tài khoản, số tiền, nội dung.
+  Future<void> _openBankApp() async {
+    final order = widget.order;
+    final payload = VietQrPayload.fromImageUrl(
+      order.qrCodeUrl,
+      amountVnd: order.amountVnd,
+      addInfo: order.requiredTransferContent,
+    );
+    final bank = await showPfSheet<String>(
+      context,
+      title: 'Chọn ứng dụng ngân hàng',
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (id, name) in kVietQrBankApps)
+            PfSettingsRow(key: ValueKey('bank-app-$id'), title: name, onTap: () => Navigator.of(sheetContext).pop(id)),
+        ],
+      ),
+    );
+    if (bank == null || !mounted) return;
+    final uri = Uri.https('dl.vietqr.io', '/pay', {
+      'app': bank,
+      if (payload != null) 'ba': '${payload.accountNumber}@${payload.bankBin}',
+      'am': '${order.amountVnd}',
+      'tn': order.requiredTransferContent,
+    });
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!ok) _showSnack('Không mở được ứng dụng ngân hàng. Hãy quét mã QR bằng app ngân hàng của bạn.');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final palette = WebStudioColors.of(context);
+    final c = context.pf;
     final order = widget.order;
     final status = _status;
     final rejected = status?.isRejected ?? false;
     final expired = status?.isExpired ?? false;
     final approved = status?.isApproved ?? false;
-
+    final remaining = _remaining;
+    final mm = remaining.inMinutes.toString().padLeft(2, '0');
+    final ss = (remaining.inSeconds % 60).toString().padLeft(2, '0');
     return Column(
+      key: const ValueKey('vietqr-panel'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: palette.field,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: palette.border),
+        if (widget.title.isNotEmpty) ...[
+          Semantics(
+            header: true,
+            child: Text(widget.title, style: PfText.headlineLg.copyWith(color: c.onSurface)),
           ),
-          child: Column(
-            children: [
-              Text(
-                widget.title,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: palette.ink),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => _buildQr(order, constraints.maxWidth),
-                  ),
+          const SizedBox(height: PfSpace.md),
+        ],
+        Center(
+          child: Container(
+            width: 260,
+            padding: const EdgeInsets.all(PfSpace.md),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(PfRadius.card),
+              border: Border.all(color: c.outline),
+            ),
+            child: Column(
+              children: [
+                _buildQr(order, 228),
+                const SizedBox(height: PfSpace.xs),
+                Text(
+                  'VietQR',
+                  style: PfText.labelMd.copyWith(color: const Color(0xFF1E2024), fontWeight: FontWeight.w700),
                 ),
-              ),
-              const SizedBox(height: 14),
-              _infoRow('Ngân hàng', order.bankName ?? '—', copyable: false),
-              _infoRow('Chủ tài khoản', order.accountName ?? '—'),
-              _infoRow('Số tài khoản', order.accountNumber ?? '—', copyable: order.accountNumber != null),
-              _infoRow('Số tiền', formatVnd(order.amountVnd), copyValue: order.amountVnd.toString(), highlight: true),
-              _infoRow('Nội dung CK', order.requiredTransferContent, highlight: true),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline_rounded, size: 16, color: AppColors.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Bắt buộc ghi đúng nội dung "${order.requiredTransferContent}" để Studio đối soát đơn của bạn.',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.ink),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: PfSpace.lg),
+        PfDividedCard(
+          children: [
+            _infoRow('Ngân hàng', order.bankName ?? '—', subtitle: order.accountName),
+            _infoRow('Số tài khoản', order.accountNumber ?? '—', copyLabel: 'số tài khoản'),
+            _infoRow(
+              'Số tiền',
+              formatVnd(order.amountVnd),
+              copyLabel: 'số tiền',
+              copyValue: order.amountVnd.toString(),
+            ),
+            _infoRow('Nội dung chuyển khoản', order.requiredTransferContent, copyLabel: 'nội dung', emphasize: true),
+          ],
+        ),
+        const SizedBox(height: PfSpace.md),
         if (rejected || expired)
-          _resultBanner(
-            icon: Icons.cancel_rounded,
-            color: AppColors.rose,
-            title: rejected ? 'Studio đã từ chối giao dịch' : 'Đơn thanh toán đã hết hạn',
+          PfStatusStrip(
+            key: const ValueKey('vietqr-result'),
+            tone: PfTone.error,
+            icon: Icons.error_outline_rounded,
             message: rejected
-                ? (status?.rejectionReason?.isNotEmpty == true
-                      ? 'Lý do: ${status!.rejectionReason}'
-                      : 'Vui lòng kiểm tra lại giao dịch hoặc tạo đơn mới.')
-                : 'Vui lòng tạo đơn mới nếu bạn vẫn muốn thanh toán.',
+                ? 'Giao dịch bị từ chối${status?.rejectionReason?.isNotEmpty == true ? ': ${status!.rejectionReason}' : '.'}'
+                : 'Đơn thanh toán đã hết hạn. Vui lòng tạo đơn mới.',
           )
         else if (approved)
-          _resultBanner(
-            icon: Icons.check_circle_rounded,
-            color: AppColors.mint,
-            title: 'Studio đã xác nhận thanh toán',
-            message: 'Đang cập nhật quyền lợi cho tài khoản của bạn...',
+          const PfStatusStrip(
+            key: ValueKey('vietqr-result'),
+            tone: PfTone.success,
+            icon: Icons.check_circle_outline_rounded,
+            message: 'Đã nhận thanh toán · đang cập nhật Ví của bạn...',
           )
-        else if (_isWaitingConfirmation)
-          _waitingBanner()
         else
-          ElevatedButton(
-            onPressed: _onTransferred,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.mint,
-              foregroundColor: Colors.black,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: Text(
-              'Tôi đã chuyển khoản',
-              style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800),
-            ),
+          _pendingStatus(c, remaining == Duration.zero ? null : '$mm:$ss'),
+        const SizedBox(height: PfSpace.lg),
+        if (!approved && !rejected && !expired) ...[
+          PfPrimaryButton(
+            key: const ValueKey('vietqr-open-bank'),
+            label: 'Mở app ngân hàng',
+            expand: true,
+            onPressed: _openBankApp,
           ),
-        const SizedBox(height: 8),
+          const SizedBox(height: PfSpace.sm),
+          PfOutlineButton(
+            key: const ValueKey('vietqr-save'),
+            label: _savingQr ? 'Đang lưu...' : 'Lưu ảnh mã QR',
+            icon: const Icon(Icons.download_rounded, size: 18),
+            expand: true,
+            onPressed: kIsWeb || _savingQr ? null : _saveQr,
+          ),
+          const SizedBox(height: PfSpace.sm),
+          PfLinkButton(
+            key: const ValueKey('vietqr-check'),
+            label: _isChecking ? 'Đang kiểm tra...' : 'Kiểm tra trạng thái',
+            onPressed: _isChecking ? null : () => _checkStatus(manual: true),
+          ),
+        ],
         if (!approved)
-          TextButton(
+          PfLinkButton(
+            key: const ValueKey('vietqr-cancel'),
+            label: rejected || expired ? 'Tạo đơn mới' : 'Huỷ đơn / chọn lại',
             onPressed: widget.onCancel,
-            child: Text(
-              rejected || expired ? 'Tạo đơn mới' : 'Huỷ / chọn lại',
-              style: GoogleFonts.plusJakartaSans(color: palette.muted, fontSize: 13),
-            ),
           ),
       ],
     );
   }
 
-  Widget _waitingBanner() {
-    final palette = WebStudioColors.of(context);
-    final timedOut = _pollingTimedOut;
+  Widget _pendingStatus(PfColors c, String? countdown) {
+    final timedOut = countdown == null || _pollingTimedOut;
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.field,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
-      ),
+      key: const ValueKey('vietqr-status'),
+      padding: const EdgeInsets.all(PfSpace.md),
+      decoration: BoxDecoration(color: PfColors.warningContainer, borderRadius: PfRadius.tileAll),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              if (!timedOut)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                )
-              else
-                const Icon(Icons.schedule_rounded, size: 18, color: AppColors.primary),
-              const SizedBox(width: 10),
+              const Icon(Icons.hourglass_top_rounded, size: 18, color: PfColors.warning),
+              const SizedBox(width: PfSpace.sm),
               Expanded(
                 child: Text(
-                  timedOut
-                      ? 'Studio chưa xác nhận. Bạn có thể kiểm tra lại sau — đơn vẫn được lưu.'
-                      : 'Đang chờ Studio xác nhận đã nhận tiền... (tự động kiểm tra mỗi 3 giây)',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
+                  timedOut ? 'Đang chờ thanh toán · đã quá 15 phút' : 'Đang chờ thanh toán · còn $countdown',
+                  style: PfText.bodySm.copyWith(
+                    color: PfColors.warning,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: PfText.tabular,
+                  ),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: PfSpace.xs),
+          Text(
+            timedOut
+                ? 'Nếu bạn đã chuyển khoản, tiền vẫn được cộng khi khớp nội dung. Chưa chuyển thì hãy tạo đơn mới.'
+                : 'Ghi đúng nội dung để hệ thống tự cộng tiền. Nếu chưa khớp, Admin sẽ duyệt tay.',
+            style: PfText.labelMd.copyWith(color: PfColors.warning),
+          ),
           if (_connectionIssue) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Mất kết nối tới máy chủ, đang thử lại...',
-              style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.rose),
-            ),
+            const SizedBox(height: PfSpace.xs),
+            Text('Mất kết nối tới máy chủ, đang thử lại...', style: PfText.labelMd.copyWith(color: PfColors.error)),
           ],
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _isChecking ? null : () => _checkStatus(manual: true),
-            icon: _isChecking
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                  )
-                : const Icon(Icons.refresh_rounded, size: 16),
-            label: const Text('Kiểm tra trạng thái'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              side: const BorderSide(color: AppColors.primary),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _resultBanner({required IconData icon, required Color color, required String title, required String message}) {
-    final palette = WebStudioColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: color),
-                ),
-                const SizedBox(height: 2),
-                Text(message, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.ink)),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -439,40 +442,119 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
     );
   }
 
-  Widget _infoRow(String label, String value, {bool highlight = false, bool copyable = true, String? copyValue}) {
-    final palette = WebStudioColors.of(context);
+  Widget _infoRow(
+    String label,
+    String value, {
+    String? subtitle,
+    String? copyLabel,
+    String? copyValue,
+    bool emphasize = false,
+  }) {
+    final c = context.pf;
+    final canCopy = copyLabel != null && value != '—';
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.sm),
       child: Row(
         children: [
-          Text('$label:', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted)),
-          const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: highlight ? palette.action : palette.ink,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+                Text(
+                  value,
+                  style: (emphasize ? PfText.titleMd : PfText.bodySm).copyWith(
+                    color: c.onSurface,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: PfText.tabular,
+                  ),
+                ),
+                if (subtitle != null && subtitle.isNotEmpty)
+                  Text(subtitle, style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+              ],
             ),
           ),
-          if (copyable && value != '—') ...[
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: () => _copy(copyValue ?? value, label.toLowerCase()),
-              borderRadius: BorderRadius.circular(6),
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.copy_rounded, size: 15, color: AppColors.primary),
-              ),
+          if (canCopy)
+            IconButton(
+              tooltip: 'Sao chép $copyLabel',
+              icon: Icon(Icons.content_copy_rounded, size: 20, color: c.primary),
+              onPressed: () => _copy(copyValue ?? value, copyLabel),
             ),
-          ] else
-            const SizedBox(width: 27),
         ],
       ),
     );
   }
+}
+
+/// Ứng dụng ngân hàng hỗ trợ liên kết VietQR (`dl.vietqr.io/pay?app=`).
+const kVietQrBankApps = [
+  ('vcb', 'Vietcombank'),
+  ('tcb', 'Techcombank'),
+  ('mb', 'MB Bank'),
+  ('bidv', 'BIDV'),
+  ('icb', 'VietinBank'),
+  ('acb', 'ACB'),
+  ('vpb', 'VPBank'),
+  ('tpb', 'TPBank'),
+];
+
+/// Vẽ mã VietQR thành ảnh PNG (nền trắng) và lưu vào thư mục Tải về (máy tính) / tài liệu ứng dụng (điện thoại).
+Future<File> saveVietQrPng(String data, String orderId) async {
+  final painter = QrPainter(
+    data: data,
+    version: QrVersions.auto,
+    gapless: true,
+    eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
+    dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+  );
+  const size = 720.0;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawRect(const Rect.fromLTWH(0, 0, size, size), Paint()..color = Colors.white);
+  canvas.translate(40, 40);
+  painter.paint(canvas, const Size(size - 80, size - 80));
+  final image = await recorder.endRecording().toImage(size.toInt(), size.toInt());
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  final dir = await getDownloadsDirectory().catchError((_) => null) ?? await getApplicationDocumentsDirectory();
+  final file = File(p.join(dir.path, 'PanelForge-VietQR-$orderId.png'));
+  await file.writeAsBytes(bytes!.buffer.asUint8List());
+  return file;
+}
+
+/// M9: sheet toàn màn hình "Quét mã để nạp". Đóng sheet không huỷ đơn — mở lại Ví sẽ khôi phục đơn đang chờ.
+Future<void> showVietQrSheet(
+  BuildContext context, {
+  required TopupResponse order,
+  required Future<void> Function(TransactionStatusDto status) onApproved,
+  required VoidCallback onCancel,
+  void Function(TransactionStatusDto status)? onRejectedOrExpired,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useRootNavigator: true,
+    useSafeArea: true,
+    builder: (sheetContext) => FractionallySizedBox(
+      heightFactor: 1,
+      child: PfSheetFrame(
+        title: 'Quét mã để nạp ${formatVnd(order.amountVnd)}',
+        child: SingleChildScrollView(
+          child: VietQrPaymentPanel(
+            key: ValueKey(order.orderId),
+            order: order,
+            title: '',
+            onApproved: (status) async {
+              await onApproved(status);
+              if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+            },
+            onRejectedOrExpired: onRejectedOrExpired,
+            onCancel: () {
+              onCancel();
+              Navigator.of(sheetContext).pop();
+            },
+          ),
+        ),
+      ),
+    ),
+  );
 }

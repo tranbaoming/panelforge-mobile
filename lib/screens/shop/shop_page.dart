@@ -1,262 +1,263 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/theme/web_reader_colors.dart';
+
+import '../../design/pf_ui.dart';
 import '../../models/api_dtos.dart';
 import '../../providers/api_providers.dart';
 import '../../services/api_client.dart';
-import '../../theme/app_theme.dart';
+import '../../widgets/wallet_history.dart' show showTransactionReceipt;
 import '../../widgets/wallet_topup_dialog.dart';
 
-/// Ví độc giả theo bố cục mockup. Form nạp dùng cùng luồng với hộp thoại mở khóa.
+/// Tab Ví (M8): sân khấu số dư + lối Lịch sử nạp / Truyện đã mua, thẻ Nạp tiền, thẻ Giao dịch gần đây.
+/// Chỉ có Ví — không còn gói VIP.
 class ShopPage extends ConsumerWidget {
   const ShopPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Theme(
-      data: AppTheme.lightTheme,
-      child: Builder(
-        builder: (context) => Scaffold(
-          backgroundColor: WebStudioColors.paper.background,
-          body: Column(
-            children: [
-              ColoredBox(
-                color: WebCatalogColors.header,
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 15),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Ví PanelForge',
-                          style: GoogleFonts.newsreader(
-                            color: WebCatalogColors.onNight,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    final c = context.pf;
+    final authed = ref.watch(authStateProvider).isAuthenticated;
+    final transactions = authed
+        ? ref.watch(walletNotifierProvider).asData?.value.transactions ?? const <WalletTransactionDto>[]
+        : const <WalletTransactionDto>[];
+    return Scaffold(
+      backgroundColor: c.surface,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          if (authed) await ref.read(walletNotifierProvider.notifier).refresh();
+        },
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            const _BalanceStage(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.lg, PfSpace.screenMargin, PfSpace.xl),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PfCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const _BalanceCard(),
-                        const SizedBox(height: 20),
-                        Text(
-                          'Nạp tiền vào Ví',
-                          style: GoogleFonts.newsreader(
-                            color: WebStudioColors.paper.ink,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        Semantics(
+                          header: true,
+                          child: Text('Nạp tiền vào Ví', style: PfText.headlineLg.copyWith(color: c.onSurface)),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: PfSpace.md),
                         const WalletTopupDialog(embedded: true),
-                        const SizedBox(height: 20),
-                        _ShopLinks(
-                          onHistory: () =>
-                              WalletTopupDialog.show(context, initialTab: 1),
-                        ),
                       ],
                     ),
                   ),
-                ),
+                  if (authed) ...[const SizedBox(height: PfSpace.lg), _RecentTransactions(transactions: transactions)],
+                  const SizedBox(height: PfSpace.lg),
+                  Text(
+                    'Mọi số tiền tính bằng VNĐ. Tiền trong Ví dùng để mở khóa tập trả phí.',
+                    textAlign: TextAlign.center,
+                    style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _BalanceCard extends ConsumerWidget {
-  const _BalanceCard();
+/// Sân khấu than chì 200px: số dư + hai lối tắt.
+class _BalanceStage extends ConsumerWidget {
+  const _BalanceStage();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const palette = WebStudioColors.paper;
+    final c = context.pf;
     final authed = ref.watch(authStateProvider).isAuthenticated;
     final walletState = authed ? ref.watch(walletNotifierProvider) : null;
     final wallet = walletState?.asData?.value;
     final error = walletState?.error;
     final sessionExpired = error is ApiException && error.statusCode == 401;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7E6D2),
-        borderRadius: BorderRadius.circular(16),
+    final Widget amount;
+    if (!authed || sessionExpired) {
+      amount = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            authed ? 'Phiên đăng nhập đã hết hạn.' : 'Đăng nhập để xem số dư Ví và nạp tiền.',
+            style: PfText.bodySm.copyWith(color: PfColors.onStage),
+          ),
+          const SizedBox(height: PfSpace.sm),
+          PfPrimaryButton(
+            key: const ValueKey('wallet-login'),
+            label: 'Đăng nhập',
+            onPressed: () => context.push<bool>('/login?redirect=/wallet'),
+          ),
+        ],
+      );
+    } else if (wallet == null && error != null) {
+      amount = Row(
+        children: [
+          Expanded(
+            child: Text('Không tải được số dư Ví.', style: PfText.bodySm.copyWith(color: PfColors.onStage)),
+          ),
+          PfLinkButton(
+            label: 'Thử lại',
+            foreground: PfColors.onStage,
+            onPressed: () => ref.read(walletNotifierProvider.notifier).refresh(),
+          ),
+        ],
+      );
+    } else if (wallet == null) {
+      amount = const PfSkeleton(width: 180, height: 40);
+    } else {
+      amount = Text(
+        PfFormat.vnd(wallet.balanceVnd),
+        key: const ValueKey('wallet-balance'),
+        style: PfText.displayLg.copyWith(color: PfColors.onStage, fontFeatures: PfText.tabular),
+      );
+    }
+
+    return Container(
+      color: c.stageStart,
+      constraints: BoxConstraints(minHeight: 200 + MediaQuery.paddingOf(context).top),
+      padding: EdgeInsets.fromLTRB(
+        PfSpace.screenMargin,
+        MediaQuery.paddingOf(context).top + PfSpace.lg,
+        PfSpace.screenMargin,
+        PfSpace.lg,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Số dư hiện tại',
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  if (!authed || sessionExpired) ...[
-                    Text(
-                      authed
-                          ? 'Phiên đăng nhập đã hết hạn.'
-                          : 'Đăng nhập để xem số dư Ví và nạp tiền.',
-                      style: TextStyle(color: palette.muted),
-                    ),
-                    TextButton(
-                      onPressed: () => context.push<bool>('/login'),
-                      child: const Text('Đăng nhập'),
-                    ),
-                  ] else if (error != null) ...[
-                    Text(
-                      'Không tải được số dư Ví.',
-                      style: TextStyle(color: palette.muted),
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          ref.read(walletNotifierProvider.notifier).refresh(),
-                      child: const Text('Thử lại'),
-                    ),
-                  ] else if (wallet == null)
-                    SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: palette.action,
-                      ),
-                    )
-                  else
-                    Text(
-                      formatVnd(
-                        wallet.balanceVnd,
-                      ).replaceFirst(RegExp(r'đ$'), ' ₫'),
-                      style: GoogleFonts.newsreader(
-                        color: palette.ink,
-                        fontSize: 38,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.account_balance_wallet_outlined,
-              color: palette.action.withValues(alpha: 0.45),
-              size: 44,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Text('Số dư Ví', style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
+          const SizedBox(height: PfSpace.xs),
+          amount,
+          if (authed && !sessionExpired) ...[
+            const SizedBox(height: PfSpace.md),
+            Wrap(
+              spacing: PfSpace.lg,
+              children: [
+                PfLinkButton(
+                  key: const ValueKey('wallet-history-link'),
+                  label: 'Lịch sử nạp ›',
+                  foreground: PfColors.onStage,
+                  onPressed: () => context.push('/wallet/history'),
+                ),
+                PfLinkButton(
+                  key: const ValueKey('wallet-purchased-link'),
+                  label: 'Truyện đã mua ›',
+                  foreground: PfColors.onStage,
+                  onPressed: () => context.push('/wallet/purchased'),
+                ),
+              ],
             ),
           ],
-        ),
+        ],
       ),
     );
   }
 }
 
-/// Liên kết cuối trang: Lịch sử giao dịch / Điều khoản thanh toán.
-class _ShopLinks extends StatelessWidget {
-  final VoidCallback onHistory;
-  const _ShopLinks({required this.onHistory});
+/// Thẻ "Giao dịch gần đây": tháng mới nhất, tổng nạp / chi và tối đa 5 giao dịch.
+class _RecentTransactions extends StatelessWidget {
+  const _RecentTransactions({required this.transactions});
+
+  final List<WalletTransactionDto> transactions;
+
+  static const maxRows = 5;
 
   @override
   Widget build(BuildContext context) {
-    final palette = WebStudioColors.of(context);
-    Widget link(String text, VoidCallback onTap) => InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    final c = context.pf;
+    final sorted = [...transactions]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final latest = sorted.isEmpty ? null : sorted.first.createdAt.toLocal();
+    final month = latest == null
+        ? const <WalletTransactionDto>[]
+        : sorted.where((t) {
+            final d = t.createdAt.toLocal();
+            return d.year == latest.year && d.month == latest.month;
+          }).toList();
+    final income = month.where((t) => t.amountVnd > 0).fold<int>(0, (a, t) => a + t.amountVnd);
+    final spent = month.where((t) => t.amountVnd < 0).fold<int>(0, (a, t) => a - t.amountVnd);
+
+    return PfSectionCard(
+      key: const ValueKey('wallet-recent'),
+      title: 'Giao dịch gần đây',
+      onAction: sorted.isEmpty ? null : () => context.push('/wallet/history'),
+      child: sorted.isEmpty
+          ? Text(
+              'Chưa có giao dịch nào. Nạp tiền hoặc mở khóa tập sẽ hiện ở đây.',
+              style: PfText.bodySm.copyWith(color: c.onSurfaceMeta),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Tháng ${latest!.month}',
+                      style: PfText.labelMd.copyWith(color: c.onSurface, fontWeight: FontWeight.w700),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Nạp vào ${PfFormat.vnd(income, signed: true)}  ·  Đã chi ${PfFormat.vnd(-spent)}',
+                      style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: PfSpace.xs),
+                for (final tx in month.take(maxRows)) _TxRow(tx: tx),
+              ],
+            ),
+    );
+  }
+}
+
+class _TxRow extends StatelessWidget {
+  const _TxRow({required this.tx});
+
+  final WalletTransactionDto tx;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    final positive = tx.amountVnd > 0;
+    return InkWell(
+      key: ValueKey('wallet-tx-${tx.id}'),
+      onTap: () => showTransactionReceipt(context, tx),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                text,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: palette.ink,
-                ),
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: palette.muted),
-          ],
-        ),
-      ),
-    );
-    return Material(
-      color: palette.panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: palette.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          link('Lịch sử giao dịch', onHistory),
-          Divider(height: 1, color: palette.border),
-          link('Điều khoản thanh toán', () => _showTerms(context)),
-        ],
-      ),
-    );
-  }
-
-  static void _showTerms(BuildContext context) {
-    final palette = WebStudioColors.of(context);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: palette.panel,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Điều khoản thanh toán',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: palette.ink,
-              ),
-            ),
-            const SizedBox(height: 12),
-            for (final line in const [
-              'Giao dịch nạp Ví trên Android được xử lý an toàn qua Google Play Billing và cộng số dư tự động sau khi máy chủ xác thực.',
-              'Số dư Ví dùng để mở khóa vĩnh viễn từng ấn bản ngôn ngữ trả phí (mua ngôn ngữ nào đọc ngôn ngữ đó).',
-              'Giá ấn bản do Publisher quy định trên web; máy chủ luôn tính lại giá khi thanh toán.',
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  '• $line',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    color: palette.muted,
-                    height: 1.45,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: PfText.bodySm.copyWith(color: c.onSurface),
                   ),
-                ),
+                  Text(
+                    PfFormat.date(tx.createdAt.toLocal()),
+                    style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+                  ),
+                ],
               ),
+            ),
+            Text(
+              PfFormat.vnd(tx.amountVnd, signed: true),
+              style: PfText.bodySm.copyWith(
+                color: positive ? PfColors.success : c.onSurface,
+                fontWeight: FontWeight.w700,
+                fontFeatures: PfText.tabular,
+              ),
+            ),
           ],
         ),
       ),

@@ -82,7 +82,7 @@ enum ChapterAccessPolicy {
   }
 }
 
-  /// Trạng thái sở hữu của Reader cho từng chapter (hoặc từng ấn bản ngôn ngữ)
+/// Trạng thái sở hữu của Reader cho từng chapter (hoặc từng ấn bản ngôn ngữ)
 class ChapterEntitlement {
   final String chapterId;
   final String? language;
@@ -186,6 +186,7 @@ class PublicSeriesDto {
   final String? coverUrl;
   final bool isCompleted;
   final DateTime? createdAt;
+
   /// Lượt đọc thật (bảng chapter_views): tổng và trong 1 / 7 / 30 ngày gần nhất.
   final int viewCount;
   final int viewsLast1Day;
@@ -323,8 +324,9 @@ class ChapterLanguageOption {
 
   Map<String, dynamic> toJson() => {'language': language, 'priceVnd': priceVnd, 'isUnlocked': isUnlocked};
 
-  static List<ChapterLanguageOption> listFromJson(dynamic raw) =>
-      (raw as List<dynamic>? ?? const []).map((e) => ChapterLanguageOption.fromJson(e as Map<String, dynamic>)).toList();
+  static List<ChapterLanguageOption> listFromJson(dynamic raw) => (raw as List<dynamic>? ?? const [])
+      .map((e) => ChapterLanguageOption.fromJson(e as Map<String, dynamic>))
+      .toList();
 }
 
 class PublicChapterSummaryDto {
@@ -452,6 +454,7 @@ class PublicSeriesDetailDto {
   final String? coverUrl;
   final bool isCompleted;
   final DateTime? createdAt;
+
   /// Lượt đọc thật (bảng chapter_views).
   final int viewCount;
 
@@ -1038,11 +1041,7 @@ class UserWalletDto {
     );
   }
 
-  UserWalletDto copyWith({
-    int? balanceVnd,
-    List<WalletTransactionDto>? transactions,
-    Set<String>? unlockedChapterIds,
-  }) {
+  UserWalletDto copyWith({int? balanceVnd, List<WalletTransactionDto>? transactions, Set<String>? unlockedChapterIds}) {
     return UserWalletDto(
       balanceVnd: balanceVnd ?? this.balanceVnd,
       transactions: transactions ?? this.transactions,
@@ -1215,6 +1214,11 @@ class TopupResponse {
   final String purpose;
   final String status;
 
+  /// Lúc đơn được tạo (máy này ghi lại khi tạo đơn; server chưa trả). Đơn VietQR còn hiệu lực [validFor].
+  final DateTime? createdAt;
+
+  static const Duration validFor = Duration(minutes: 15);
+
   const TopupResponse({
     required this.orderId,
     required this.coins,
@@ -1227,7 +1231,26 @@ class TopupResponse {
     this.isCompleted = false,
     this.purpose = 'Topup',
     this.status = 'Pending',
+    this.createdAt,
   });
+
+  /// Hạn thanh toán (null nếu không biết lúc tạo đơn).
+  DateTime? get expiresAt => createdAt?.add(validFor);
+
+  TopupResponse stampedAt(DateTime time) => TopupResponse(
+    orderId: orderId,
+    coins: coins,
+    amountVnd: amountVnd,
+    qrCodeUrl: qrCodeUrl,
+    bankName: bankName,
+    accountNumber: accountNumber,
+    accountName: accountName,
+    transferContent: transferContent,
+    isCompleted: isCompleted,
+    purpose: purpose,
+    status: status,
+    createdAt: createdAt ?? time,
+  );
 
   String get orderCode => orderId;
 
@@ -1248,6 +1271,7 @@ class TopupResponse {
       isCompleted: json['isCompleted'] as bool? ?? false,
       purpose: json['purpose']?.toString() ?? 'Topup',
       status: json['status']?.toString() ?? 'Pending',
+      createdAt: json['createdAt'] == null ? null : DateTime.tryParse(json['createdAt'].toString()),
     );
   }
 
@@ -1263,6 +1287,7 @@ class TopupResponse {
     'isCompleted': isCompleted,
     'purpose': purpose,
     'status': status,
+    if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
   };
 }
 
@@ -1302,4 +1327,3 @@ class TransactionStatusDto {
     );
   }
 }
-

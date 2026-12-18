@@ -308,38 +308,3 @@ class PfOfflineBanner extends StatelessWidget {
     );
   }
 }
-
-enum PfNoticeTone { error, warning, success }
-
-/// Dải thông báo ngắn trong form/sheet (lỗi thanh toán, thiếu số dư...).
-class PfInlineNotice extends StatelessWidget {
-  const PfInlineNotice({super.key, required this.message, this.tone = PfNoticeTone.error});
-
-  final String message;
-  final PfNoticeTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final (bg, fg, icon) = switch (tone) {
-      PfNoticeTone.error => (PfColors.errorContainer, PfColors.error, Icons.error_outline_rounded),
-      PfNoticeTone.warning => (PfColors.warningContainer, PfColors.warning, Icons.warning_amber_rounded),
-      PfNoticeTone.success => (PfColors.successContainer, PfColors.success, Icons.check_circle_outline_rounded),
-    };
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.sm),
-        decoration: BoxDecoration(color: bg, borderRadius: PfRadius.tileAll),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: fg),
-            const SizedBox(width: PfSpace.sm),
-            Expanded(
-              child: Text(message, style: PfText.bodySm.copyWith(color: fg)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

@@ -287,10 +287,17 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [monetizationServiceProvider.overrideWithValue(MonetizationService(dio: backend.createDio()))],
-          child: const MaterialApp(home: WalletTopupDialog()),
+          child: const MaterialApp(
+            home: Scaffold(body: SingleChildScrollView(child: WalletTopupDialog())),
+          ),
         ),
       );
       await tester.pumpAndSettle();
+      // M8: đơn đang chờ được khôi phục thành thẻ, bấm "Tiếp tục thanh toán" mở M9.
+      expect(find.byKey(const ValueKey('topup-pending-order')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('topup-pending-resume')));
+      await tester.pumpAndSettle();
+      expect(find.text('Quét mã để nạp 50.000đ'), findsOneWidget);
       expect(find.text('PF123456'), findsOneWidget);
       expect(backend.requests.where((request) => request.method == 'POST'), isEmpty);
       await tester.pumpWidget(const SizedBox());
@@ -323,8 +330,8 @@ void main() {
 
       await tester.tap(find.byType(WalletChip));
       await tester.pumpAndSettle();
-      expect(find.text('Ví Tiền PanelForge'), findsOneWidget);
-      expect(find.text('Lịch Sử Giao Dịch'), findsOneWidget);
+      expect(find.text('Nạp tiền vào Ví'), findsOneWidget);
+      expect(find.byKey(const ValueKey('topup-submit')), findsOneWidget);
     });
 
     testWidgets('UnlockChapterBottomSheet trừ Ví theo giá chương và mở khóa', (tester) async {
@@ -395,11 +402,8 @@ void main() {
       expect(find.text('MOON STUDIO'), findsOneWidget);
       expect(backend.lastBody('/topup')['purpose'], 'ChapterUnlock');
 
-      await tester.ensureVisible(find.text('Tôi đã chuyển khoản'));
-      await tester.pump();
-      await tester.tap(find.text('Tôi đã chuyển khoản'));
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.textContaining('Đang chờ Studio xác nhận'), findsOneWidget);
+      expect(find.textContaining('Đang chờ thanh toán · còn 1'), findsOneWidget);
+      expect(find.byTooltip('Sao chép nội dung'), findsOneWidget);
 
       // Producer bấm "Xác nhận đã nhận tiền" trên Web → lần polling kế tiếp nhận Approved.
       backend.orderStatus = 'Approved';

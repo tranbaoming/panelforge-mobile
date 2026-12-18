@@ -180,7 +180,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       if (!mounted) return;
       setState(() {
         _isProcessing = false;
-        _vietQrOrder = order;
+        _vietQrOrder = order.stampedAt(DateTime.now());
       });
     } catch (e) {
       if (!mounted || _handleAuthError(e)) return;
@@ -489,12 +489,21 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
 
   Widget _buildError(String message) => Padding(
     padding: const EdgeInsets.only(bottom: PfSpace.md),
-    child: PfInlineNotice(key: const ValueKey('unlock-error'), message: message, tone: PfNoticeTone.error),
+    child: PfStatusStrip(
+      key: const ValueKey('unlock-error'),
+      message: message,
+      tone: PfTone.error,
+      icon: Icons.error_outline_rounded,
+    ),
   );
 
   Widget _buildInsufficientBanner(int missingVnd) => Padding(
     padding: const EdgeInsets.only(bottom: PfSpace.md),
-    child: PfInlineNotice(message: 'Số dư Ví chưa đủ, còn thiếu ${formatVnd(missingVnd)}.', tone: PfNoticeTone.warning),
+    child: PfStatusStrip(
+      message: 'Số dư Ví chưa đủ, còn thiếu ${formatVnd(missingVnd)}.',
+      tone: PfTone.warning,
+      icon: Icons.warning_amber_rounded,
+    ),
   );
 
   Widget _buildPrimaryAction(
