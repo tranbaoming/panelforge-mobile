@@ -24,6 +24,12 @@ class PfUnderlineTabs extends StatelessWidget {
     final c = context.pf;
     Widget tab(int i) {
       final selected = i == selectedIndex;
+      final text = Text(
+        labels[i],
+        maxLines: 1,
+        overflow: scrollable ? TextOverflow.ellipsis : TextOverflow.visible,
+        style: PfText.bodySm.copyWith(color: selected ? c.onSurface : c.onSurfaceMeta),
+      );
       return Semantics(
         selected: selected,
         button: true,
@@ -38,12 +44,8 @@ class PfUnderlineTabs extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: selected ? PfColors.accent : Colors.transparent, width: 2)),
             ),
-            child: Text(
-              labels[i],
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: PfText.bodySm.copyWith(color: selected ? c.onSurface : c.onSurfaceMeta),
-            ),
+            // Tab chia đều: thu nhỏ chữ thay vì cắt "Dành cho b…" trên máy hẹp.
+            child: scrollable ? text : FittedBox(fit: BoxFit.scaleDown, child: text),
           ),
         ),
       );
@@ -56,7 +58,8 @@ class PfUnderlineTabs extends StatelessWidget {
           )
         : Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [for (var i = 0; i < labels.length; i++) Flexible(child: tab(i))],
+            // Chia bề rộng theo độ dài nhãn để nhãn dài ("Dành cho bạn") đủ chỗ.
+            children: [for (var i = 0; i < labels.length; i++) Expanded(flex: labels[i].length + 4, child: tab(i))],
           );
     return DecoratedBox(
       decoration: BoxDecoration(

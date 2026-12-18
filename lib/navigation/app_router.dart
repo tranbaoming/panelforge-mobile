@@ -149,7 +149,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/series/:id',
-        builder: (context, state) => SeriesDetailPage(seriesId: state.pathParameters['id'] ?? ''),
+        builder: (context, state) {
+          final seriesId = state.pathParameters['id'] ?? '';
+          // Khóa theo id: đổi /series/a → /series/b (deep link, URL web) phải dựng lại trang, không giữ state truyện cũ.
+          return SeriesDetailPage(key: ValueKey(seriesId), seriesId: seriesId);
+        },
       ),
 
       // M5 — Trình đọc: /reader/:id?chapterId=...&lang=...

@@ -135,7 +135,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
                       subtitle: [
                         'Hoạt động ${_formatTime(session.lastActiveAt)}',
                         if (session.ipAddress != null && session.ipAddress!.isNotEmpty) 'IP ${session.ipAddress}',
-                      ].join(' · '),
+                      ].join('\n'),
                       showChevron: false,
                       trailing: session.isCurrent
                           ? null
