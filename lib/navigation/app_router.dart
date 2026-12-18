@@ -10,7 +10,7 @@ import '../screens/explore/search_page.dart';
 import '../screens/common/pending_redesign_page.dart';
 import '../models/ranking_models.dart';
 import '../screens/explore/genres_ranking_page.dart';
-import '../screens/explore/updates_by_day_page.dart';
+import '../screens/explore/schedule_page.dart';
 import '../screens/shop/shop_page.dart';
 import '../screens/profile/active_devices_page.dart';
 import '../screens/profile/activity_page.dart';
@@ -145,7 +145,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/schedule',
-        builder: (context, state) => const UpdatesByDayPage(),
+        builder: (context, state) => const SchedulePage(),
       ),
 
       // M4 — Chi tiết truyện.

@@ -121,7 +121,14 @@ class PfChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: PfSpace.xs)],
-                Text(label, style: PfText.labelMd.copyWith(color: fg)),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: PfText.labelMd.copyWith(color: fg),
+                  ),
+                ),
                 if (count != null) ...[
                   const SizedBox(width: PfSpace.xs),
                   Text(

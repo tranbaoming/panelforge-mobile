@@ -10,7 +10,6 @@ import 'package:panelforge/navigation/read_guard.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/models/ranking_models.dart';
 import 'package:panelforge/providers/catalog_providers.dart';
-import 'package:panelforge/screens/explore/updates_by_day_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/catalog_service.dart';
@@ -359,20 +358,6 @@ void main() {
       expect(rankByViews([a, b, c], RankingPeriod.day).map((s) => s.id), ['c', 'a', 'b']);
       expect(rankByViews([a, b, c], RankingPeriod.week).map((s) => s.id), ['b', 'a', 'c']);
       expect(rankByViews([a, b, c], RankingPeriod.month).map((s) => s.id), ['c', 'b', 'a']);
-    });
-
-    test('groupByUpdateDay groups by local day, newest first', () {
-      final now = DateTime(2026, 12, 8, 15);
-      final groups = groupByUpdateDay([
-        _series('today', updated: DateTime(2026, 12, 8, 9)),
-        _series('yesterday', updated: DateTime(2026, 12, 7, 23)),
-        _series('today2', updated: DateTime(2026, 12, 8, 11)),
-        _series('never'),
-      ], now: now);
-      expect(groups.map((g) => g.daysAgo), [0, 1]);
-      expect(groups.first.items.map((s) => s.id), ['today2', 'today']);
-      expect(updateDayLabel(groups[0]), 'Hôm nay');
-      expect(updateDayLabel(groups[1]), 'Hôm qua');
     });
   });
 
