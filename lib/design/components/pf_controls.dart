@@ -76,6 +76,7 @@ class PfChip extends StatelessWidget {
     this.onTap,
     this.count,
     this.icon,
+    this.trailingIcon,
     this.accentSelected = false,
     this.dense = false,
   });
@@ -87,6 +88,9 @@ class PfChip extends StatelessWidget {
   /// Số đếm cạnh nhãn ("Tập mới 2").
   final int? count;
   final IconData? icon;
+
+  /// Icon sau nhãn (mũi tên mở danh sách chọn).
+  final IconData? trailingIcon;
 
   /// Đang chọn dùng nền xanh (chip thứ trong lịch ra tập) thay vì nền tối.
   final bool accentSelected;
@@ -129,6 +133,10 @@ class PfChip extends StatelessWidget {
                     style: PfText.labelMd.copyWith(color: fg),
                   ),
                 ),
+                if (trailingIcon != null) ...[
+                  const SizedBox(width: PfSpace.xs),
+                  Icon(trailingIcon, size: 18, color: fg),
+                ],
                 if (count != null) ...[
                   const SizedBox(width: PfSpace.xs),
                   Text(

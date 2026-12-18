@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../pf_tokens.dart';
 import 'pf_buttons.dart';
@@ -204,9 +205,21 @@ class PfBackButton extends StatelessWidget {
         tooltip: 'Quay lại',
         padding: EdgeInsets.zero,
         icon: Icon(Icons.chevron_left_rounded, size: 28, color: color ?? context.pf.onSurface),
-        onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
+        onPressed: onPressed ?? () => _back(context),
       ),
     );
+  }
+}
+
+/// Quay lại; trang mở thẳng (deep link) không còn gì để pop thì về Trang chủ.
+void _back(BuildContext context) {
+  final router = GoRouter.maybeOf(context);
+  if (router == null) {
+    Navigator.of(context).maybePop();
+  } else if (router.canPop()) {
+    router.pop();
+  } else {
+    router.go('/');
   }
 }
 

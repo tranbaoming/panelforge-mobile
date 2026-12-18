@@ -179,6 +179,7 @@ class _GenresRankingPageState extends ConsumerState<GenresRankingPage> {
         children: [
           for (final s in GenreSort.values)
             ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: PfSpace.sm),
               title: Text(s.label, style: PfText.bodyMd),
               trailing: s == _sort ? Icon(Icons.check_rounded, color: sheetContext.pf.primary) : null,
               onTap: () => Navigator.of(sheetContext).pop(s),

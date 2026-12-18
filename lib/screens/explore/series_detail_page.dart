@@ -1,174 +1,228 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../navigation/back_navigation.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../../design/pf_ui.dart';
 import '../../models/api_dtos.dart';
 import '../../models/comic_model.dart';
 import '../../navigation/read_guard.dart';
 import '../../providers/api_providers.dart';
-import '../../providers/notification_providers.dart';
 import '../../providers/catalog_providers.dart';
 import '../../providers/library_sync_provider.dart';
+import '../../providers/notification_providers.dart';
+import '../../services/api_client.dart';
 import '../../services/app_info.dart';
-import '../../theme/app_theme.dart';
-import '../../services/catalog_service.dart';
 import '../../services/preferences_service.dart';
-import '../../widgets/forge_ui.dart';
-import '../../widgets/motion.dart';
-import '../../widgets/series_rating_bar.dart';
+import '../../widgets/forge_ui.dart' show chapterSubtitle;
 import '../../widgets/unlock_chapter_bottom_sheet.dart';
 
+/// Ấn bản ngôn ngữ của một bộ truyện, tóm tắt cho sheet Ngôn ngữ đọc.
+class EditionSummary {
+  const EditionSummary({required this.language, required this.isOriginal, this.firstPaid, this.priceVnd = 0});
+
+  final String language;
+  final bool isOriginal;
+
+  /// Tập trả phí đầu tiên ở ấn bản này (null = miễn phí toàn bộ).
+  final ChapterItem? firstPaid;
+  final int priceVnd;
+
+  String get description {
+    final parts = <String>[
+      if (isOriginal) 'Bản gốc',
+      if (firstPaid == null) 'Miễn phí' else 'Trả phí từ ${PfFormat.episode(firstPaid!.chapterNumber).toLowerCase()}',
+      if (firstPaid != null && priceVnd > 0) '${PfFormat.vnd(priceVnd)}/tập',
+    ];
+    return parts.join(' · ');
+  }
+}
+
+/// Ấn bản đã phát hành (có ít nhất một tập), bản gốc trước.
+List<EditionSummary> seriesEditions(List<ChapterItem> chapters, {String? originalLanguage}) {
+  final langs = <String>{
+    for (final ch in chapters)
+      for (final opt in ch.languages) opt.language,
+  };
+  if (langs.isEmpty) langs.add(originalLanguage ?? 'vi');
+  final ascending = [...chapters]..sort((a, b) => a.chapterNumber.compareTo(b.chapterNumber));
+  final ordered = orderContentLanguages(langs);
+  if (originalLanguage != null && ordered.remove(originalLanguage)) ordered.insert(0, originalLanguage);
+  return [
+    for (final lang in ordered)
+      () {
+        final inLang = ascending.where((c) => c.languages.isEmpty || c.optionFor(lang) != null);
+        final paid = inLang.where((c) => c.isLockedFor(lang)).firstOrNull;
+        return EditionSummary(
+          language: lang,
+          isOriginal: lang == originalLanguage,
+          firstPaid: paid,
+          priceVnd: paid?.priceVndFor(lang) ?? 0,
+        );
+      }(),
+  ];
+}
+
+/// M4 — Chi tiết truyện (`/series/:id`).
 class SeriesDetailPage extends ConsumerStatefulWidget {
+  const SeriesDetailPage({super.key, required this.seriesId, this.now});
+
   final String seriesId;
 
-  const SeriesDetailPage({super.key, required this.seriesId});
+  /// Mốc giờ cho nhãn UP (test).
+  final DateTime? now;
 
   @override
   ConsumerState<SeriesDetailPage> createState() => _SeriesDetailPageState();
 }
 
 class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
+  PublicSeriesDetailDto? _detail;
   SeriesItem? _series;
-  bool _isLoading = true;
-  String? _errorMessage;
-  bool _isNewestFirst = true;
+  bool _loading = true;
+  bool _failed = false;
+  bool _newestFirst = true;
   bool _synopsisExpanded = false;
-  bool _isFavorite = false;
-  bool _isFollowing = false;
-  String _selectedLanguage = PreferencesService.getContentLanguage();
-
-  /// Đánh giá sao của bộ truyện (điểm trung bình, số lượt, đánh giá của tôi).
-  ({double average, int count, int? mine}) _rating = (average: 0, count: 0, mine: null);
+  bool _ratingSaving = false;
+  late double _ratingAverage = 0;
+  late int _ratingCount = 0;
+  int _myRating = 0;
+  String _language = PreferencesService.getContentLanguage();
 
   @override
   void initState() {
     super.initState();
-    _fetchDetailFromApi();
-    ref.read(librarySyncProvider.notifier).refreshReadingHistory();
-    // Mở trang chi tiết = đã thấy chương mới của bộ đang theo dõi.
-    if (PreferencesService.isFollowing(widget.seriesId)) {
-      Future.microtask(() => ref.read(followUpdatesProvider.notifier).markSeen(widget.seriesId));
-    }
+    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(librarySyncProvider.notifier).refreshReadingHistory();
+      if (PreferencesService.isFollowing(widget.seriesId)) {
+        ref.read(followUpdatesProvider.notifier).markSeen(widget.seriesId);
+      }
+    });
   }
 
-  Future<void> _fetchDetailFromApi() async {
+  Future<void> _load() async {
     setState(() {
-      _isLoading = true;
-      _errorMessage = null;
+      _loading = true;
+      _failed = false;
     });
     try {
-      final detail = await CatalogService().getSeriesDetail(widget.seriesId, lang: _selectedLanguage);
-      if (mounted) {
-        final bookmarked = PreferencesService.isBookmarked(widget.seriesId);
-        _isFavorite = PreferencesService.isFavorite(widget.seriesId);
-        _isFollowing = PreferencesService.isFollowing(widget.seriesId);
-        setState(() {
-          _series = SeriesItem.fromPublicDetailDto(detail).copyWith(isBookmarked: bookmarked);
-          _rating = (average: detail.ratingAverage, count: detail.ratingCount, mine: detail.myRating);
-          _isLoading = false;
-        });
-        ref.read(isServerConnectedProvider.notifier).state = true;
-      }
+      final detail = await ref.read(catalogServiceProvider).getSeriesDetail(widget.seriesId, lang: _language);
+      if (!mounted) return;
+      setState(() {
+        _detail = detail;
+        _series = SeriesItem.fromPublicDetailDto(detail);
+        _ratingAverage = detail.ratingAverage;
+        _ratingCount = detail.ratingCount;
+        _myRating = detail.myRating ?? 0;
+        _loading = false;
+      });
+      ref.read(isServerConnectedProvider.notifier).state = true;
     } catch (e) {
       debugPrint('[SeriesDetail API Error] $e');
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'Không thể tải thông tin tác phẩm. Vui lòng kiểm tra lại kết nối mạng.';
-        });
-        ref.read(isServerConnectedProvider.notifier).state = false;
-      }
-    }
-  }
-
-  Future<void> _selectLanguage(String lang) async {
-    if (lang == _selectedLanguage) return;
-    await PreferencesService.setContentLanguage(lang);
-    if (!mounted) return;
-    setState(() => _selectedLanguage = lang);
-    await _fetchDetailFromApi();
-  }
-
-  /// Danh sách các ngôn ngữ đã phát hành trong toàn bộ các chương của Series này.
-  List<String> _availableSeriesLanguages(SeriesItem series) {
-    final langs = <String>{};
-    for (final ch in series.chapters) {
-      for (final opt in ch.languages) {
-        langs.add(opt.language);
-      }
-    }
-    if (langs.isEmpty) return const ['vi'];
-    return orderContentLanguages(langs);
-  }
-
-  void _toggleBookmark() async {
-    if (_series == null) return;
-    final newState = await PreferencesService.toggleBookmark(_series!.id);
-    if (mounted) {
+      if (!mounted) return;
       setState(() {
-        _series = _series!.copyWith(isBookmarked: newState);
+        _loading = false;
+        _failed = true;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(newState ? 'Đã thêm vào danh sách Đọc sau' : 'Đã xóa khỏi danh sách Đọc sau'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      ref.read(isServerConnectedProvider.notifier).state = false;
     }
   }
 
-  /// 🔔 Theo dõi (danh sách THEO DÕI ở màn Cá nhân) — khác 🔖 Đọc sau (bookmark).
+  // ── Ấn bản ngôn ngữ ───────────────────────────────────────────────────
+
+  /// Ấn bản dùng cho một tập: ngôn ngữ đang chọn nếu tập có, không thì ấn bản đầu tiên của tập.
+  String _editionOf(ChapterItem chapter) {
+    if (chapter.optionFor(_language) != null) return _language;
+    if (chapter.languages.isNotEmpty) return chapter.languages.first.language;
+    return _language;
+  }
+
+  Future<void> _pickLanguage(List<EditionSummary> editions) async {
+    final picked = await showPfSheet<String>(
+      context,
+      title: 'Ngôn ngữ đọc',
+      builder: (sheetContext) => _LanguageSheet(editions: editions, selected: _language),
+    );
+    if (picked == null || picked == _language || !mounted) return;
+    await PreferencesService.setContentLanguage(picked);
+    // Đăng nhập → nhớ theo tài khoản (BR-34). Lỗi mạng không chặn việc đổi ấn bản trên máy.
+    if (canReadChapters(ref.read(authStateProvider))) {
+      ref.read(catalogServiceProvider).updatePreferredReadingLanguage(picked).catchError((Object e) {
+        debugPrint('[SeriesDetail] Không lưu được ngôn ngữ đọc lên tài khoản: $e');
+      });
+    }
+    if (!mounted) return;
+    setState(() => _language = picked);
+    await _load();
+  }
+
+  // ── Thư viện cá nhân ──────────────────────────────────────────────────
+
   Future<void> _toggleFollow() async {
-    final following = await PreferencesService.toggleFollow(widget.seriesId);
+    final on = await PreferencesService.toggleFollow(widget.seriesId);
     ref.read(followUpdatesProvider.notifier).recompute();
-    if (mounted) setState(() => _isFollowing = following);
+    if (mounted) showPfToast(context, on ? 'Đã theo dõi · báo khi có tập mới' : 'Đã bỏ theo dõi');
+  }
+
+  Future<void> _toggleReadLater() async {
+    final on = await PreferencesService.toggleBookmark(widget.seriesId);
+    if (mounted) showPfToast(context, on ? 'Đã thêm vào Đọc sau' : 'Đã xóa khỏi Đọc sau');
   }
 
   Future<void> _toggleFavorite() async {
-    final fav = await PreferencesService.toggleFavorite(widget.seriesId);
-    if (mounted) setState(() => _isFavorite = fav);
+    final on = await PreferencesService.toggleFavorite(widget.seriesId);
+    if (mounted) showPfToast(context, on ? 'Đã thêm vào Yêu thích' : 'Đã xóa khỏi Yêu thích');
   }
 
-  /// Chương đọc được ở ngôn ngữ [_selectedLanguage] khi: không khóa ở ngôn ngữ đó, Backend báo `isUnlocked`,
-  /// hoặc đã mở khóa đúng ấn bản ngôn ngữ này.
-  bool _isChapterUnlocked(ChapterItem chapter) {
-    final lang = _effectiveChapterLanguage(chapter);
-    return chapter.canReadEdition(lang, ref.read(unlockedChaptersProvider));
+  Future<void> _share(SeriesItem series) async {
+    final link = AppInfo.seriesDeepLink(series.id);
+    final text = AppInfo.shareUrl.isEmpty
+        ? 'Đọc "${series.title}" trên PanelForge: $link'
+        : 'Đọc "${series.title}" trên PanelForge: $link\nTải ứng dụng: ${AppInfo.shareUrl}';
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) showPfToast(context, 'Đã sao chép lời giới thiệu để chia sẻ');
   }
 
-  bool _isUnlockedFor(WidgetRef ref, ChapterItem chapter) {
-    final lang = _effectiveChapterLanguage(chapter);
-    return chapter.canReadEdition(lang, ref.watch(unlockedChaptersProvider));
+  // ── Chấm sao ─────────────────────────────────────────────────────────
+
+  Future<void> _rate(SeriesItem series, int stars) async {
+    if (_ratingSaving) return;
+    if (!await ensureLoggedInForReading(context, ref, series: series)) return;
+    setState(() => _ratingSaving = true);
+    try {
+      final result = await ref.read(catalogServiceProvider).rateSeries(series.id, stars, lang: _language);
+      if (!mounted) return;
+      setState(() {
+        _ratingAverage = result.average;
+        _ratingCount = result.count;
+        _myRating = stars;
+      });
+      showPfToast(context, 'Đã chấm $stars sao');
+    } catch (e) {
+      if (mounted) showPfToast(context, e is ApiException ? e.message : 'Không gửi được đánh giá. Vui lòng thử lại.');
+    } finally {
+      if (mounted) setState(() => _ratingSaving = false);
+    }
   }
 
-  String _effectiveChapterLanguage(ChapterItem chapter) {
-    if (chapter.optionFor(_selectedLanguage) != null) return _selectedLanguage;
-    if (chapter.languages.isNotEmpty) return chapter.languages.first.language;
-    return _selectedLanguage;
-  }
+  // ── Đọc / tải ────────────────────────────────────────────────────────
 
-  /// Mở một chương (thanh đáy "Đọc Ngay / Đọc Tiếp" hoặc chọn trong DS Chương).
-  void _onChapterTap(SeriesItem series, ChapterItem chapter, {String? resumeLanguage}) {
+  void _open(SeriesItem series, ChapterItem chapter, {String? resumeLanguage}) {
     final edition = resumeLanguage != null && chapter.optionFor(resumeLanguage) != null
         ? resumeLanguage
-        : _effectiveChapterLanguage(chapter);
+        : _editionOf(chapter);
     context.push(readerPath(series.id, chapter.id, language: edition));
   }
 
-  Future<void> _downloadChapter(SeriesItem series, ChapterItem chapter) async {
-    // Tải offline cũng là đọc → cần tài khoản thật (Lazy Authentication).
+  Future<void> _download(SeriesItem series, ChapterItem chapter) async {
     if (!await ensureLoggedInForReading(context, ref, series: series)) return;
     if (!mounted) return;
-    // Chương trả phí chưa mở khóa → không cho tải CBZ, mời mở khóa trước.
-    if (!_isChapterUnlocked(chapter)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Vui lòng mở khóa chương trước khi tải offline.'),
-        ),
-      );
+    final lang = _editionOf(chapter);
+    if (!chapter.canReadEdition(lang, ref.read(unlockedChaptersProvider))) {
+      showPfToast(context, 'Mở khóa tập trước khi tải offline');
       UnlockChapterBottomSheet.show(
         context,
         chapter: chapter,
@@ -181,35 +235,17 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
     }
     final ent = PreferencesService.getChapterEntitlement(chapter.id);
     if (ent != null && !ent.isPermanent) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.darkSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: AppColors.primary),
-          ),
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            'Gói thuê xem theo lượt không hỗ trợ tải offline. Vui lòng mua vĩnh viễn để tải file .CBZ.',
-            style: GoogleFonts.plusJakartaSans(color: ForgeColors.text, fontSize: 13),
-          ),
-        ),
-      );
+      showPfToast(context, 'Tập thuê theo lượt không tải offline được');
       return;
     }
-
-    final cbzService = ref.read(cbzPackageServiceProvider);
+    final cbz = ref.read(cbzPackageServiceProvider);
     try {
       ref.read(downloadStatusProvider.notifier).setStatus(chapter.id, DownloadStatus.downloading);
-      await cbzService.downloadAndExtractCbzPackage(
+      await cbz.downloadAndExtractCbzPackage(
         chapterId: chapter.id,
         customDownloadUrl: chapter.cbzPackageUrl,
-        onProgress: (p, received, total) {
-          ref.read(downloadProgressProvider.notifier).setProgress(chapter.id, p);
-        },
-        onStatusChanged: (status) {
-          ref.read(downloadStatusProvider.notifier).setStatus(chapter.id, status);
-        },
+        onProgress: (p, received, total) => ref.read(downloadProgressProvider.notifier).setProgress(chapter.id, p),
+        onStatusChanged: (status) => ref.read(downloadStatusProvider.notifier).setStatus(chapter.id, status),
       );
       await PreferencesService.saveOfflineChapterInfo(
         OfflineChapterInfo(
@@ -222,654 +258,692 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
         ),
       );
       ref.read(downloadedChaptersProvider.notifier).add(chapter.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.darkSurface,
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: AppColors.mint, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('Đã tải gói truyện offline: ${chapter.title}', style: TextStyle(color: ForgeColors.text)),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
+      if (mounted) showPfToast(context, 'Đã tải ${PfFormat.episode(chapter.chapterNumber)} để đọc offline');
     } catch (e) {
       ref.read(downloadStatusProvider.notifier).setStatus(chapter.id, DownloadStatus.failed);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi khi tải gói offline: $e')));
-      }
+      if (mounted) showPfToast(context, 'Không tải được gói offline: $e');
     }
   }
 
-  Future<void> _share(SeriesItem series) async {
-    final link = AppInfo.seriesDeepLink(series.id);
-    final text = AppInfo.shareUrl.isEmpty
-        ? 'Đọc "${series.title}" trên PanelForge: $link'
-        : 'Đọc "${series.title}" trên PanelForge: $link\nTải ứng dụng: ${AppInfo.shareUrl}';
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(behavior: SnackBarBehavior.floating, content: Text('Đã sao chép lời giới thiệu để chia sẻ.')),
-    );
-  }
+  // ── Giao diện ────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(librarySyncProvider.select((state) => state.version));
-    ref.watch(contentLanguagesProvider);
-    if (_isLoading || _series == null) {
+    final c = context.pf;
+    ref.watch(librarySyncProvider.select((s) => s.version));
+    final series = _series;
+    if (series == null) {
       return Scaffold(
-        backgroundColor: ForgeColors.bg,
-        appBar: _appBar(null),
-        body: _isLoading
-            ? const SeriesDetailSkeleton()
-            : Center(
-                child: ForgeEmptyState(
-                  icon: _errorMessage != null ? Icons.cloud_off_rounded : Icons.menu_book_outlined,
-                  message: _errorMessage ?? 'Không tìm thấy tác phẩm này trên hệ thống.',
-                  actionLabel: 'Tải lại',
-                  onAction: _fetchDetailFromApi,
+        backgroundColor: c.surface,
+        appBar: const PfPushedTopBar(title: ''),
+        body: Padding(
+          padding: const EdgeInsets.all(PfSpace.screenMargin),
+          child: _loading
+              ? const Column(
+                  children: [
+                    PfSkeleton(height: 220, radius: PfRadius.card),
+                    SizedBox(height: PfSpace.cardGap),
+                    PfSkeleton(height: 160, radius: PfRadius.card),
+                  ],
+                )
+              : _failed
+              ? PfMessageCard.loadError(onAction: _load)
+              : const PfMessageCard(
+                  icon: Icons.menu_book_outlined,
+                  title: 'Không tìm thấy truyện',
+                  message: 'Bộ truyện này không còn trên hệ thống.',
+                  tone: PfTone.info,
                 ),
-              ),
+        ),
       );
     }
 
-    final series = _series!;
-    final ascending = [...series.chapters]..sort((a, b) => a.number.compareTo(b.number));
-    final ordered = _isNewestFirst ? ascending.reversed.toList() : ascending;
+    final ascending = [...series.chapters]..sort((a, b) => a.chapterNumber.compareTo(b.chapterNumber));
     final history = PreferencesService.getReadingHistoryFor(series.id);
-    final lastRead = history == null ? null : ascending.where((c) => c.id == history.chapterId).firstOrNull;
-    final related = ref.watch(catalogSeriesProvider).asData?.value;
-    final sameGenre = related == null ? const <SeriesItem>[] : CatalogSections(related).sameGenre(series);
+    final lastRead = history == null ? null : ascending.where((ch) => ch.id == history.chapterId).firstOrNull;
+    final editions = seriesEditions(series.chapters, originalLanguage: _detail?.originalLanguage);
 
     return Scaffold(
-      backgroundColor: ForgeColors.bg,
-      appBar: _appBar(series),
+      backgroundColor: c.surface,
       body: RefreshIndicator(
-        color: ForgeColors.accent,
-        onRefresh: () async {
-          await Future.wait([
-            _fetchDetailFromApi(),
-            ref.read(librarySyncProvider.notifier).refreshReadingHistory(),
-          ]);
-        },
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          slivers: [
-            SliverToBoxAdapter(child: _buildHeader(series)),
-            SliverToBoxAdapter(
-              child: SeriesRatingBar(
-                key: ValueKey('rating-${series.id}-${_rating.count}'),
-                series: series,
-                average: _rating.average,
-                count: _rating.count,
-                myRating: _rating.mine,
-              ),
-            ),
-            SliverToBoxAdapter(child: _buildSynopsis(series)),
-            if (sameGenre.isNotEmpty) SliverToBoxAdapter(child: _buildSameGenre(sameGenre)),
-            SliverToBoxAdapter(child: _buildChapterHeader(ascending)),
-            if (ordered.isEmpty)
-              const SliverToBoxAdapter(
-                child: ForgeEmptyState(icon: Icons.menu_book_outlined, message: 'Chưa có chương nào.'),
-              )
-            else
-              SliverList.separated(
-                itemCount: ordered.length,
-                separatorBuilder: (_, _) => Divider(height: 1, indent: 150, color: ForgeColors.divider),
-                itemBuilder: (_, i) => FadeSlideIn(
-                  index: i,
-                  child: _buildChapterRow(series, ordered[i], isLastRead: ordered[i].id == lastRead?.id),
-                ),
-              ),
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildStickyBar(series, ascending, lastRead),
-    );
-  }
-
-  PreferredSizeWidget _appBar(SeriesItem? series) => AppBar(
-    backgroundColor: ForgeColors.bg,
-    surfaceTintColor: Colors.transparent,
-    titleSpacing: 0,
-    leading: IconButton(
-      tooltip: 'Quay lại',
-      icon: Icon(Icons.arrow_back_rounded, color: ForgeColors.text),
-      onPressed: () => context.popOrGo('/'),
-    ),
-    title: Text(
-      series?.title ?? '',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w700, color: ForgeColors.text),
-    ),
-    actions: [
-      if (series != null) ...[
-        IconButton(
-          tooltip: 'Chia sẻ',
-          icon: Icon(Icons.ios_share_rounded, color: ForgeColors.text),
-          onPressed: () => _share(series),
-        ),
-        IconButton(
-          tooltip: _isFavorite ? 'Bỏ yêu thích' : 'Yêu thích',
-          icon: PopOnActivate(
-            active: _isFavorite,
-            child: Icon(
-              _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-              color: _isFavorite ? ForgeColors.accent : ForgeColors.text,
-              size: 28,
-            ),
-          ),
-          onPressed: _toggleFavorite,
-        ),
-      ],
-      const SizedBox(width: 4),
-    ],
-  );
-
-  Widget _buildHeader(SeriesItem series) {
-    final genres = series.genres.where((g) => g.trim().isNotEmpty).toSet();
-    final studio = series.author.isEmpty ? 'PanelForge Studio' : series.author;
-    final status = series.isCompleted ? 'Hoàn thành' : 'Đang ra';
-    final ageRating = series.ageRating?.trim();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 112, height: 150, child: SeriesCover(series: series, radius: 8)),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        onRefresh: () => Future.wait([_load(), ref.read(librarySyncProvider.notifier).refreshReadingHistory()]),
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Stack(
               children: [
-                Text(
-                  series.title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: ForgeColors.text,
-                    height: 1.2,
+                _Header(
+                  series: series,
+                  completed: series.isCompleted,
+                  ratingAverage: _ratingAverage,
+                  ratingCount: _ratingCount,
+                  onShare: () => _share(series),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    PfSpace.screenMargin,
+                    PfSpace.detailStageHeight - PfSpace.xxl,
+                    PfSpace.screenMargin,
+                    0,
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$studio • $status',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (ageRating != null && ageRating.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: ForgeColors.accent.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: ForgeColors.accent.withValues(alpha: 0.6)),
-                        ),
-                        child: Text(
-                          ageRating,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: ForgeColors.accent,
-                          ),
-                        ),
-                      ),
-                    for (final g in genres)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(color: ForgeColors.chip, borderRadius: BorderRadius.circular(14)),
-                        child: Text(
-                          g,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: ForgeColors.text,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 14,
-                  runSpacing: 4,
-                  children: [
-                    _action(Icons.visibility_outlined, formatViews(series.views), null),
-                    _action(
-                      _isFollowing ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
-                      _isFollowing ? 'Đang theo dõi' : 'Theo dõi',
-                      _toggleFollow,
-                      active: _isFollowing,
-                    ),
-                    _action(
-                      series.isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                      'Đọc sau',
-                      _toggleBookmark,
-                      active: series.isBookmarked,
-                    ),
-                  ],
+                  child: _actionCard(series, ascending, lastRead, history),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _action(IconData icon, String label, VoidCallback? onTap, {bool active = false}) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(8),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PopOnActivate(
-            active: active,
-            child: Icon(icon, size: 17, color: active ? ForgeColors.accent : ForgeColors.text),
-          ),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: active ? ForgeColors.accent : ForgeColors.text,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Widget _buildSynopsis(SeriesItem series) {
-    final logline = series.logline?.trim();
-    final teaser = series.teaser?.trim();
-    final bodyText = (teaser != null && teaser.isNotEmpty) ? teaser : series.fullSynopsis;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: InkWell(
-        onTap: () => setState(() => _synopsisExpanded = !_synopsisExpanded),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (logline != null && logline.isNotEmpty && logline != bodyText) ...[
-              Text(
-                logline,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  fontStyle: FontStyle.italic,
-                  color: ForgeColors.text,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 6),
-            ],
-            Text(
-              bodyText,
-              maxLines: _synopsisExpanded ? null : 3,
-              overflow: _synopsisExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.textSoft, height: 1.55),
-            ),
+            const SizedBox(height: PfSpace.cardGap),
             Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                _synopsisExpanded ? 'Thu gọn' : 'Xem thêm',
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: ForgeColors.accent),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin),
+              child: _episodesCard(series, ascending, lastRead, editions),
             ),
+            SizedBox(height: PfSpace.xxl + MediaQuery.paddingOf(context).bottom),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSameGenre(List<SeriesItem> list) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const ForgeBlockTitle(title: 'Cùng thể loại'),
-      SizedBox(
-        height: 198,
-        child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          scrollDirection: Axis.horizontal,
-          itemCount: list.length.clamp(0, 10),
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
-          itemBuilder: (_, i) => FadeSlideIn(
-            index: i,
-            horizontal: true,
-            child: CoverTitleCard(
-              series: list[i],
-              width: 112,
-              onTap: () => context.pushReplacement('/series/${list[i].id}'),
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
-
-  Widget _buildChapterHeader(List<ChapterItem> ascending) {
-    final latest = ascending.isEmpty ? null : ascending.last;
-    final availableLangs = _series == null ? const <String>['vi'] : _availableSeriesLanguages(_series!);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 8, 10),
+  Widget _actionCard(
+    SeriesItem series,
+    List<ChapterItem> ascending,
+    ChapterItem? lastRead,
+    ReadingHistoryEntry? history,
+  ) {
+    final c = context.pf;
+    final target = lastRead ?? ascending.firstOrNull;
+    final cta = switch (target) {
+      null => 'Chưa có tập nào',
+      _ when lastRead != null => 'Đọc tiếp ${PfFormat.episode(target.chapterNumber).toLowerCase()}',
+      _ => 'Đọc từ ${PfFormat.episode(target.chapterNumber).toLowerCase()}',
+    };
+    final synopsis = series.fullSynopsis.trim().isNotEmpty ? series.fullSynopsis.trim() : series.synopsisQuote.trim();
+    return PfCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Danh sách chương',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        color: ForgeColors.text,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      latest == null
-                          ? 'Chưa có chương nào'
-                          : '${ascending.length} chương • Mới nhất: Chương ${latest.numberLabel} (${latest.releaseDate})',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft),
-                    ),
-                  ],
+                child: _LibraryTile(
+                  icon: Icons.notifications_active_outlined,
+                  activeIcon: Icons.notifications_active_rounded,
+                  label: 'Theo dõi',
+                  active: PreferencesService.isFollowing(series.id),
+                  onTap: _toggleFollow,
                 ),
               ),
-              IconButton(
-                tooltip: _isNewestFirst ? 'Cũ nhất trước' : 'Mới nhất trước',
-                icon: Icon(Icons.swap_vert_rounded, color: ForgeColors.text, size: 30),
-                onPressed: () => setState(() => _isNewestFirst = !_isNewestFirst),
+              const SizedBox(width: PfSpace.sm),
+              Expanded(
+                child: _LibraryTile(
+                  icon: Icons.bookmark_border_rounded,
+                  activeIcon: Icons.bookmark_rounded,
+                  label: 'Đọc sau',
+                  active: PreferencesService.isBookmarked(series.id),
+                  onTap: _toggleReadLater,
+                ),
+              ),
+              const SizedBox(width: PfSpace.sm),
+              Expanded(
+                child: _LibraryTile(
+                  icon: Icons.favorite_border_rounded,
+                  activeIcon: Icons.favorite_rounded,
+                  label: 'Yêu thích',
+                  active: PreferencesService.isFavorite(series.id),
+                  onTap: _toggleFavorite,
+                ),
               ),
             ],
           ),
-          if (availableLangs.length > 1) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(Icons.language_rounded, size: 16, color: ForgeColors.textSoft),
-                const SizedBox(width: 6),
-                Text(
-                  'Ấn bản:',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: ForgeColors.textSoft,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                for (final lang in availableLangs)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
-                      key: ValueKey('series-lang-$lang'),
-                      onTap: () => _selectLanguage(lang),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: _selectedLanguage == lang ? ForgeColors.accent : ForgeColors.chip,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _selectedLanguage == lang ? ForgeColors.accent : ForgeColors.border,
-                          ),
-                        ),
-                        child: Text(
-                          '${contentLanguageLabel(lang)} (${lang.toUpperCase()})',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: _selectedLanguage == lang ? Colors.white : ForgeColors.text,
-                          ),
-                        ),
-                      ),
+          const SizedBox(height: PfSpace.lg),
+          PfPrimaryButton(
+            key: const ValueKey('series-cta'),
+            label: cta,
+            expand: true,
+            onPressed: target == null ? null : () => _open(series, target, resumeLanguage: history?.language),
+          ),
+          if (synopsis.isNotEmpty) ...[
+            const SizedBox(height: PfSpace.lg),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final style = PfText.bodyMd.copyWith(color: c.onSurfaceSecondary);
+                // "Xem thêm" chỉ khi tóm tắt dài hơn 3 dòng.
+                final painter = TextPainter(
+                  text: TextSpan(text: synopsis, style: style),
+                  maxLines: 3,
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout(maxWidth: constraints.maxWidth);
+                final long = painter.didExceedMaxLines;
+                painter.dispose();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      synopsis,
+                      maxLines: _synopsisExpanded ? null : 3,
+                      overflow: _synopsisExpanded ? null : TextOverflow.ellipsis,
+                      style: style,
                     ),
-                  ),
-              ],
+                    if (long)
+                      PfLinkButton(
+                        label: _synopsisExpanded ? 'Thu gọn' : 'Xem thêm',
+                        onPressed: () => setState(() => _synopsisExpanded = !_synopsisExpanded),
+                      ),
+                  ],
+                );
+              },
             ),
           ],
+          const SizedBox(height: PfSpace.sm),
+          Divider(height: 1, color: c.outline),
+          const SizedBox(height: PfSpace.md),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Chấm bộ truyện', style: PfText.bodySm.copyWith(color: c.onSurface)),
+              ),
+              PfStarRatingInput(
+                key: const ValueKey('series-rating'),
+                value: _myRating,
+                size: 24,
+                onChanged: _ratingSaving ? null : (v) => _rate(series, v),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildChapterRow(SeriesItem series, ChapterItem chapter, {required bool isLastRead}) {
-    final lang = _effectiveChapterLanguage(chapter);
-    final unlocked = _isUnlockedFor(ref, chapter);
-    final locked = chapter.isLockedFor(lang);
-    final price = chapter.priceVndFor(lang);
-    final downloaded = ref.watch(downloadedChaptersProvider).contains(chapter.id);
-    final downloadStatus = ref.watch(chapterDownloadStatusProvider(chapter.id));
-    final downloadProgress = ref.watch(chapterDownloadProgressProvider(chapter.id));
-    final isDownloading = downloadStatus == DownloadStatus.downloading || downloadStatus == DownloadStatus.extracting;
-    final ent =
-        ref.watch(chapterEntitlementsProvider)[ChapterEntitlement.editionKey(chapter.id, lang)] ??
-        ref.watch(chapterEntitlementsProvider)[chapter.id] ??
-        PreferencesService.getChapterEntitlement(chapter.id, language: lang);
-    final isPermanent = ent != null ? ent.isPermanent : unlocked;
-    final subtitle = chapterSubtitle(chapter.title);
-    final hasTitle = subtitle.isNotEmpty;
-    final history = isLastRead ? PreferencesService.getReadingHistoryFor(series.id) : null;
+  Widget _episodesCard(
+    SeriesItem series,
+    List<ChapterItem> ascending,
+    ChapterItem? lastRead,
+    List<EditionSummary> editions,
+  ) {
+    final c = context.pf;
+    final ordered = _newestFirst ? ascending.reversed.toList() : ascending;
+    final now = widget.now ?? DateTime.now();
+    // Tập mới nhất ra trong 7 ngày → nhãn UP (mốc phát hành thật từ API chi tiết).
+    final latestAt = _detail?.chapters
+        .map((ch) => ch.publishedAt)
+        .nonNulls
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    final latestIsFresh = latestAt != null && now.difference(latestAt) <= CatalogSections.updatedWindow;
+    return PfCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('Danh sách tập', style: PfText.headlineLg.copyWith(color: c.onSurface)),
+              ),
+              Text(
+                '${PfFormat.grouped(ascending.length)} tập',
+                style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+              ),
+            ],
+          ),
+          const SizedBox(height: PfSpace.md),
+          Row(
+            children: [
+              Flexible(
+                child: PfChip(
+                  key: const ValueKey('series-language'),
+                  label: 'Đọc bằng [${_language.toUpperCase()}] ${contentLanguageLabel(_language)}',
+                  trailingIcon: Icons.expand_more_rounded,
+                  dense: true,
+                  onTap: () => _pickLanguage(editions),
+                ),
+              ),
+              const SizedBox(width: PfSpace.sm),
+              PfChip(
+                key: const ValueKey('series-sort'),
+                label: _newestFirst ? 'Mới nhất' : 'Cũ nhất',
+                trailingIcon: Icons.swap_vert_rounded,
+                dense: true,
+                onTap: () => setState(() => _newestFirst = !_newestFirst),
+              ),
+            ],
+          ),
+          const SizedBox(height: PfSpace.sm),
+          if (ordered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: PfSpace.xl),
+              child: Text(
+                'Chưa có tập nào.',
+                textAlign: TextAlign.center,
+                style: PfText.bodySm.copyWith(color: c.onSurfaceMeta),
+              ),
+            )
+          else
+            for (var i = 0; i < ordered.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: c.outline),
+              _EpisodeRow(
+                key: ValueKey('episode-${ordered[i].id}'),
+                series: series,
+                chapter: ordered[i],
+                language: _editionOf(ordered[i]),
+                isLastRead: ordered[i].id == lastRead?.id,
+                isFresh: latestIsFresh && ordered[i].id == ascending.last.id,
+                onOpen: () => _open(series, ordered[i]),
+                onDownload: () => _download(series, ordered[i]),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+}
 
-    // Nhãn bên phải: miễn phí / đã mở khóa / giá (đang khóa).
-    Widget status;
-    if (!locked) {
-      status = _pill('Miễn phí', AppColors.mint);
-    } else if (unlocked) {
-      status = _pill(
-        'Đã mở',
-        AppColors.mint,
-        icon: Icons.lock_open_rounded,
+/// Header sân khấu 340px: ảnh bìa mờ dưới gradient, nút quay lại / chia sẻ, tên + thông tin.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.series,
+    required this.completed,
+    required this.ratingAverage,
+    required this.ratingCount,
+    required this.onShare,
+  });
+
+  final SeriesItem series;
+  final bool completed;
+  final double ratingAverage;
+  final int ratingCount;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    final cover = series.coverUrl;
+    final meta = [
+      if (series.author.isNotEmpty) series.author,
+      if (series.genres.isNotEmpty) series.genres.first,
+      completed ? 'Hoàn thành' : 'Đang ra',
+    ].join(' · ');
+    return Container(
+      height: PfSpace.detailStageHeight,
+      decoration: BoxDecoration(gradient: c.stageGradient),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (cover != null && cover.isNotEmpty)
+            Opacity(
+              opacity: 0.8,
+              child: CachedNetworkImage(
+                imageUrl: cover,
+                fit: BoxFit.cover,
+                errorWidget: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [c.stageStart, c.stageStart.withValues(alpha: 0.65), c.stageStart.withValues(alpha: 0.3)],
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: PfSpace.topBar,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm),
+                    child: Row(
+                      children: [
+                        _StageCircle(child: const PfBackButton(color: PfColors.onStage)),
+                        const Spacer(),
+                        _StageCircle(
+                          child: IconButton(
+                            tooltip: 'Chia sẻ truyện',
+                            icon: const Icon(Icons.share_outlined, size: 22, color: PfColors.onStage),
+                            onPressed: onShare,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, 0, PfSpace.screenMargin, 48),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        series.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: PfText.displayLg.copyWith(color: PfColors.onStage),
+                      ),
+                      const SizedBox(height: PfSpace.xs),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PfText.labelMd.copyWith(color: PfColors.onStageMeta),
+                      ),
+                      const SizedBox(height: PfSpace.sm),
+                      Wrap(
+                        spacing: PfSpace.md,
+                        runSpacing: PfSpace.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (ratingCount > 0)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.star_rounded, size: 16, color: PfColors.star),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${ratingAverage.toStringAsFixed(1).replaceAll('.', ',')} (${PfFormat.grouped(ratingCount)})',
+                                  style: PfText.labelMd.copyWith(color: PfColors.onStage, fontFeatures: PfText.tabular),
+                                ),
+                              ],
+                            ),
+                          Text(
+                            '${PfFormat.compact(series.views)} lượt xem',
+                            style: PfText.labelMd.copyWith(color: PfColors.onStageMeta, fontFeatures: PfText.tabular),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StageCircle extends StatelessWidget {
+  const _StageCircle({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(shape: BoxShape.circle, color: context.pf.stageStart.withValues(alpha: 0.5)),
+    child: SizedBox(width: 44, height: 44, child: Center(child: child)),
+  );
+}
+
+/// Ô Theo dõi / Đọc sau / Yêu thích: đang bật nền xanh nhạt.
+class _LibraryTile extends StatelessWidget {
+  const _LibraryTile({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    final fg = active ? (c.isDark ? c.onPrimaryContainer : c.primary) : c.onSurfaceSecondary;
+    return Semantics(
+      button: true,
+      toggled: active,
+      child: Material(
+        color: active ? c.primaryContainer : c.surfaceContainerLow,
+        borderRadius: PfRadius.tileAll,
+        child: InkWell(
+          key: ValueKey('library-$label'),
+          borderRadius: PfRadius.tileAll,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: PfSpace.sm),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(active ? activeIcon : icon, size: 22, color: fg),
+                  const SizedBox(height: 4),
+                  Text(label, style: PfText.labelSm.copyWith(color: fg)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Một tập: bìa nhỏ, "Tập N - tên", ngày, trạng thái khóa giá / Đã mua / miễn phí, tải offline.
+class _EpisodeRow extends ConsumerWidget {
+  const _EpisodeRow({
+    super.key,
+    required this.series,
+    required this.chapter,
+    required this.language,
+    required this.isLastRead,
+    required this.isFresh,
+    required this.onOpen,
+    required this.onDownload,
+  });
+
+  final SeriesItem series;
+  final ChapterItem chapter;
+  final String language;
+  final bool isLastRead;
+  final bool isFresh;
+  final VoidCallback onOpen;
+  final VoidCallback onDownload;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.pf;
+    final locked = chapter.isLockedFor(language);
+    final unlocked = chapter.canReadEdition(language, ref.watch(unlockedChaptersProvider));
+    final ent =
+        ref.watch(chapterEntitlementsProvider)[ChapterEntitlement.editionKey(chapter.id, language)] ??
+        ref.watch(chapterEntitlementsProvider)[chapter.id] ??
+        PreferencesService.getChapterEntitlement(chapter.id, language: language);
+    final permanent = ent != null ? ent.isPermanent : unlocked;
+    final downloaded = ref.watch(downloadedChaptersProvider).contains(chapter.id);
+    final status = ref.watch(chapterDownloadStatusProvider(chapter.id));
+    final progress = ref.watch(chapterDownloadProgressProvider(chapter.id));
+    final downloading = status == DownloadStatus.downloading || status == DownloadStatus.extracting;
+    final subtitle = chapterSubtitle(chapter.title);
+    final title = subtitle.isEmpty
+        ? PfFormat.episode(chapter.chapterNumber)
+        : '${PfFormat.episode(chapter.chapterNumber)} - $subtitle';
+
+    Widget? trailing;
+    if (locked && !unlocked) {
+      trailing = _StatusText(
+        icon: Icons.lock_rounded,
+        text: PfFormat.vnd(chapter.priceVndFor(language)),
+        color: c.onSurface,
+        semantics: 'Khóa, giá ${PfFormat.vnd(chapter.priceVndFor(language))}',
       );
-    } else {
-      status = _pill(formatVnd(price), ForgeColors.accent, icon: Icons.lock_rounded);
+    } else if (locked && unlocked) {
+      trailing = const _StatusText(icon: Icons.check_rounded, text: 'Đã mua', color: PfColors.success);
     }
 
     Widget? download;
-    if (unlocked && isPermanent) {
-      if (isDownloading) {
-        download = SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(
-            value: downloadProgress > 0 ? downloadProgress : null,
-            strokeWidth: 2,
-            color: ForgeColors.accent,
-          ),
-        );
-      } else if (downloaded) {
-        download = const Tooltip(
-          message: 'Đã lưu offline',
-          child: Icon(Icons.offline_pin_rounded, size: 22, color: AppColors.mint),
-        );
-      } else {
-        download = InkWell(
-          onTap: () => _downloadChapter(series, chapter),
-          child: Tooltip(
-            message: 'Tải CBZ Offline',
-            child: Icon(Icons.download_for_offline_outlined, size: 22, color: ForgeColors.textSoft),
-          ),
-        );
-      }
+    if (unlocked && permanent) {
+      download = downloading
+          ? SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(value: progress > 0 ? progress : null, strokeWidth: 2),
+            )
+          : downloaded
+          ? const Tooltip(
+              message: 'Đã lưu offline',
+              child: Icon(Icons.offline_pin_rounded, size: 20, color: PfColors.success),
+            )
+          : IconButton(
+              tooltip: 'Tải để đọc offline',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.download_for_offline_outlined, size: 20, color: c.onSurfaceMeta),
+              onPressed: onDownload,
+            );
     }
 
+    final history = isLastRead ? PreferencesService.getReadingHistoryFor(series.id) : null;
+    final meta = [
+      if (chapter.releaseDate.isNotEmpty) chapter.releaseDate,
+      if (isLastRead)
+        history != null && history.lastPageNumber > 1 ? 'Đang đọc · trang ${history.lastPageNumber}' : 'Đang đọc',
+    ].join(' · ');
+
     return InkWell(
-      onTap: () => _onChapterTap(series, chapter),
-      child: Container(
-        decoration: isLastRead
-            ? BoxDecoration(
-                color: ForgeColors.accent.withValues(alpha: 0.08),
-                border: const Border(left: BorderSide(color: ForgeColors.accent, width: 3)),
-              )
-            : null,
-        padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: PfSpace.md),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ChapterThumbnail(series: series, number: chapter.numberLabel),
-            const SizedBox(width: 14),
+            PfCover(
+              title: series.title,
+              imageUrl: chapter.coverUrl ?? series.coverUrl,
+              width: 56,
+              aspectRatio: 1,
+              shadow: false,
+            ),
+            const SizedBox(width: PfSpace.md),
             Expanded(
-              child: SizedBox(
-                height: 88,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Chương ${chapter.numberLabel}',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                              color: isLastRead ? ForgeColors.accent : ForgeColors.text,
-                            ),
-                          ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (isFresh) ...[const PfTag.up(), const SizedBox(width: PfSpace.sm)],
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: PfText.titleMd.copyWith(color: isLastRead ? c.primary : c.onSurface),
                         ),
-                        status,
-                      ],
-                    ),
-                    if (hasTitle)
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(fontSize: 13.5, color: ForgeColors.textSoft),
                       ),
-                    const Spacer(),
-                    Row(
-                      children: [
-                        if (isLastRead) ...[
-                          const Icon(Icons.menu_book_rounded, size: 15, color: ForgeColors.accent),
-                          const SizedBox(width: 4),
-                          Text(
-                            history != null && history.lastPageNumber > 1
-                                ? 'Đang đọc (Tr.${history.lastPageNumber}) • '
-                                : 'Đang đọc • ',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: ForgeColors.accent,
-                            ),
-                          ),
-                        ],
-                        Text(
-                          chapter.releaseDate,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.muted),
-                        ),
-                        if (chapter.languages.length > 1) ...[
-                          const SizedBox(width: 6),
-                          for (final opt in chapter.languages)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: opt.language == lang
-                                      ? ForgeColors.accent.withValues(alpha: 0.16)
-                                      : ForgeColors.chip,
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  opt.language.toUpperCase(),
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: opt.language == lang ? ForgeColors.accent : ForgeColors.muted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                        const Spacer(),
-                        ?download,
-                      ],
+                    ],
+                  ),
+                  if (meta.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: PfText.labelMd.copyWith(
+                        color: isLastRead ? c.primary : c.onSurfaceMeta,
+                        fontFeatures: PfText.tabular,
+                      ),
                     ),
                   ],
-                ),
+                ],
               ),
             ),
+            if (trailing != null) ...[const SizedBox(width: PfSpace.sm), trailing],
+            if (download != null) ...[const SizedBox(width: PfSpace.xs), download],
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _pill(String text, Color color, {IconData? icon}) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: color.withValues(alpha: 0.6)),
-    ),
+class _StatusText extends StatelessWidget {
+  const _StatusText({required this.icon, required this.text, required this.color, this.semantics});
+
+  final IconData icon;
+  final String text;
+  final Color color;
+  final String? semantics;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: semantics,
+    excludeSemantics: semantics != null,
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon != null) ...[Icon(icon, size: 12, color: color), const SizedBox(width: 3)],
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 3),
         Text(
           text,
-          style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800, color: color),
+          style: PfText.labelMd.copyWith(color: color, fontFeatures: PfText.tabular),
         ),
       ],
     ),
   );
+}
 
-  /// Nút đọc dính đáy hiển thị chương đích và trang đã lưu.
-  Widget _buildStickyBar(SeriesItem series, List<ChapterItem> ascending, ChapterItem? lastRead) {
-    final target = lastRead ?? (ascending.isEmpty ? null : ascending.first);
-    final history = lastRead == null ? null : PreferencesService.getReadingHistoryFor(series.id);
-    final pageSuffix = history != null && history.lastPageNumber > 1 ? ', trang ${history.lastPageNumber}' : '';
-    final label = switch (target) {
-      null => 'Chưa có chương',
-      _ when lastRead != null => 'Đọc tiếp · Chương ${target.numberLabel}$pageSuffix',
-      _ => 'Đọc từ Chương ${target.numberLabel}',
-    };
-    return Container(
-      color: ForgeColors.bg,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-          child: SizedBox(
-            height: 54,
-            child: ElevatedButton(
-              onPressed: target == null ? null : () => _onChapterTap(series, target, resumeLanguage: history?.language),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: ForgeColors.accent,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: ForgeColors.chip,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                textStyle: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800),
+/// Sheet Ngôn ngữ đọc: ấn bản đã phát hành, giá riêng từng ngôn ngữ.
+class _LanguageSheet extends StatelessWidget {
+  const _LanguageSheet({required this.editions, required this.selected});
+
+  final List<EditionSummary> editions;
+  final String selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final e in editions)
+          InkWell(
+            key: ValueKey('edition-${e.language}'),
+            borderRadius: PfRadius.tileAll,
+            onTap: () => Navigator.of(context).pop(e.language),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: PfSpace.md, horizontal: PfSpace.xs),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: e.language == selected ? c.primaryContainer : c.surfaceContainerLow,
+                      borderRadius: PfRadius.tileAll,
+                    ),
+                    child: Text(
+                      e.language.toUpperCase(),
+                      style: PfText.labelMd.copyWith(color: e.language == selected ? c.primary : c.onSurfaceSecondary),
+                    ),
+                  ),
+                  const SizedBox(width: PfSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(contentLanguageLabel(e.language), style: PfText.titleMd.copyWith(color: c.onSurface)),
+                        const SizedBox(height: 2),
+                        Text(e.description, style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+                      ],
+                    ),
+                  ),
+                  if (e.language == selected) Icon(Icons.check_rounded, color: c.primary),
+                ],
               ),
-              child: Text(label, textAlign: TextAlign.center),
             ),
           ),
+        const SizedBox(height: PfSpace.sm),
+        Text(
+          'Nhớ theo tài khoản của bạn. Mỗi ngôn ngữ mua riêng; chỉ hiện ấn bản đã phát hành.',
+          style: PfText.labelSm.copyWith(color: c.onSurfaceMeta),
         ),
-      ),
+      ],
     );
   }
 }

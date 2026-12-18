@@ -79,7 +79,12 @@ class PfSheetFrame extends StatelessWidget {
               )
             else
               const SizedBox(height: PfSpace.md),
-            Flexible(child: child),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(PfSpace.lg, PfSpace.sm, PfSpace.lg, PfSpace.lg),
+                child: child,
+              ),
+            ),
           ],
         ),
       ),
