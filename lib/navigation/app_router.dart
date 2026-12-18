@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../design/pf_gallery_page.dart';
 import '../providers/api_providers.dart';
 import '../screens/auth/login_page.dart';
 import '../screens/explore/browse_page.dart';
@@ -155,6 +156,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/legal/:id',
         builder: (context, state) => LegalPage(docId: state.pathParameters['id'] ?? ''),
       ),
+
+      // Bản debug: gallery component redesign để so với mockup.
+      if (kDebugMode)
+        GoRoute(
+          parentNavigatorKey: _rootNavigatorKey,
+          path: '/debug/components',
+          builder: (context, state) => const PfGalleryPage(),
+        ),
 
       // Tất cả thể loại (lưới 2 cột) — mở từ khối Thể loại ở Trang chủ.
       GoRoute(parentNavigatorKey: _rootNavigatorKey, path: '/genres', builder: (context, state) => const BrowsePage()),

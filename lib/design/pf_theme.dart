@@ -135,8 +135,14 @@ abstract final class PfTheme {
         fillColor: c.surfaceContainerLow,
         hintStyle: t(PfText.bodyMd, c.onSurfaceInactive),
         contentPadding: const EdgeInsets.symmetric(horizontal: PfSpace.lg, vertical: 14),
-        border: OutlineInputBorder(borderRadius: PfRadius.tileAll, borderSide: BorderSide(color: c.outline)),
-        enabledBorder: OutlineInputBorder(borderRadius: PfRadius.tileAll, borderSide: BorderSide(color: c.outline)),
+        border: OutlineInputBorder(
+          borderRadius: PfRadius.tileAll,
+          borderSide: BorderSide(color: c.outline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: PfRadius.tileAll,
+          borderSide: BorderSide(color: c.outline),
+        ),
         focusedBorder: OutlineInputBorder(
           borderRadius: PfRadius.tileAll,
           borderSide: BorderSide(color: c.primary, width: 2),

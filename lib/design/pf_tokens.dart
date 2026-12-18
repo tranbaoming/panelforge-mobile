@@ -69,11 +69,8 @@ class PfColors extends ThemeExtension<PfColors> {
 
   bool get isDark => brightness == Brightness.dark;
 
-  LinearGradient get stageGradient => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [stageStart, stageEnd],
-  );
+  LinearGradient get stageGradient =>
+      LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [stageStart, stageEnd]);
 
   static const PfColors light = PfColors(
     brightness: Brightness.light,
