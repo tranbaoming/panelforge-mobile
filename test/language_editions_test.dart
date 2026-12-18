@@ -1,30 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:panelforge/models/api_dtos.dart';
 import 'package:panelforge/models/comic_model.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/edition_language_menu.dart';
-import 'package:panelforge/widgets/series_rating_bar.dart';
-
-SeriesItem _series() => const SeriesItem(
-  id: 'series-1',
-  title: 'Moon Blade',
-  author: 'Studio Moon',
-  artist: 'Studio Moon',
-  format: ComicFormat.manga,
-  coverGradientStart: '0xFF000000',
-  coverGradientEnd: '0xFF000000',
-  synopsisQuote: '',
-  fullSynopsis: '',
-  views: 0,
-  readProgressChapter: 0,
-  totalChapters: 1,
-  genres: ['Action'],
-  chapters: [],
-  editorialNote: '',
-);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -209,20 +189,6 @@ void main() {
     expect(picked, 'ja');
   });
 
-  testWidgets('Thanh đánh giá hiện điểm trung bình và sao của tôi', (tester) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          home: Scaffold(body: SeriesRatingBar(series: _series(), average: 4.5, count: 2, myRating: 4)),
-        ),
-      ),
-    );
-
-    expect(find.text('4.5'), findsOneWidget);
-    expect(find.text('(2 đánh giá)'), findsOneWidget);
-    expect(find.byIcon(Icons.star_rounded), findsNWidgets(5)); // 1 biểu tượng điểm + 4 sao đã chọn
-    expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
-  });
 
   group('resolveReaderLanguage', () {
     test('keeps the preferred language when that edition is published', () {

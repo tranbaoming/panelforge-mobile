@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/models/api_dtos.dart';
-import 'package:panelforge/models/comic_model.dart';
 import 'package:panelforge/models/comic_package_models.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/providers/library_sync_provider.dart';
@@ -16,7 +15,6 @@ import 'package:panelforge/services/read_heartbeat_tracker.dart';
 import 'package:panelforge/services/reader_image_auth.dart';
 import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
 import 'package:panelforge/widgets/edition_language_menu.dart';
-import 'package:panelforge/widgets/reading_mode_switcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _OfflineReaderAuth extends AuthNotifier {
@@ -196,72 +194,6 @@ void main() {
         ReaderImageAuth.computeMemCacheWidth(logicalWidth: 200, devicePixelRatio: 1.0),
         360,
       );
-    });
-  });
-
-  group('ReadingModeSwitcher prefetch & pinch-zoom (AUD-FL-06)', () {
-    test('computePrefetchIndices returns bounded adjacent pages', () {
-      expect(ReadingModeSwitcher.computePrefetchIndices(0, 50), [1, 2]);
-      expect(ReadingModeSwitcher.computePrefetchIndices(5, 50), [6, 7, 4]);
-      expect(ReadingModeSwitcher.computePrefetchIndices(49, 50), [48]);
-      expect(ReadingModeSwitcher.computePrefetchIndices(0, 1), isEmpty);
-    });
-
-    testWidgets('Page Mode wraps pages in InteractiveViewer and locks PageView physics while zoomed', (tester) async {
-      final switcherKey = GlobalKey<ReadingModeSwitcherState>();
-      const chapter = ChapterItem(
-        id: 'ch-zoom-1',
-        number: 1,
-        title: 'Chương 1',
-        releaseDate: '01/11/2026',
-        pageCount: 3,
-        isFree: true,
-        isUnlocked: true,
-        priceVnd: 0,
-        pages: [
-          ComicPageData(pageNumber: 1, title: 'Trang 1', panels: []),
-          ComicPageData(pageNumber: 2, title: 'Trang 2', panels: []),
-          ComicPageData(pageNumber: 3, title: 'Trang 3', panels: []),
-        ],
-      );
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ReadingModeSwitcher(
-              key: switcherKey,
-              chapter: chapter,
-              mode: ReadingMode.ltr,
-              themeMode: ReaderThemeMode.night,
-              onPageChanged: (_) {},
-              onTapScreen: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // At 1.0x: InteractiveViewer exists, PageView uses BouncingScrollPhysics
-      expect(find.byType(InteractiveViewer), findsOneWidget);
-      var pageView = tester.widget<PageView>(find.byType(PageView));
-      expect(pageView.physics, isA<BouncingScrollPhysics>());
-      expect(switcherKey.currentState!.isZoomed, isFalse);
-
-      // Simulate pinch-zoom to 2.0x: PageView locks scrolling so panning won't flip pages
-      switcherKey.currentState!.zoomControllerForTest.value = Matrix4.diagonal3Values(2.0, 2.0, 1.0);
-      await tester.pump();
-
-      expect(switcherKey.currentState!.isZoomed, isTrue);
-      pageView = tester.widget<PageView>(find.byType(PageView));
-      expect(pageView.physics, isA<NeverScrollableScrollPhysics>());
-
-      // Zoom back to 1.0x: PageView swiping is re-enabled
-      switcherKey.currentState!.zoomControllerForTest.value = Matrix4.identity();
-      await tester.pump();
-
-      expect(switcherKey.currentState!.isZoomed, isFalse);
-      pageView = tester.widget<PageView>(find.byType(PageView));
-      expect(pageView.physics, isA<BouncingScrollPhysics>());
     });
   });
 

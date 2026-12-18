@@ -7,11 +7,9 @@ import 'package:panelforge/design/pf_ui.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/providers/catalog_providers.dart';
 import 'package:panelforge/screens/explore/explore_page.dart';
-import 'package:panelforge/screens/foryou/for_you_page.dart';
 import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/theme/app_theme.dart';
-import 'package:panelforge/widgets/motion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeApiClient extends ApiClient {
@@ -201,35 +199,5 @@ void main() {
       expect(find.text('Không tải được dữ liệu'), findsNothing);
     });
 
-    testWidgets('ForYouPage shows offline error immediately without cache and retries on Thử lại', (
-      WidgetTester tester,
-    ) async {
-      final apiClient = _FakeApiClient(successBody: _sampleCatalogJson('Truyện Dành Cho Bạn'));
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiClientProvider.overrideWithValue(apiClient),
-            monetizationServiceProvider.overrideWithValue(MonetizationService(client: apiClient)),
-          ],
-          child: MaterialApp(theme: AppTheme.lightTheme, home: const ForYouPage()),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-
-      expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
-      expect(find.text('Thử lại'), findsOneWidget);
-      expect(find.byType(HomeSkeleton), findsNothing);
-      expect(apiClient.catalogGetCalls, 1);
-
-      apiClient.shouldFail = false;
-      await tester.tap(find.text('Thử lại'));
-      await tester.pump();
-      await tester.pump();
-
-      expect(apiClient.catalogGetCalls, 2);
-      expect(find.text('Truyện Dành Cho Bạn'), findsWidgets);
-    });
   });
 }

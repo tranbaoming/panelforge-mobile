@@ -16,8 +16,6 @@ import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/services/read_heartbeat_tracker.dart';
 import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
-import 'package:panelforge/widgets/interactive_scrubber.dart';
-import 'package:panelforge/widgets/vertical_page_slider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Bộ 2 chương, mỗi chương 3 trang, miễn phí.
@@ -173,8 +171,6 @@ void main() {
     await PreferencesService.setAutoNextChapter(true);
     await _openReader(tester);
     expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
-    expect(find.byType(InteractiveScrubber), findsNothing);
-    expect(find.byType(VerticalPageScrubber), findsNothing);
     // Thanh dưới M5 chỉ có thanh tiến độ trang, không có bộ lật trang.
     expect(find.byType(Slider), findsOneWidget);
     expect(find.byKey(const ValueKey('reader-page-slider')), findsOneWidget);

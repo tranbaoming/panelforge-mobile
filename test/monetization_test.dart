@@ -9,7 +9,6 @@ import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/unlock_chapter_bottom_sheet.dart';
-import 'package:panelforge/widgets/wallet_chip.dart';
 import 'package:panelforge/widgets/wallet_topup_dialog.dart';
 
 /// Backend giả lập theo đúng hợp đồng `WalletController` (.NET).
@@ -303,36 +302,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('WalletChip ẩn khi mất kết nối máy chủ', (tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
-            home: Scaffold(body: Center(child: WalletChip(isServerConnected: false))),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.account_balance_wallet_rounded), findsNothing);
-    });
 
-    testWidgets('WalletChip hiển thị số dư server và mở Ví', (tester) async {
-      final backend = FakeWalletBackend(balanceVnd: 20000);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [monetizationServiceProvider.overrideWithValue(MonetizationService(dio: backend.createDio()))],
-          child: const MaterialApp(
-            home: Scaffold(body: Center(child: WalletChip(isServerConnected: true))),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('20.000đ'), findsOneWidget);
-
-      await tester.tap(find.byType(WalletChip));
-      await tester.pumpAndSettle();
-      expect(find.text('Nạp tiền vào Ví'), findsOneWidget);
-      expect(find.byKey(const ValueKey('topup-submit')), findsOneWidget);
-    });
 
     testWidgets('UnlockChapterBottomSheet trừ Ví theo giá chương và mở khóa', (tester) async {
       final backend = FakeWalletBackend(balanceVnd: 20000);

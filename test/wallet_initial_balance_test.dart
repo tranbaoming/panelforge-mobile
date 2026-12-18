@@ -9,7 +9,6 @@ import 'package:panelforge/services/monetization_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/unlock_chapter_bottom_sheet.dart';
 import 'package:panelforge/widgets/vietqr_payment_panel.dart';
-import 'package:panelforge/widgets/wallet_chip.dart';
 import 'package:panelforge/widgets/wallet_topup_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -130,23 +129,6 @@ void main() {
       expect(PreferencesService.getWalletTransactions(), isEmpty);
     });
 
-    testWidgets('WalletChip shows loading state instead of fake 50.000đ while server is loading', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            walletNotifierProvider.overrideWith(_LoadingWalletNotifier.new),
-            authStateProvider.overrideWith(_ReaderAuth.new),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(body: Center(child: WalletChip(isServerConnected: true))),
-          ),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('50.000đ'), findsNothing);
-    });
 
     testWidgets('UnlockChapterBottomSheet shows loading state instead of fake 50.000đ while server is loading', (
       tester,

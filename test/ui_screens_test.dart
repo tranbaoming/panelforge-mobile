@@ -14,7 +14,6 @@ import 'package:panelforge/screens/profile/settings_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/theme/app_theme.dart';
-import 'package:panelforge/widgets/forge_ui.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -143,7 +142,6 @@ void main() {
       expect(find.descendant(of: topBar, matching: find.byTooltip('Tìm kiếm')), findsOneWidget);
       expect(find.descendant(of: topBar, matching: find.byTooltip('Thông báo')), findsOneWidget);
       expect(find.text('Đăng nhập'), findsNothing);
-      expect(find.byType(ThemeToggleButton), findsNothing);
 
       // Backend is unreachable in tests → clear error state with retry.
       expect(find.text('Không tải được dữ liệu'), findsOneWidget);

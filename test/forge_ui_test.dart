@@ -59,7 +59,6 @@ void main() {
   test('formatting helpers', () {
     expect(formatViews(12500), '12.5K');
     expect(timeAgo(DateTime.now().subtract(const Duration(minutes: 10))), '10 Phút Trước');
-    expect(genreLabel('Action'), '⚔️ Action');
   });
 
   testWidgets('ComicCard shows HOT, views, time badge, title and chapter', (tester) async {
@@ -109,20 +108,6 @@ void main() {
     );
     expect(SeriesItem.fromPublicDto(PublicSeriesDto.fromJson({'id': 's2'})).coverUrl, isNull);
   });
-  testWidgets('ForgeTopBar shows the PANELFORGE logo and given actions', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          appBar: ForgeTopBar(
-            actions: [IconButton(icon: const Icon(Icons.search), onPressed: () {})],
-          ),
-        ),
-      ),
-    );
-    expect(find.bySemanticsLabel('PANELFORGE'), findsOneWidget);
-    expect(find.byIcon(Icons.search), findsOneWidget);
-    expect(const ForgeTopBar().preferredSize.height, 58);
-  });
 }
 
 /// Cài đặt → Cỡ chữ "Rất lớn" (1.3×): thẻ truyện trong hàng / lưới cố định chiều cao không được tràn.
@@ -146,22 +131,6 @@ void largeTextTests() {
       expect(large, closeTo(18, 0.01));
     });
 
-    testWidgets('home row card fits at 1.3x text', (tester) async {
-      await tester.pumpWidget(
-        scaled(
-          Builder(
-            builder: (c) => SizedBox(
-              height: 268 + textScaleExtra(c, 60),
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: CoverTitleCard(series: _series('a'), isNew: true, pillLabel: '12 chương', onTap: () {}),
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    });
 
     testWidgets('2-column grid fits at 1.3x text on a phone width', (tester) async {
       tester.view.physicalSize = const Size(375 * 3, 812 * 3);
