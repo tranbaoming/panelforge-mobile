@@ -16,7 +16,7 @@ import '../../services/api_client.dart';
 import '../../services/app_info.dart';
 import '../../services/preferences_service.dart';
 import '../../widgets/forge_ui.dart' show chapterSubtitle;
-import '../../widgets/unlock_chapter_bottom_sheet.dart';
+import '../../widgets/offline_download.dart';
 
 /// Ấn bản ngôn ngữ của một bộ truyện, tóm tắt cho sheet Ngôn ngữ đọc.
 class EditionSummary {
@@ -217,53 +217,16 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
     context.push(readerPath(series.id, chapter.id, language: edition));
   }
 
-  Future<void> _download(SeriesItem series, ChapterItem chapter) async {
-    if (!await ensureLoggedInForReading(context, ref, series: series)) return;
-    if (!mounted) return;
-    final lang = _editionOf(chapter);
-    if (!chapter.canReadEdition(lang, ref.read(unlockedChaptersProvider))) {
-      showPfToast(context, 'Mở khóa tập trước khi tải offline');
-      UnlockChapterBottomSheet.show(
-        context,
-        chapter: chapter,
-        series: series,
-        onUnlocked: () {
-          if (mounted) setState(() {});
-        },
-      );
-      return;
-    }
-    final ent = PreferencesService.getChapterEntitlement(chapter.id);
-    if (ent != null && !ent.isPermanent) {
-      showPfToast(context, 'Tập thuê theo lượt không tải offline được');
-      return;
-    }
-    final cbz = ref.read(cbzPackageServiceProvider);
-    try {
-      ref.read(downloadStatusProvider.notifier).setStatus(chapter.id, DownloadStatus.downloading);
-      await cbz.downloadAndExtractCbzPackage(
-        chapterId: chapter.id,
-        customDownloadUrl: chapter.cbzPackageUrl,
-        onProgress: (p, received, total) => ref.read(downloadProgressProvider.notifier).setProgress(chapter.id, p),
-        onStatusChanged: (status) => ref.read(downloadStatusProvider.notifier).setStatus(chapter.id, status),
-      );
-      await PreferencesService.saveOfflineChapterInfo(
-        OfflineChapterInfo(
-          chapterId: chapter.id,
-          seriesId: series.id,
-          seriesTitle: series.title,
-          chapterNumber: chapter.chapterNumber,
-          chapterTitle: chapter.title,
-          downloadedAt: DateTime.now(),
-        ),
-      );
-      ref.read(downloadedChaptersProvider.notifier).add(chapter.id);
-      if (mounted) showPfToast(context, 'Đã tải ${PfFormat.episode(chapter.chapterNumber)} để đọc offline');
-    } catch (e) {
-      ref.read(downloadStatusProvider.notifier).setStatus(chapter.id, DownloadStatus.failed);
-      if (mounted) showPfToast(context, 'Không tải được gói offline: $e');
-    }
-  }
+  Future<void> _download(SeriesItem series, ChapterItem chapter) => downloadChapterForOffline(
+    context,
+    ref,
+    series: series,
+    chapter: chapter,
+    language: _editionOf(chapter),
+    onUnlocked: () {
+      if (mounted) setState(() {});
+    },
+  );
 
   // ── Giao diện ────────────────────────────────────────────────────────
 

@@ -750,21 +750,17 @@ class ReadingHistoryEntry {
     'readAt': readAt.toIso8601String(),
   };
 
-  ReadingHistoryEntry copyWith({
-    int? lastPageNumber,
-    int? totalPages,
-    String? language,
-    DateTime? readAt,
-  }) => ReadingHistoryEntry(
-    seriesId: seriesId,
-    seriesTitle: seriesTitle,
-    chapterId: chapterId,
-    chapterNumber: chapterNumber,
-    lastPageNumber: lastPageNumber ?? this.lastPageNumber,
-    totalPages: totalPages ?? this.totalPages,
-    language: language ?? this.language,
-    readAt: readAt ?? this.readAt,
-  );
+  ReadingHistoryEntry copyWith({int? lastPageNumber, int? totalPages, String? language, DateTime? readAt}) =>
+      ReadingHistoryEntry(
+        seriesId: seriesId,
+        seriesTitle: seriesTitle,
+        chapterId: chapterId,
+        chapterNumber: chapterNumber,
+        lastPageNumber: lastPageNumber ?? this.lastPageNumber,
+        totalPages: totalPages ?? this.totalPages,
+        language: language ?? this.language,
+        readAt: readAt ?? this.readAt,
+      );
 }
 
 /// Chương đã tải offline: đủ để hiện trong màn "Đã tải" mà không cần mạng.
@@ -785,9 +781,8 @@ class OfflineChapterInfo {
     required this.downloadedAt,
   });
 
-  String get chapterNumberLabel => chapterNumber == chapterNumber.truncateToDouble()
-      ? chapterNumber.toInt().toString()
-      : chapterNumber.toString();
+  String get chapterNumberLabel =>
+      chapterNumber == chapterNumber.truncateToDouble() ? chapterNumber.toInt().toString() : chapterNumber.toString();
 
   factory OfflineChapterInfo.fromJson(Map<String, dynamic> json) => OfflineChapterInfo(
     chapterId: json['chapterId'] as String? ?? '',
@@ -814,21 +809,51 @@ class ReaderSeriesSettings {
   final String? theme;
   final double brightness;
 
-  const ReaderSeriesSettings({this.readingMode, this.theme, this.brightness = 1.0});
+  /// Đọc ban đêm: phủ lớp ánh sáng ấm lên trang (M5 · sheet Độ sáng).
+  final bool nightMode;
 
-  ReaderSeriesSettings copyWith({String? readingMode, String? theme, double? brightness}) => ReaderSeriesSettings(
+  /// Độ ấm 0–1 khi bật đọc ban đêm.
+  final double warmth;
+
+  static const double minBrightness = 0.1;
+
+  const ReaderSeriesSettings({
+    this.readingMode,
+    this.theme,
+    this.brightness = 1.0,
+    this.nightMode = false,
+    this.warmth = 0.4,
+  });
+
+  ReaderSeriesSettings copyWith({
+    String? readingMode,
+    String? theme,
+    double? brightness,
+    bool? nightMode,
+    double? warmth,
+  }) => ReaderSeriesSettings(
     readingMode: readingMode ?? this.readingMode,
     theme: theme ?? this.theme,
     brightness: brightness ?? this.brightness,
+    nightMode: nightMode ?? this.nightMode,
+    warmth: warmth ?? this.warmth,
   );
 
   factory ReaderSeriesSettings.fromJson(Map<String, dynamic> json) => ReaderSeriesSettings(
     readingMode: json['readingMode'] as String?,
     theme: json['theme'] as String?,
-    brightness: ((json['brightness'] as num?)?.toDouble() ?? 1.0).clamp(0.2, 1.0),
+    brightness: ((json['brightness'] as num?)?.toDouble() ?? 1.0).clamp(minBrightness, 1.0),
+    nightMode: json['nightMode'] == true,
+    warmth: ((json['warmth'] as num?)?.toDouble() ?? 0.4).clamp(0.0, 1.0),
   );
 
-  Map<String, dynamic> toJson() => {'readingMode': readingMode, 'theme': theme, 'brightness': brightness};
+  Map<String, dynamic> toJson() => {
+    'readingMode': readingMode,
+    'theme': theme,
+    'brightness': brightness,
+    'nightMode': nightMode,
+    'warmth': warmth,
+  };
 }
 
 /// Một lỗi chưa bắt được trong app.

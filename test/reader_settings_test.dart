@@ -35,7 +35,10 @@ void main() {
     expect(next.theme, 'night');
     expect(next.brightness, 0.4);
 
-    expect(ReaderSeriesSettings.fromJson({'brightness': 0.01}).brightness, 0.2);
+    expect(ReaderSeriesSettings.fromJson({'brightness': 0.01}).brightness, ReaderSeriesSettings.minBrightness);
+    final night = ReaderSeriesSettings.fromJson(const ReaderSeriesSettings(nightMode: true, warmth: 0.7).toJson());
+    expect(night.nightMode, isTrue);
+    expect(night.warmth, 0.7);
   });
 
   test('auto next chapter defaults off and can be turned on', () async {

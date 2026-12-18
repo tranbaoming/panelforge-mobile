@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/comic_model.dart';
 import '../navigation/read_guard.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
 import '../services/catalog_service.dart';
-import '../theme/app_theme.dart';
+import '../design/pf_ui.dart';
 
 /// RDR-04: đánh giá 1–5 sao cho chương đang đọc, hiện ở thanh dưới trình đọc khi tới trang cuối.
 /// Mỗi độc giả một đánh giá mỗi chương, chạm lại để sửa; chưa đăng nhập thì mời đăng nhập.
@@ -89,19 +88,21 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
   @override
   Widget build(BuildContext context) {
     final soft = widget.textColor.withValues(alpha: 0.6);
+    final edition = widget.language == null ? '' : ' (ấn bản ${widget.language!.toUpperCase()})';
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (_count > 0) Text(
-          'Chương này: ${_average.toStringAsFixed(1)} ★ ($_count)',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: widget.textColor,
+        Semantics(
+          header: true,
+          child: Text(
+            'Bạn chấm tập này bao nhiêu sao?',
+            textAlign: TextAlign.center,
+            style: PfText.headlineLg.copyWith(color: widget.textColor),
           ),
         ),
+        const SizedBox(height: PfSpace.sm),
         Semantics(
-          label: 'Đánh giá chương của bạn',
+          label: 'Đánh giá tập của bạn',
           child: Wrap(
             alignment: WrapAlignment.center,
             children: List.generate(5, (i) {
@@ -109,20 +110,26 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
               final filled = (_mine ?? 0) >= stars;
               return IconButton(
                 key: ValueKey('chapter-rate-$stars'),
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 tooltip: '$stars sao',
                 onPressed: _saving ? null : () => _rate(stars),
                 icon: Icon(
                   filled ? Icons.star_rounded : Icons.star_outline_rounded,
-                  color: filled ? AppColors.primary : soft,
-                  size: 24,
+                  color: filled ? PfColors.star : soft,
+                  size: 32,
                 ),
               );
             }),
           ),
         ),
+        if (_count > 0)
+          Text(
+            'Trung bình ${_average.toStringAsFixed(1).replaceAll('.', ',')} ★ · '
+            '${PfFormat.grouped(_count)} lượt đánh giá$edition',
+            textAlign: TextAlign.center,
+            style: PfText.labelMd.copyWith(color: soft, fontFeatures: PfText.tabular),
+          ),
       ],
     );
   }

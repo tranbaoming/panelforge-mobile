@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/api_dtos.dart';
+import '../design/pf_ui.dart';
 import '../theme/app_theme.dart';
 
 /// Chọn bản phát hành theo ngôn ngữ (vi gốc / en / ja) của chương đang đọc.
@@ -21,21 +22,22 @@ class EditionLanguageMenu extends StatelessWidget {
       initialValue: current,
       tooltip: 'Ngôn ngữ đọc',
       onSelected: onSelected,
+      // Viên thuốc "🌐 VI ▾" trên thanh trên trình đọc (M5).
       icon: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.symmetric(horizontal: PfSpace.md),
         decoration: BoxDecoration(
-          color: AppColors.mint.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(6),
+          color: context.pf.stageEnd,
+          borderRadius: PfRadius.pill,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.language_rounded, size: 14, color: AppColors.mint),
-            const SizedBox(width: 4),
-            Text(
-              current.toUpperCase(),
-              style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.mint),
-            ),
+            const Icon(Icons.translate_rounded, size: 16, color: PfColors.onStage),
+            const SizedBox(width: PfSpace.xs),
+            Text(current.toUpperCase(), style: PfText.labelMd.copyWith(color: PfColors.onStage)),
+            const Icon(Icons.arrow_drop_down_rounded, size: 18, color: PfColors.onStage),
           ],
         ),
       ),

@@ -20,6 +20,7 @@ enum ReadingMode {
 
 enum ReaderThemeMode {
   night('Đêm', 0xFF0C0A09, 0xFF171717, 0xFFFFFFFF),
+  dim('Xám đậm', 0xFF24252A, 0xFF1C1D22, 0xFFFFFFFF),
   vintage('Giấy Cổ', 0xFFF4EEDD, 0xFFEBE3CE, 0xFF2A2318),
   light('Sáng', 0xFFFCF9F2, 0xFFFFFFFF, 0xFF1E2024);
 
@@ -302,6 +303,7 @@ class SeriesItem {
   final String? logline;
   final String? teaser;
   final String? ageRating;
+
   /// Lượt đọc thật từ Backend (tổng / 1 ngày / 7 ngày / 30 ngày).
   final int views;
   final int viewsLast1Day;
