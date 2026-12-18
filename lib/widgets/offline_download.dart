@@ -5,6 +5,7 @@ import '../design/pf_ui.dart';
 import '../models/comic_model.dart';
 import '../navigation/read_guard.dart';
 import '../providers/api_providers.dart';
+import '../providers/connectivity_provider.dart';
 import '../services/preferences_service.dart';
 import 'unlock_chapter_bottom_sheet.dart';
 
@@ -35,6 +36,11 @@ Future<void> downloadChapterForOffline(
     showPfToast(context, 'Tập thuê theo lượt không tải offline được');
     return;
   }
+  if (PreferencesService.getDownloadWifiOnly() && !await isOnUnmeteredNetwork()) {
+    if (context.mounted) showPfToast(context, 'Đang dùng dữ liệu di động. Tải về chỉ khi có Wi-Fi đang bật ở Hồ sơ.');
+    return;
+  }
+  if (!context.mounted) return;
   final cbz = ref.read(cbzPackageServiceProvider);
   try {
     ref.read(downloadStatusProvider.notifier).setStatus(chapter.id, DownloadStatus.downloading);

@@ -198,31 +198,39 @@ void main() {
       expect(find.text('Solo Leveling'), findsOneWidget);
     });
 
-    // Cài đặt mở từ bánh răng (tooltip "Cài đặt") ở tab Cá nhân.
-    Future<void> openSettings(WidgetTester tester) async {
-      if (find.byType(SettingsPage).evaluate().isNotEmpty) return;
+    // M13 Hồ sơ là tab cuối; "Cài đặt khác" mở từ nhóm Ứng dụng & Khác.
+    Future<void> openProfile(WidgetTester tester) async {
       await tester.tap(find.byTooltip('Hồ sơ'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Cài đặt'));
+    }
+
+    Future<void> scrollTo(WidgetTester tester, Finder row, {double delta = 200}) async {
+      await tester.scrollUntilVisible(row, delta, scrollable: find.byType(Scrollable).last);
       await tester.pumpAndSettle();
     }
 
-    Future<void> scrollTo(WidgetTester tester, Finder row) async {
-      await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).last);
+    Future<void> openMoreSettings(WidgetTester tester) async {
+      if (find.byType(SettingsPage).evaluate().isNotEmpty) return;
+      await openProfile(tester);
+      final more = find.byKey(const ValueKey('app-more'));
+      await scrollTo(tester, more);
+      await tester.tap(more);
       await tester.pumpAndSettle();
     }
 
-    testWidgets('Theme setting in Settings switches between dark and light and is remembered', (
+    testWidgets('Theme setting in Hồ sơ switches between dark and light and is remembered', (
       WidgetTester tester,
     ) async {
       await openApp(tester);
       expect(ForgeColors.isDark, isFalse);
+      await openProfile(tester);
 
       Future<void> pickTheme(String label) async {
-        await openSettings(tester);
-        await tester.tap(find.text('Giao diện'));
+        final row = find.byKey(const ValueKey('app-theme'));
+        await scrollTo(tester, row);
+        await tester.tap(row);
         await tester.pumpAndSettle();
-        await tester.tap(find.text(label).last);
+        await tester.tap(find.byKey(ValueKey('choice-$label')));
         await tester.pumpAndSettle();
       }
 
@@ -235,86 +243,69 @@ void main() {
       expect(PreferencesService.getAppThemeMode(), 'dark');
     });
 
-    testWidgets('Profile tab shows the create-account card, my lists and History / Favorites tabs', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('M13 for guests: sign-in card, no account group or logout', (WidgetTester tester) async {
       await openApp(tester);
-      await tester.tap(find.byTooltip('Hồ sơ'));
-      await tester.pumpAndSettle();
+      await openProfile(tester);
 
-      expect(find.text('Tạo tài khoản'), findsOneWidget);
+      expect(find.byKey(const ValueKey('profile-sign-in')), findsOneWidget);
       expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
-      for (final label in ['ĐỌC SAU', 'THEO DÕI', 'ĐÃ MỞ KHÓA', 'Lịch sử', 'Yêu thích']) {
-        expect(find.text(label), findsOneWidget);
-      }
-      expect(find.text('Bạn chưa đọc truyện nào.'), findsOneWidget);
-
-      await tester.tap(find.text('Yêu thích'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Chưa có truyện yêu thích'), findsOneWidget);
-    });
-
-    testWidgets('Settings lists account, app, help and legal sections (guest)', (WidgetTester tester) async {
-      await openApp(tester);
-      await openSettings(tester);
-
       for (final label in [
-        'Tài khoản',
-        'Đăng nhập / Đăng ký',
-        'Cài đặt ứng dụng',
-        'Ngôn ngữ',
-        'Giao diện',
-        'Giữ màn hình sáng khi đọc',
-        'Thông báo',
-        'Xoá lịch sử đọc',
-        'Xoá bộ nhớ đệm',
-        'Đồng bộ ngay',
-        'Trợ giúp',
-        'Câu hỏi thường gặp',
-        'Liên hệ hỗ trợ',
-        'Khác',
-        'Điều khoản sử dụng',
-        'Chính sách bảo mật',
-        'Bản quyền',
-        'Giấy phép mã nguồn mở',
+        'Đọc truyện',
+        'Ngôn ngữ đọc mặc định',
+        'Chế độ đọc mặc định',
+        'Ứng dụng & Khác',
         'Phiên bản',
       ]) {
         final row = find.text(label);
         await scrollTo(tester, row);
         expect(row, findsOneWidget, reason: label);
       }
-      // Chưa đăng nhập: không có Đổi mật khẩu / Đăng xuất / Xoá tài khoản / Review.
-      expect(find.text('Nhập mã Review'), findsNothing);
-      expect(find.text('Đổi mật khẩu tài khoản'), findsNothing);
-      expect(find.text('Bảo mật & phiên đăng nhập'), findsNothing);
-      expect(find.text('Xoá tài khoản'), findsNothing);
-      expect(find.text('Đăng xuất khỏi thiết bị này'), findsNothing);
+      expect(find.text('Thông tin cá nhân'), findsNothing);
+      expect(find.text('Bảo mật hai lớp (2FA)'), findsNothing);
+      expect(find.byKey(const ValueKey('profile-logout')), findsNothing);
     });
 
-    testWidgets('Signed-in Settings shows password, trusted device, logout and delete account', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('M13 signed in: profile card with masked email and the account group', (WidgetTester tester) async {
       await openApp(tester);
       signInAsReader(tester);
       await tester.pumpAndSettle();
-      await openSettings(tester);
+      await openProfile(tester);
+
+      expect(find.text('Reader'), findsOneWidget);
+      expect(find.text('rea***@example.com'), findsOneWidget);
+      expect(find.textContaining('đang theo dõi'), findsOneWidget);
+      for (final label in ['Thông tin cá nhân', 'Mật khẩu', 'Bảo mật hai lớp (2FA)', 'Thiết bị đăng nhập']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      final logout = find.byKey(const ValueKey('profile-logout'));
+      await scrollTo(tester, logout);
+      expect(logout, findsOneWidget);
+    });
+
+    testWidgets('Cài đặt khác keeps data, help and account tools', (WidgetTester tester) async {
+      await openApp(tester);
+      signInAsReader(tester);
+      await tester.pumpAndSettle();
+      await openMoreSettings(tester);
 
       for (final label in [
-        'Hồ sơ của tôi',
-        'Lịch sử giao dịch',
-        'Bảo mật & phiên đăng nhập',
-        'Xác Thực 2 Bước (2FA)',
-        'Đổi mật khẩu tài khoản',
+        'Truyện đã tải',
+        'Cỡ chữ',
+        'Xoá lịch sử đọc',
+        'Xoá bộ nhớ đệm',
+        'Đồng bộ ngay',
+        'Câu hỏi thường gặp',
+        'Liên hệ hỗ trợ',
+        'Nhật ký lỗi',
+        'Giấy phép mã nguồn mở',
         'Thiết bị tin cậy',
-        'Đăng xuất khỏi thiết bị này',
       ]) {
         final row = find.text(label);
         await scrollTo(tester, row);
         expect(row, findsOneWidget, reason: label);
       }
       final delete = find.text('Xoá tài khoản');
-      await tester.scrollUntilVisible(delete, -200, scrollable: find.byType(Scrollable).last);
-      await tester.pumpAndSettle();
+      await scrollTo(tester, delete);
       await tester.tap(delete);
       await tester.pumpAndSettle();
       // Hộp xác nhận nêu rõ hậu quả; Huỷ thì không làm gì.
@@ -324,13 +315,15 @@ void main() {
       expect(find.byType(SettingsPage), findsOneWidget);
     });
 
-    testWidgets('Terms of Service and FAQ open from Settings', (WidgetTester tester) async {
+    testWidgets('Terms open from Hồ sơ, FAQ from Cài đặt khác', (WidgetTester tester) async {
       await openApp(tester);
-      await openSettings(tester);
+      await openProfile(tester);
 
-      final terms = find.text('Điều khoản sử dụng');
-      await scrollTo(tester, terms);
-      await tester.tap(terms);
+      final legal = find.byKey(const ValueKey('app-legal'));
+      await scrollTo(tester, legal);
+      await tester.tap(legal);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('legal-terms')));
       await tester.pumpAndSettle();
       expect(find.byType(LegalPage), findsOneWidget);
       final wallet = find.text('4. Ví PanelForge và thanh toán');
@@ -339,26 +332,38 @@ void main() {
 
       await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
-      final faq = find.text('Câu hỏi thường gặp');
-      await tester.scrollUntilVisible(faq, -200, scrollable: find.byType(Scrollable).last);
-      await tester.pumpAndSettle();
-      await tester.tap(faq);
+      await openMoreSettings(tester);
+      await tester.tap(find.text('Câu hỏi thường gặp'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mua bản Tiếng Việt có đọc được bản English không?'));
       await tester.pumpAndSettle();
       expect(find.textContaining('mua ngôn ngữ nào đọc ngôn ngữ đó'), findsOneWidget);
     });
 
-    testWidgets('Keep-screen-on switch is saved to preferences', (WidgetTester tester) async {
+    testWidgets('M13 reading options are saved and the reader defaults follow them', (WidgetTester tester) async {
       await openApp(tester);
-      await openSettings(tester);
+      await openProfile(tester);
 
-      final toggle = find.byType(Switch);
-      await tester.ensureVisible(toggle);
-      await tester.pumpAndSettle();
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
+      for (final key in ['pref-keep-awake', 'pref-night', 'pref-wifi-only', 'pref-auto-download']) {
+        final toggle = find.byKey(ValueKey(key));
+        await scrollTo(tester, toggle);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+      }
       expect(PreferencesService.getKeepScreenOn(), isTrue);
+      expect(PreferencesService.getDefaultNightMode(), isTrue);
+      expect(PreferencesService.getDownloadWifiOnly(), isTrue);
+      expect(PreferencesService.getAutoDownloadFollowed(), isTrue);
+      // Bộ chưa chỉnh riêng mở với đọc ban đêm; bộ đã chỉnh riêng giữ cài đặt của nó.
+      expect(PreferencesService.getReaderSeriesSettings('never-opened').nightMode, isTrue);
+
+      final language = find.byKey(const ValueKey('pref-language'));
+      await scrollTo(tester, language, delta: -200);
+      await tester.tap(language);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('choice-EN · English')));
+      await tester.pumpAndSettle();
+      expect(PreferencesService.getContentLanguage(), 'en');
     });
 
     testWidgets('Thông báo tab shows the M12 feed without Review center', (WidgetTester tester) async {

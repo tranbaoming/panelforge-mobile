@@ -19,6 +19,9 @@ class PreferencesService {
   static const String _keyFollows = 'panelforge_follows';
   static const String _keyFollowSeenAt = 'panelforge_follow_seen_at';
   static const String _keyNotificationPrefs = 'panelforge_notification_prefs';
+  static const String _keyDefaultNightMode = 'panelforge_default_night_mode';
+  static const String _keyDownloadWifiOnly = 'panelforge_download_wifi_only';
+  static const String _keyAutoDownloadFollowed = 'panelforge_auto_download_followed';
   static const String _keySeenWalletNotices = 'panelforge_seen_wallet_notices';
   static const String _keyKeepScreenOn = 'panelforge_keep_screen_on';
   static const String _keyLastSyncAt = 'panelforge_last_sync_at';
@@ -342,14 +345,16 @@ class PreferencesService {
 
   /// Cài đặt đọc riêng của từng bộ truyện (chế độ đọc, nền, độ sáng).
   static ReaderSeriesSettings getReaderSeriesSettings(String seriesId) {
+    // Bộ chưa có cài đặt riêng → theo mặc định ở Hồ sơ (M13).
+    final fallback = ReaderSeriesSettings(nightMode: getDefaultNightMode());
     final raw = _prefs?.getString(_keyReaderSeriesSettings);
-    if (raw == null || raw.isEmpty) return const ReaderSeriesSettings();
+    if (raw == null || raw.isEmpty) return fallback;
     try {
       final all = jsonDecode(raw) as Map<String, dynamic>;
       final one = all[seriesId];
-      return one is Map<String, dynamic> ? ReaderSeriesSettings.fromJson(one) : const ReaderSeriesSettings();
+      return one is Map<String, dynamic> ? ReaderSeriesSettings.fromJson(one) : fallback;
     } catch (_) {
-      return const ReaderSeriesSettings();
+      return fallback;
     }
   }
 
@@ -361,6 +366,21 @@ class PreferencesService {
     all[seriesId] = settings.toJson();
     await _prefs?.setString(_keyReaderSeriesSettings, jsonEncode(all));
   }
+
+  /// Đọc ban đêm mặc định cho bộ truyện chưa chỉnh riêng (M13).
+  static bool getDefaultNightMode() => _prefs?.getBool(_keyDefaultNightMode) ?? false;
+
+  static Future<void> setDefaultNightMode(bool value) async => _prefs?.setBool(_keyDefaultNightMode, value);
+
+  /// Chỉ tải gói offline khi máy đang dùng Wi-Fi / mạng có dây (M13).
+  static bool getDownloadWifiOnly() => _prefs?.getBool(_keyDownloadWifiOnly) ?? false;
+
+  static Future<void> setDownloadWifiOnly(bool value) async => _prefs?.setBool(_keyDownloadWifiOnly, value);
+
+  /// Tự tải tập mới của truyện đang theo dõi (chỉ qua Wi-Fi, tập đã được đọc) (M13).
+  static bool getAutoDownloadFollowed() => _prefs?.getBool(_keyAutoDownloadFollowed) ?? false;
+
+  static Future<void> setAutoDownloadFollowed(bool value) async => _prefs?.setBool(_keyAutoDownloadFollowed, value);
 
   /// Tự sang chương sau khi độc giả bật tùy chọn này.
   static bool getAutoNextChapter() => _prefs?.getBool(_keyAutoNextChapter) ?? false;

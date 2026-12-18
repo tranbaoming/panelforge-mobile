@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../services/auto_download_service.dart';
 import 'package:go_router/go_router.dart';
 import '../design/pf_ui.dart';
 import '../providers/connectivity_provider.dart';
@@ -24,6 +25,7 @@ class ScaffoldWithNavBar extends ConsumerWidget {
     final current = navigationShell.currentIndex;
     final isOffline = ref.watch(isOfflineProvider).asData?.value ?? false;
     final unread = ref.watch(bellBadgeCountProvider);
+    ref.watch(autoDownloadProvider);
 
     return Scaffold(
       body: Column(

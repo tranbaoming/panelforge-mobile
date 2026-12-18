@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/providers/api_providers.dart';
-import 'package:panelforge/screens/profile/settings_page.dart';
+import 'package:panelforge/models/api_dtos.dart';
+import 'package:panelforge/models/wallet_models.dart';
+import 'package:panelforge/screens/profile/profile_page.dart';
 import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -118,11 +120,13 @@ void main() {
     });
 
     test('enableTwoFactor posts {} to /api/auth/enable-2fa and parses response', () async {
-      final adapter = _RecordingAdapter((_) => {
-            'sharedKey': 'ABCDEF123456',
-            'authenticatorUri': 'otpauth://totp/PanelForge:u@e.com?secret=ABCDEF123456',
-            'formattedKey': 'ABCD EF12 3456',
-          });
+      final adapter = _RecordingAdapter(
+        (_) => {
+          'sharedKey': 'ABCDEF123456',
+          'authenticatorUri': 'otpauth://totp/PanelForge:u@e.com?secret=ABCDEF123456',
+          'formattedKey': 'ABCD EF12 3456',
+        },
+      );
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5044'))..httpClientAdapter = adapter;
       final service = AuthService(client: ApiClient(customDio: dio));
 
@@ -135,14 +139,16 @@ void main() {
       expect(setup.formattedKey, 'ABCD EF12 3456');
     });
 
-    test('confirmTwoFactorSetup sends code without email and rememberDevice=false, does not overwrite session',
-        () async {
-      await PreferencesService.setRememberDeviceToken('keep-existing-token');
-      bool stateCallbackCalled = false;
-      AuthService.onAuthStateChanged = (_) => stateCallbackCalled = true;
-      addTearDown(() => AuthService.onAuthStateChanged = null);
+    test(
+      'confirmTwoFactorSetup sends code without email and rememberDevice=false, does not overwrite session',
+      () async {
+        await PreferencesService.setRememberDeviceToken('keep-existing-token');
+        bool stateCallbackCalled = false;
+        AuthService.onAuthStateChanged = (_) => stateCallbackCalled = true;
+        addTearDown(() => AuthService.onAuthStateChanged = null);
 
-      final adapter = _RecordingAdapter((_) => {
+        final adapter = _RecordingAdapter(
+          (_) => {
             'user': {
               'id': 'u-1',
               'email': 'reader@example.com',
@@ -151,29 +157,29 @@ void main() {
               'twoFactorEnabled': true,
             },
             'message': 'Đã bật 2FA.',
-          });
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5044'))..httpClientAdapter = adapter;
-      final service = AuthService(client: ApiClient(customDio: dio));
+          },
+        );
+        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5044'))..httpClientAdapter = adapter;
+        final service = AuthService(client: ApiClient(customDio: dio));
 
-      final res = await service.confirmTwoFactorSetup(' 123456 ');
+        final res = await service.confirmTwoFactorSetup(' 123456 ');
 
-      expect(adapter.requests.single.path, '/api/auth/verify-2fa');
-      final body = adapter.requests.single.data as Map<String, dynamic>;
-      expect(body['code'], '123456');
-      expect(body['rememberDevice'], false);
-      expect(body.containsKey('email'), false);
-      expect(res.user?.twoFactorEnabled, true);
-      expect(res.message, 'Đã bật 2FA.');
-      expect(stateCallbackCalled, false);
-      expect(PreferencesService.getRememberDeviceToken(), 'keep-existing-token');
-    });
+        expect(adapter.requests.single.path, '/api/auth/verify-2fa');
+        final body = adapter.requests.single.data as Map<String, dynamic>;
+        expect(body['code'], '123456');
+        expect(body['rememberDevice'], false);
+        expect(body.containsKey('email'), false);
+        expect(res.user?.twoFactorEnabled, true);
+        expect(res.message, 'Đã bật 2FA.');
+        expect(stateCallbackCalled, false);
+        expect(PreferencesService.getRememberDeviceToken(), 'keep-existing-token');
+      },
+    );
 
     test('disableTwoFactor posts code & currentPassword and clears local rememberDeviceToken', () async {
       await PreferencesService.setRememberDeviceToken('old-remember-token');
 
-      final adapter = _RecordingAdapter((_) => {
-            'message': 'Đã tắt xác thực 2 bước thành công.',
-          });
+      final adapter = _RecordingAdapter((_) => {'message': 'Đã tắt xác thực 2 bước thành công.'});
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost:5044'))..httpClientAdapter = adapter;
       final service = AuthService(client: ApiClient(customDio: dio));
 
@@ -188,7 +194,7 @@ void main() {
     });
   });
 
-  group('SettingsPage Security & 2FA widget tests', () {
+  group('M13 ProfilePage Security & 2FA widget tests', () {
     Future<void> pumpSettings(
       WidgetTester tester, {
       required bool twoFactorEnabled,
@@ -209,40 +215,31 @@ void main() {
         ProviderScope(
           overrides: [
             authServiceProvider.overrideWithValue(service),
+            monetizationServiceProvider.overrideWithValue(_QuietWallet()),
           ],
-          child: const MaterialApp(home: SettingsPage()),
+          child: const MaterialApp(home: ProfilePage()),
         ),
       );
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows CHƯA BẬT badge and setup button when 2FA is disabled', (WidgetTester tester) async {
+    testWidgets('shows Chưa bật when 2FA is disabled', (WidgetTester tester) async {
       await pumpSettings(tester, twoFactorEnabled: false);
 
-      expect(find.text('Bảo mật & phiên đăng nhập'), findsOneWidget);
-      expect(find.text('Xác Thực 2 Bước (2FA)'), findsOneWidget);
-      expect(
-        find.text('Bảo vệ tài khoản bằng mã TOTP RFC 6238 từ ứng dụng Authenticator.'),
-        findsOneWidget,
-      );
-      expect(find.text('CHƯA BẬT'), findsOneWidget);
-      expect(find.text('ĐÃ BẬT'), findsNothing);
-      expect(find.text('Cài đặt 2FA Authenticator'), findsOneWidget);
-      expect(find.text('Tắt 2FA'), findsNothing);
+      expect(find.text('Bảo mật hai lớp (2FA)'), findsOneWidget);
+      expect(find.text('Chưa bật'), findsOneWidget);
+      expect(find.text('Đang bật'), findsNothing);
     });
 
-    testWidgets('shows ĐÃ BẬT badge and disable button when 2FA is enabled', (WidgetTester tester) async {
+    testWidgets('shows Đang bật when 2FA is enabled', (WidgetTester tester) async {
       await pumpSettings(tester, twoFactorEnabled: true);
 
-      expect(find.text('Bảo mật & phiên đăng nhập'), findsOneWidget);
-      expect(find.text('Xác Thực 2 Bước (2FA)'), findsOneWidget);
-      expect(find.text('ĐÃ BẬT'), findsOneWidget);
-      expect(find.text('CHƯA BẬT'), findsNothing);
-      expect(find.text('Tắt 2FA'), findsOneWidget);
-      expect(find.text('Cài đặt 2FA Authenticator'), findsNothing);
+      expect(find.text('Bảo mật hai lớp (2FA)'), findsOneWidget);
+      expect(find.text('Đang bật'), findsOneWidget);
+      expect(find.text('Chưa bật'), findsNothing);
     });
 
-    testWidgets('setup flow shows QR + formattedKey and turns badge to ĐÃ BẬT on confirm', (
+    testWidgets('setup flow shows QR + formattedKey and turns the row to Đang bật on confirm', (
       WidgetTester tester,
     ) async {
       final fake = _FakeTwoFactorAuthService(twoFactorEnabled: false);
@@ -261,13 +258,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(fake.lastConfirmCode, '123456');
-      expect(find.text('ĐÃ BẬT'), findsOneWidget);
-      expect(find.text('Tắt 2FA'), findsOneWidget);
+      expect(find.text('Đang bật'), findsOneWidget);
     });
 
-    testWidgets('disable flow submits code + password and turns badge to CHƯA BẬT', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('disable flow submits code + password and turns the row to Chưa bật', (WidgetTester tester) async {
       final fake = _FakeTwoFactorAuthService(twoFactorEnabled: true);
       await pumpSettings(tester, twoFactorEnabled: true, fakeAuth: fake);
 
@@ -281,8 +275,15 @@ void main() {
 
       expect(fake.lastDisableCode, '654321');
       expect(fake.lastDisablePassword, 'MyPass123!');
-      expect(find.text('CHƯA BẬT'), findsOneWidget);
-      expect(find.text('Cài đặt 2FA Authenticator'), findsOneWidget);
+      expect(find.text('Chưa bật'), findsOneWidget);
     });
   });
+}
+
+class _QuietWallet extends MonetizationService {
+  @override
+  Future<UserWalletDto> getMyWallet() async => const UserWalletDto(balanceVnd: 450000);
+
+  @override
+  Future<List<PurchasedEpisode>> getMyPurchases() async => const [];
 }

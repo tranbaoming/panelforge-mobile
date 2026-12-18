@@ -1,23 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../models/api_dtos.dart';
-import '../../models/comic_model.dart';
-import '../../navigation/read_guard.dart';
-import '../../providers/api_providers.dart';
-import '../../providers/catalog_providers.dart';
-import '../../providers/library_sync_provider.dart';
-import '../../providers/notification_providers.dart';
-import '../../services/preferences_service.dart';
-import '../../theme/app_theme.dart';
-import '../../widgets/forge_ui.dart';
-import '../../widgets/reader_profile_sheet.dart';
-import '../../widgets/wallet_topup_dialog.dart';
-import '../explore/series_grid_page.dart';
 
-/// Tab Cá nhân: thẻ tài khoản (mời tạo tài khoản / hồ sơ + Ví), lối tắt danh sách,
-/// hai thẻ Lịch sử / Yêu thích. Cài đặt nằm ở bánh răng góc phải (`/settings`).
+import '../../design/pf_ui.dart';
+import '../../models/api_dtos.dart';
+import '../../providers/api_providers.dart';
+import '../../providers/library_sync_provider.dart';
+import '../../services/app_info.dart';
+import '../../services/monetization_service.dart' show purchasedEpisodesProvider;
+import '../../services/preferences_service.dart';
+import '../../widgets/logout_dialog.dart';
+import '../../widgets/reader_profile_sheet.dart';
+import '../../widgets/two_factor_dialogs.dart';
+
+/// Ngôn ngữ giao diện duy nhất ứng dụng đang có.
+const appLanguageLabel = 'Tiếng Việt';
+
+/// Che phần giữa email: `docgia@gmail.com` → `doc***@gmail.com`.
+String maskEmail(String email) {
+  final at = email.indexOf('@');
+  if (at <= 0) return email;
+  final name = email.substring(0, at);
+  final keep = name.length <= 3 ? 1 : 3;
+  return '${name.substring(0, keep)}***${email.substring(at)}';
+}
+
+/// Chữ cái đầu cho avatar: "Độc giả" → "ĐG".
+String initialsOf(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return '?';
+  final first = words.first.characters.first;
+  final last = words.length > 1 ? words.last.characters.first : '';
+  return (first + last).toUpperCase();
+}
+
+String themeModeLabel(ThemeMode mode) => switch (mode) {
+  ThemeMode.light => 'Sáng',
+  ThemeMode.dark => 'Tối',
+  ThemeMode.system => 'Theo hệ thống',
+};
+
+/// M13 "Hồ sơ" (tab): thẻ hồ sơ / lời mời đăng nhập, Tài khoản, Đọc truyện, Ứng dụng & Khác.
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
 
@@ -26,215 +49,291 @@ class ProfilePage extends ConsumerStatefulWidget {
 }
 
 class _ProfilePageState extends ConsumerState<ProfilePage> {
-  void _openSeriesList(String title, Set<String> ids, List<SeriesItem> catalog) => SeriesGridPage.open(
+  bool _keepScreenOn = PreferencesService.getKeepScreenOn();
+  bool _nightMode = PreferencesService.getDefaultNightMode();
+  bool _wifiOnly = PreferencesService.getDownloadWifiOnly();
+  bool _autoDownload = PreferencesService.getAutoDownloadFollowed();
+  String _language = PreferencesService.getContentLanguage();
+
+  Future<T?> _choose<T>(String title, List<(T, String)> options, T current) => showPfSheet<T>(
     context,
     title: title,
-    series: catalog.where((s) => ids.contains(s.id)).toList(),
-    emptyMessage: 'Danh sách trống.',
+    builder: (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (value, label) in options)
+          PfSettingsRow(
+            key: ValueKey('choice-$label'),
+            title: label,
+            showChevron: false,
+            trailing: value == current ? const Icon(Icons.check_rounded, color: PfColors.accent) : null,
+            onTap: () => Navigator.of(sheetContext).pop(value),
+          ),
+      ],
+    ),
+  );
+
+  Future<void> _pickLanguage() async {
+    final picked = await _choose('Ngôn ngữ đọc mặc định', [
+      for (final code in kContentLanguages) (code, '${code.toUpperCase()} · ${contentLanguageLabel(code)}'),
+    ], _language);
+    if (picked == null) return;
+    await PreferencesService.setContentLanguage(picked);
+    setState(() => _language = picked);
+  }
+
+  Future<void> _pickTheme() async {
+    final picked = await _choose('Giao diện', [
+      for (final m in [ThemeMode.light, ThemeMode.dark, ThemeMode.system]) (m, themeModeLabel(m)),
+    ], ref.read(appThemeModeProvider));
+    if (picked != null) await ref.read(appThemeModeProvider.notifier).setMode(picked);
+  }
+
+  Future<void> _showAppLanguage() => showPfSheet<void>(
+    context,
+    title: 'Ngôn ngữ giao diện',
+    builder: (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PfSettingsRow(
+          title: appLanguageLabel,
+          showChevron: false,
+          trailing: const Icon(Icons.check_rounded, color: PfColors.accent),
+          onTap: () => Navigator.of(sheetContext).pop(),
+        ),
+        Text(
+          'Ứng dụng hiện chỉ có giao diện Tiếng Việt. Ngôn ngữ của truyện chọn ở "Ngôn ngữ đọc mặc định".',
+          style: PfText.labelMd.copyWith(color: sheetContext.pf.onSurfaceMeta),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _showLegal() => showPfSheet<void>(
+    context,
+    title: 'Điều khoản & Bảo mật',
+    builder: (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (id, label) in const [
+          ('terms', 'Điều khoản sử dụng'),
+          ('privacy', 'Chính sách bảo mật'),
+          ('copyright', 'Bản quyền'),
+          ('faq', 'Câu hỏi thường gặp'),
+        ])
+          PfSettingsRow(
+            key: ValueKey('legal-$id'),
+            title: label,
+            onTap: () {
+              Navigator.of(sheetContext).pop();
+              context.push('/legal/$id');
+            },
+          ),
+      ],
+    ),
+  );
+
+  void _twoFactor(bool enabled) =>
+      enabled ? showDisableTwoFactorDialog(context, ref) : showTwoFactorSetupSheet(context, ref);
+
+  Widget _heading(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(PfSpace.xs, PfSpace.lg, PfSpace.xs, PfSpace.sm),
+    child: Text(
+      text,
+      style: PfText.labelMd.copyWith(color: context.pf.onSurfaceMeta, fontWeight: FontWeight.w600),
+    ),
   );
 
   @override
   Widget build(BuildContext context) {
+    final c = context.pf;
     final auth = ref.watch(authStateProvider);
-    // Vẽ lại khi thư viện trên máy được cập nhật từ server.
+    final user = auth.isAuthenticated ? auth.user : null;
+    final themeMode = ref.watch(appThemeModeProvider);
     ref.watch(librarySyncProvider.select((s) => s.version));
-    final catalog = ref.watch(catalogSeriesProvider).asData?.value ?? const <SeriesItem>[];
-    final wallet = auth.isAuthenticated ? ref.watch(walletNotifierProvider).asData?.value : null;
-    final bookmarks = PreferencesService.getBookmarks();
-    final follows = PreferencesService.getFollows();
-    final unreadNotifications = ref.watch(bellBadgeCountProvider);
-    final unlocked = {...?wallet?.unlockedChapterIds, ...PreferencesService.getUnlockedChapterIds()};
 
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        backgroundColor: ForgeColors.bg,
-        appBar: AppBar(
-          backgroundColor: ForgeColors.bg,
-          surfaceTintColor: Colors.transparent,
-          automaticallyImplyLeading: false,
-          titleSpacing: 16,
-          title: Text(
-            'Cá nhân',
-            style: GoogleFonts.plusJakartaSans(fontSize: 26, fontWeight: FontWeight.w700, color: ForgeColors.text),
-          ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Container(height: 1, color: ForgeColors.divider),
-          ),
-          actions: [
-            IconButton(
-              tooltip: 'Thông báo',
-              icon: Badge(
-                isLabelVisible: unreadNotifications > 0,
-                backgroundColor: ForgeColors.accent,
-                label: Text(unreadNotifications > 99 ? '99+' : '$unreadNotifications'),
-                child: Icon(Icons.notifications_none_rounded, color: ForgeColors.text),
-              ),
-              onPressed: () => context.go('/notifications'),
-            ),
-            IconButton(
-              tooltip: 'Cài đặt',
-              icon: Icon(Icons.settings_outlined, color: ForgeColors.text, size: 26),
-              onPressed: () => context.push('/settings'),
-            ),
-            const SizedBox(width: 4),
-          ],
-        ),
-        body: NestedScrollView(
-          headerSliverBuilder: (context, _) => [
-            SliverToBoxAdapter(
-              child: auth.isAuthenticated && auth.user != null
-                  ? _AccountCard(user: auth.user!, wallet: wallet)
-                  : const _CreateAccountCard(),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 64,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  children: [
-                    _ListChip(
-                      icon: Icons.bookmark_rounded,
-                      title: 'ĐỌC SAU',
-                      count: '${bookmarks.length} tựa',
-                      onTap: () => _openSeriesList('Đọc Sau', bookmarks, catalog),
-                    ),
-                    _ListChip(
-                      icon: Icons.notifications_rounded,
-                      title: 'THEO DÕI',
-                      count: '${follows.length} tựa',
-                      onTap: () => _openSeriesList('Theo Dõi', follows, catalog),
-                    ),
-                    _ListChip(
-                      icon: Icons.lock_open_rounded,
-                      title: 'ĐÃ MỞ KHÓA',
-                      count: '${unlocked.length} chương',
-                      onTap: auth.isAuthenticated ? () => WalletTopupDialog.show(context, initialTab: 1) : null,
-                    ),
-                  ],
+    return Scaffold(
+      backgroundColor: c.surface,
+      appBar: const PfRootTopBar(title: 'Hồ sơ'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.md, PfSpace.screenMargin, PfSpace.xl),
+        children: [
+          if (user != null) _ProfileCard(name: user.fullName, email: user.email) else const _SignInCard(),
+          if (user != null) ...[
+            _heading('Tài khoản'),
+            PfDividedCard(
+              children: [
+                PfSettingsRow(
+                  key: const ValueKey('profile-info'),
+                  title: 'Thông tin cá nhân',
+                  onTap: () => ReaderProfileSheet.show(context),
                 ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: ForgeColors.divider)),
+                PfSettingsRow(
+                  key: const ValueKey('profile-password'),
+                  title: 'Mật khẩu',
+                  onTap: () => showChangePasswordDialog(context, ref),
                 ),
-                child: TabBar(
-                  indicatorColor: ForgeColors.accent,
-                  indicatorWeight: 3,
-                  indicatorSize: TabBarIndicatorSize.label,
-                  dividerColor: Colors.transparent,
-                  labelColor: ForgeColors.text,
-                  unselectedLabelColor: ForgeColors.muted,
-                  labelStyle: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800),
-                  tabs: const [
-                    Tab(text: 'Lịch sử'),
-                    Tab(text: 'Yêu thích'),
-                  ],
+                PfSettingsRow(
+                  key: const ValueKey('2fa-action-button'),
+                  title: 'Bảo mật hai lớp (2FA)',
+                  value: user.twoFactorEnabled ? 'Đang bật' : 'Chưa bật',
+                  showChevron: true,
+                  onTap: () => _twoFactor(user.twoFactorEnabled),
                 ),
-              ),
+                PfSettingsRow(
+                  key: const ValueKey('profile-devices'),
+                  title: 'Thiết bị đăng nhập',
+                  onTap: () => context.push('/settings/devices'),
+                ),
+              ],
             ),
           ],
-          body: TabBarView(
+          _heading('Đọc truyện'),
+          PfDividedCard(
             children: [
-              _HistoryTab(catalog: catalog),
-              _FavoritesTab(catalog: catalog),
+              PfSettingsRow(
+                key: const ValueKey('pref-language'),
+                title: 'Ngôn ngữ đọc mặc định',
+                value: '${_language.toUpperCase()} ›',
+                showChevron: false,
+                onTap: _pickLanguage,
+              ),
+              const PfSettingsRow(
+                key: ValueKey('pref-reading-mode'),
+                title: 'Chế độ đọc mặc định',
+                subtitle: 'Trình đọc hiện chỉ có chế độ cuộn dọc',
+                value: 'Cuộn dọc',
+                showChevron: false,
+              ),
+              PfSettingsRow.toggle(
+                key: const ValueKey('pref-keep-awake'),
+                title: 'Giữ màn hình sáng',
+                value: _keepScreenOn,
+                onChanged: (v) async {
+                  await PreferencesService.setKeepScreenOn(v);
+                  setState(() => _keepScreenOn = v);
+                },
+              ),
+              PfSettingsRow.toggle(
+                key: const ValueKey('pref-night'),
+                title: 'Chế độ đọc ban đêm',
+                subtitle: 'Mặc định cho truyện chưa chỉnh riêng',
+                value: _nightMode,
+                onChanged: (v) async {
+                  await PreferencesService.setDefaultNightMode(v);
+                  setState(() => _nightMode = v);
+                },
+              ),
+              PfSettingsRow.toggle(
+                key: const ValueKey('pref-wifi-only'),
+                title: 'Tải về chỉ khi có Wi-Fi',
+                value: _wifiOnly,
+                onChanged: (v) async {
+                  await PreferencesService.setDownloadWifiOnly(v);
+                  setState(() => _wifiOnly = v);
+                },
+              ),
+              PfSettingsRow.toggle(
+                key: const ValueKey('pref-auto-download'),
+                title: 'Tự tải tập mới của truyện theo dõi',
+                subtitle: 'Qua Wi-Fi, với tập bạn đã được đọc',
+                value: _autoDownload,
+                onChanged: (v) async {
+                  await PreferencesService.setAutoDownloadFollowed(v);
+                  setState(() => _autoDownload = v);
+                },
+              ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Khách: mời tạo tài khoản.
-class _CreateAccountCard extends StatelessWidget {
-  const _CreateAccountCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      decoration: BoxDecoration(
-        color: ForgeColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ForgeColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Tạo tài khoản',
-            style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: ForgeColors.text),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Tài khoản giúp bạn đọc trọn chương, nạp Ví và giữ các ấn bản đã mua khi đổi máy hay cài lại ứng dụng.',
-            style: GoogleFonts.plusJakartaSans(fontSize: 14.5, color: ForgeColors.textSoft, height: 1.45),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: ElevatedButton(
-              onPressed: () => context.push('/login'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: ForgeColors.accent,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                textStyle: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800),
+          _heading('Ứng dụng & Khác'),
+          PfDividedCard(
+            children: [
+              PfSettingsRow(
+                key: const ValueKey('app-language'),
+                title: 'Ngôn ngữ giao diện',
+                value: '$appLanguageLabel ›',
+                showChevron: false,
+                onTap: _showAppLanguage,
               ),
-              child: const Text('Đăng nhập / Đăng ký'),
-            ),
+              PfSettingsRow(
+                key: const ValueKey('app-theme'),
+                title: 'Giao diện',
+                value: '${themeModeLabel(themeMode)} ›',
+                showChevron: false,
+                onTap: _pickTheme,
+              ),
+              PfSettingsRow(
+                key: const ValueKey('app-notifications'),
+                title: 'Thông báo',
+                onTap: () => context.push('/notifications/settings'),
+              ),
+              PfSettingsRow(key: const ValueKey('app-legal'), title: 'Điều khoản & Bảo mật', onTap: _showLegal),
+              PfSettingsRow(
+                key: const ValueKey('app-more'),
+                title: 'Cài đặt khác',
+                subtitle: 'Truyện đã tải, bộ nhớ đệm, đồng bộ, trợ giúp',
+                onTap: () => context.push('/settings'),
+              ),
+              const PfSettingsRow(title: 'Phiên bản', value: AppInfo.version, showChevron: false),
+            ],
           ),
+          if (user != null) ...[
+            const SizedBox(height: PfSpace.lg),
+            PfDividedCard(
+              children: [
+                PfSettingsRow(
+                  key: const ValueKey('profile-logout'),
+                  title: 'Đăng xuất',
+                  destructive: true,
+                  showChevron: false,
+                  onTap: () => showLogoutConfirmDialog(context, ref),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Đã đăng nhập: hồ sơ + số dư Ví và lối tắt tới Cửa hàng.
-class _AccountCard extends StatelessWidget {
-  final AuthUser user;
-  final UserWalletDto? wallet;
-  const _AccountCard({required this.user, required this.wallet});
+/// Thẻ charcoal: avatar chữ cái, tên, email che, Sửa hồ sơ, số dư · tập đã mua · đang theo dõi.
+class _ProfileCard extends ConsumerWidget {
+  const _ProfileCard({required this.name, required this.email});
+
+  final String name;
+  final String email;
 
   @override
-  Widget build(BuildContext context) {
-    final name = user.fullName.isNotEmpty ? user.fullName : user.email.split('@').first;
-    final hasAvatar = user.avatarUrl?.isNotEmpty ?? false;
-
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.pf;
+    final balance = ref.watch(walletNotifierProvider).asData?.value.balanceVnd;
+    final purchases = ref.watch(purchasedEpisodesProvider).asData?.value.length;
+    final follows = PreferencesService.getFollows().length;
+    final stats = [
+      if (balance != null) 'Số dư ${PfFormat.vnd(balance)}',
+      if (purchases != null) '$purchases tập đã mua',
+      '$follows đang theo dõi',
+    ].join(' · ');
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-      padding: const EdgeInsets.fromLTRB(16, 16, 8, 14),
-      decoration: BoxDecoration(
-        color: ForgeColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ForgeColors.border),
-      ),
+      key: const ValueKey('profile-card'),
+      padding: const EdgeInsets.all(PfSpace.lg),
+      decoration: BoxDecoration(color: c.stageStart, borderRadius: BorderRadius.circular(PfRadius.card)),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               CircleAvatar(
-                radius: 26,
-                backgroundColor: ForgeColors.chip,
-                backgroundImage: hasAvatar ? NetworkImage(user.avatarUrl!) : null,
-                child: hasAvatar
-                    ? null
-                    : Text(
-                        name.isEmpty ? 'R' : name.characters.first.toUpperCase(),
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.w800,
-                          color: ForgeColors.text,
-                          fontSize: 20,
-                        ),
-                      ),
+                radius: 28,
+                backgroundColor: PfColors.accent,
+                child: Text(
+                  initialsOf(name),
+                  style: PfText.titleMd.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: PfSpace.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,47 +342,25 @@ class _AccountCard extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: ForgeColors.text,
-                      ),
+                      style: PfText.titleMd.copyWith(color: PfColors.onStage),
                     ),
-                    Text(
-                      user.email,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.muted),
-                    ),
+                    Text(maskEmail(email), style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Chỉnh sửa hồ sơ',
-                icon: Icon(Icons.edit_outlined, color: ForgeColors.textSoft),
+              PfLinkButton(
+                key: const ValueKey('profile-edit'),
+                label: 'Sửa hồ sơ',
+                foreground: PfColors.onStage,
                 onPressed: () => ReaderProfileSheet.show(context),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Row(
-              children: [
-                const Icon(Icons.account_balance_wallet_rounded, color: ForgeColors.gold, size: 20),
-                const SizedBox(width: 6),
-                Text(
-                  wallet == null ? '—' : formatVnd(wallet!.balanceVnd),
-                  style: ForgeText.tabular(fontSize: 18, color: ForgeColors.gold),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => context.go('/wallet'),
-                  style: TextButton.styleFrom(foregroundColor: ForgeColors.accent),
-                  child: const Text('Nạp Ví', style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
-              ],
-            ),
+          const SizedBox(height: PfSpace.md),
+          Text(
+            stats,
+            key: const ValueKey('profile-stats'),
+            style: PfText.labelMd.copyWith(color: PfColors.onStageMeta, fontFeatures: PfText.tabular),
           ),
         ],
       ),
@@ -291,200 +368,29 @@ class _AccountCard extends StatelessWidget {
   }
 }
 
-class _ListChip extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String count;
-  final VoidCallback? onTap;
-  const _ListChip({required this.icon, required this.title, required this.count, this.onTap});
+class _SignInCard extends StatelessWidget {
+  const _SignInCard();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 10),
-      child: Material(
-        color: ForgeColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: ForgeColors.border),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                Icon(icon, size: 18, color: ForgeColors.muted),
-                const SizedBox(width: 8),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: ForgeColors.text,
-                      ),
-                    ),
-                    Text(
-                      count,
-                      style: ForgeText.tabular(fontSize: 11.5, fontWeight: FontWeight.w500, color: ForgeColors.muted),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+    final c = context.pf;
+    return Container(
+      key: const ValueKey('profile-sign-in'),
+      padding: const EdgeInsets.all(PfSpace.lg),
+      decoration: BoxDecoration(color: c.stageStart, borderRadius: BorderRadius.circular(PfRadius.card)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Đăng nhập PanelForge', style: PfText.titleMd.copyWith(color: PfColors.onStage)),
+          const SizedBox(height: PfSpace.xs),
+          Text(
+            'Đồng bộ thư viện giữa các máy, nạp Ví và đọc các tập đã mua.',
+            style: PfText.bodySm.copyWith(color: PfColors.onStageMeta),
           ),
-        ),
+          const SizedBox(height: PfSpace.md),
+          PfPrimaryButton(label: 'Đăng nhập / Đăng ký', expand: true, onPressed: () => context.push('/login')),
+        ],
       ),
     );
   }
-}
-
-/// Dữ liệu tối thiểu khi bộ truyện chưa có trong catalog đã tải (ngoại tuyến).
-SeriesItem _fallbackSeries(String id, String title) => SeriesItem(
-  id: id,
-  title: title,
-  author: '',
-  artist: '',
-  format: ComicFormat.manga,
-  coverGradientStart: '',
-  coverGradientEnd: '',
-  synopsisQuote: '',
-  fullSynopsis: '',
-  views: 0,
-  readProgressChapter: 0,
-  totalChapters: 0,
-  genres: const [],
-  chapters: const [],
-  editorialNote: '',
-);
-
-String _date(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
-/// Lịch sử đọc (lưu trên máy): chạm để đọc tiếp đúng chương.
-class _HistoryTab extends StatelessWidget {
-  final List<SeriesItem> catalog;
-  const _HistoryTab({required this.catalog});
-
-  @override
-  Widget build(BuildContext context) {
-    final history = PreferencesService.getReadingHistory();
-    if (history.isEmpty) {
-      return const _EmptyTab(icon: Icons.history_rounded, message: 'Bạn chưa đọc truyện nào.');
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: history.length,
-      itemBuilder: (context, i) {
-        final h = history[i];
-        final series =
-            catalog.where((s) => s.id == h.seriesId).firstOrNull ?? _fallbackSeries(h.seriesId, h.seriesTitle);
-        return _SeriesListRow(
-          series: series,
-          line: h.lastPageNumber > 1
-              ? 'Chương ${h.chapterNumberLabel} (Trang ${h.lastPageNumber}) • ${timeAgo(h.readAt)}'
-              : 'Chương ${h.chapterNumberLabel} • ${timeAgo(h.readAt)}',
-          date: _date(h.readAt),
-          onTap: () => context.push(readerPath(h.seriesId, h.chapterId)),
-        );
-      },
-    );
-  }
-}
-
-/// Yêu thích (lưu trên máy, bật bằng ☆ ở trang truyện).
-class _FavoritesTab extends StatelessWidget {
-  final List<SeriesItem> catalog;
-  const _FavoritesTab({required this.catalog});
-
-  @override
-  Widget build(BuildContext context) {
-    final ids = PreferencesService.getFavorites();
-    final list = catalog.where((s) => ids.contains(s.id)).toList();
-    if (list.isEmpty) {
-      return _EmptyTab(
-        icon: Icons.star_border_rounded,
-        message: ids.isEmpty
-            ? 'Chưa có truyện yêu thích. Chạm ☆ ở trang truyện để thêm.'
-            : 'Đang tải danh sách truyện yêu thích...',
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: list.length,
-      itemBuilder: (context, i) {
-        final s = list[i];
-        return _SeriesListRow(
-          series: s,
-          line: '${s.totalChapters} chương${s.isCompleted ? ' • Hoàn thành' : ''}',
-          date: s.latestPublishedAt == null ? null : _date(s.latestPublishedAt!),
-          onTap: () => context.push('/series/${s.id}'),
-        );
-      },
-    );
-  }
-}
-
-class _SeriesListRow extends StatelessWidget {
-  final SeriesItem series;
-  final String line;
-  final String? date;
-  final VoidCallback onTap;
-  const _SeriesListRow({required this.series, required this.line, required this.date, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: ForgeColors.divider)),
-        ),
-        child: Row(
-          children: [
-            // Bìa dọc 3:4 hiển thị trọn vẹn (không cắt).
-            SizedBox(width: 72, height: 96, child: SeriesCover(series: series, radius: 6)),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    series.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: ForgeColors.text,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(line, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.muted)),
-                  if (date != null) ...[
-                    const SizedBox(height: 6),
-                    Text(date!, style: ForgeText.tabular(fontSize: 13.5, color: ForgeColors.textSoft)),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyTab extends StatelessWidget {
-  final IconData icon;
-  final String message;
-  const _EmptyTab({required this.icon, required this.message});
-
-  @override
-  Widget build(BuildContext context) => ListView(children: [ForgeEmptyState(icon: icon, message: message)]);
 }
