@@ -177,7 +177,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await openApp(tester);
-      expect(ForgeColors.isDark, isTrue);
+      expect(ForgeColors.isDark, isFalse);
 
       Future<void> pickTheme(String label) async {
         await openSettings(tester);

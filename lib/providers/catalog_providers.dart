@@ -6,6 +6,7 @@ import 'api_providers.dart';
 
 /// Toàn bộ catalog công khai (mọi trang, tối đa 1000 bộ) — dùng chung cho Trang chủ, Dành cho bạn, Tìm kiếm.
 /// Backend chỉ tìm theo tên, nên app tải hết một lần rồi chia khối / lọc tại máy.
+/// Tắt retry tự động của Riverpod 3 để khi mất kết nối hiện lỗi + nút "Thử lại" ngay thay vì kẹt spinner >30s (TASK-437).
 final catalogSeriesProvider = FutureProvider<List<SeriesItem>>((ref) async {
   final service = ref.watch(catalogServiceProvider);
   final items = await loadWholeCatalog(service);
@@ -13,7 +14,7 @@ final catalogSeriesProvider = FutureProvider<List<SeriesItem>>((ref) async {
   ref.read(isServerConnectedProvider.notifier).setConnected(!fromCache);
   ref.read(catalogFromCacheProvider.notifier).set(fromCache);
   return items;
-});
+}, retry: (_, _) => null);
 
 /// true khi catalog đang hiển thị là bản đã lưu (không kết nối được máy chủ).
 final catalogFromCacheProvider = NotifierProvider<CatalogFromCacheNotifier, bool>(CatalogFromCacheNotifier.new);

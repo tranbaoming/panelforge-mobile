@@ -319,18 +319,22 @@ class ForgeColors {
   static bool get isDark => _dark;
   static void apply(Brightness brightness) => _dark = brightness == Brightness.dark;
 
-  static Color get bg => _dark ? const Color(0xFF13161F) : const Color(0xFFF5F5F7);
-  static Color get surface => _dark ? const Color(0xFF1E2330) : const Color(0xFFFFFFFF);
-  static Color get card => _dark ? const Color(0xFF1E2330) : const Color(0xFFFFFFFF);
-  static Color get tile => _dark ? const Color(0xFF1E2330) : const Color(0xFFFFFFFF);
-  static Color get navBar => _dark ? const Color(0xFF13161F) : const Color(0xFFFFFFFF);
-  static Color get bottomBar => _dark ? const Color(0xFF13161F) : const Color(0xFFFFFFFF);
-  static Color get chip => _dark ? const Color(0xFF282E3E) : const Color(0xFFEDEDF0);
-  static Color get divider => _dark ? const Color(0xFF282E3E) : const Color(0xFFE5E5EA);
-  static Color get border => _dark ? const Color(0xFF282E3E) : const Color(0xFFDCDCE1);
-  static Color get searchBorder => _dark ? const Color(0xFF282E3E) : const Color(0xFFC7C7CC);
-  static Color get text => _dark ? const Color(0xFFF3F4F6) : const Color(0xFF1C1C1E);
-  static Color get textSoft => _dark ? const Color(0xFFD1D5DB) : const Color(0xFF3A3A3C);
+  static const masthead = Color(0xFF302029);
+  static const onMasthead = Color(0xFFFFF7F1);
+  static const action = Color(0xFFB83808);
+  static Color get actionText => _dark ? accentText : action;
+  static Color get bg => _dark ? const Color(0xFF1D171A) : const Color(0xFFFAF5EF);
+  static Color get surface => _dark ? const Color(0xFF2D2327) : const Color(0xFFFFFCF8);
+  static Color get card => surface;
+  static Color get tile => surface;
+  static Color get navBar => bg;
+  static Color get bottomBar => bg;
+  static Color get chip => _dark ? const Color(0xFF382B30) : const Color(0xFFF2E6DB);
+  static Color get divider => _dark ? const Color(0xFF44363B) : const Color(0xFFE5D9CE);
+  static Color get border => divider;
+  static Color get searchBorder => _dark ? const Color(0xFF69575D) : const Color(0xFFAA9B91);
+  static Color get text => _dark ? onMasthead : const Color(0xFF25191C);
+  static Color get textSoft => _dark ? const Color(0xFFDCCDD0) : const Color(0xFF675852);
 
   /// Cam cháy — chỉ dùng cho hành động chính (nút Đọc, nút giá nạp, tab đang mở).
   static const Color accent = Color(0xFFF97316);
@@ -354,6 +358,13 @@ class ForgeText {
   ForgeText._();
 
   static const List<FontFeature> tabularFeatures = [FontFeature.tabularFigures()];
+
+  static TextStyle heading({double size = 26, Color? color}) => GoogleFonts.newsreader(
+    fontSize: size,
+    fontWeight: FontWeight.w700,
+    height: 1.05,
+    color: color ?? ForgeColors.text,
+  );
 
   /// Plus Jakarta Sans với chữ số canh cột.
   static TextStyle tabular({double fontSize = 14, FontWeight fontWeight = FontWeight.w800, Color? color}) =>
