@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/api_dtos.dart';
+import '../models/wallet_models.dart';
 import 'api_client.dart';
 import 'preferences_service.dart';
 import '../providers/api_providers.dart' show authStateProvider;
@@ -51,12 +52,7 @@ class MonetizationService {
     }
     await PreferencesService.setLocalBalanceVnd(resp.remainingBalanceVnd);
     await PreferencesService.saveChapterEntitlement(
-      ChapterEntitlement(
-        chapterId: chapterId,
-        language: language,
-        isPermanent: true,
-        unlockedAt: DateTime.now(),
-      ),
+      ChapterEntitlement(chapterId: chapterId, language: language, isPermanent: true, unlockedAt: DateTime.now()),
     );
     return resp;
   }
@@ -97,6 +93,24 @@ class MonetizationService {
     return TransactionStatusDto.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// `GET /api/wallet/orders` — mọi đơn nạp / hoàn tiền của độc giả (M10).
+  Future<List<WalletOrder>> getMyOrders() async {
+    final response = await _client.get('/api/wallet/orders');
+    return [
+      for (final item in (response.data as List? ?? const []))
+        if (item is Map<String, dynamic>) WalletOrder.fromJson(item),
+    ];
+  }
+
+  /// `GET /api/wallet/purchases` — tập đã mua theo ấn bản (M11).
+  Future<List<PurchasedEpisode>> getMyPurchases() async {
+    final response = await _client.get('/api/wallet/purchases');
+    return [
+      for (final item in (response.data as List? ?? const []))
+        if (item is Map<String, dynamic>) PurchasedEpisode.fromJson(item),
+    ];
+  }
+
   /// `POST /api/wallet/google-play/verify` — xác thực giao dịch Google Play Billing (CH Play) và cộng Ví.
   Future<GooglePlayVerifyResult> verifyGooglePlayPurchase({
     required String productId,
@@ -105,11 +119,7 @@ class MonetizationService {
   }) async {
     final response = await _client.post(
       '/api/wallet/google-play/verify',
-      data: {
-        'productId': productId,
-        'purchaseToken': purchaseToken,
-        'packageName': packageName,
-      },
+      data: {'productId': productId, 'purchaseToken': purchaseToken, 'packageName': packageName},
     );
     final data = response.data;
     if (data is! Map<String, dynamic>) {
@@ -121,10 +131,7 @@ class MonetizationService {
   }
 
   /// `POST /api/wallet/transactions/{orderCode}/dispute` — gửi báo cáo lỗi giao dịch để Admin đối soát.
-  Future<String> reportTransactionIssue({
-    required String orderCode,
-    required String reason,
-  }) async {
+  Future<String> reportTransactionIssue({required String orderCode, required String reason}) async {
     final response = await _client.post(
       '/api/wallet/transactions/${Uri.encodeComponent(orderCode)}/dispute',
       data: {'reason': reason.trim()},
@@ -145,7 +152,6 @@ class MonetizationService {
     await PreferencesService.clearLocalWallet();
     await PreferencesService.replaceUnlockedChapterIds(const {});
   }
-
 }
 
 /// Kết quả xác thực nạp tiền qua Google Play Billing (`POST /api/wallet/google-play/verify`).
@@ -353,3 +359,15 @@ class ChapterEntitlementsNotifier extends Notifier<Map<String, ChapterEntitlemen
 final chapterEntitlementsProvider = NotifierProvider<ChapterEntitlementsNotifier, Map<String, ChapterEntitlement>>(
   ChapterEntitlementsNotifier.new,
 );
+
+/// Lịch sử đơn nạp (M10); tải lại khi số dư Ví đổi.
+final walletOrdersProvider = FutureProvider.autoDispose<List<WalletOrder>>((ref) async {
+  ref.watch(walletNotifierProvider.select((w) => w.asData?.value.balanceVnd));
+  return ref.watch(monetizationServiceProvider).getMyOrders();
+}, retry: (_, _) => null);
+
+/// Tập đã mua (M11); tải lại khi danh sách quyền đọc đổi.
+final purchasedEpisodesProvider = FutureProvider.autoDispose<List<PurchasedEpisode>>((ref) async {
+  ref.watch(unlockedChaptersProvider);
+  return ref.watch(monetizationServiceProvider).getMyPurchases();
+}, retry: (_, _) => null);

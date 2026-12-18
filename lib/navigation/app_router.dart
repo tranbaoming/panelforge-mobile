@@ -12,6 +12,8 @@ import '../models/ranking_models.dart';
 import '../screens/explore/genres_ranking_page.dart';
 import '../screens/explore/schedule_page.dart';
 import '../screens/shop/shop_page.dart';
+import '../screens/wallet/purchased_page.dart';
+import '../screens/wallet/wallet_history_page.dart';
 import '../screens/profile/active_devices_page.dart';
 import '../screens/profile/activity_page.dart';
 import '../screens/profile/downloads_page.dart';
@@ -176,12 +178,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/wallet/history',
-        builder: (context, state) => const PendingRedesignPage(title: 'Lịch sử nạp', mockup: 'M10'),
+        builder: (context, state) => const WalletHistoryPage(),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/wallet/purchased',
-        builder: (context, state) => const PendingRedesignPage(title: 'Truyện đã mua', mockup: 'M11'),
+        builder: (context, state) => const PurchasedPage(),
       ),
 
       // M18 — Cài đặt thông báo.
