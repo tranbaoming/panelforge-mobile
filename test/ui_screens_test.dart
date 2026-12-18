@@ -361,13 +361,13 @@ void main() {
       expect(PreferencesService.getKeepScreenOn(), isTrue);
     });
 
-    testWidgets('Thông báo tab lists activity without Review center', (WidgetTester tester) async {
+    testWidgets('Thông báo tab shows the M12 feed without Review center', (WidgetTester tester) async {
       await openApp(tester);
       await tester.tap(find.byTooltip('Thông báo').last);
       await tester.pumpAndSettle();
 
-      expect(find.text('GIAO DỊCH VÍ'), findsOneWidget);
-      expect(find.text('ĐỌC GẦN ĐÂY'), findsOneWidget);
+      expect(find.text('Chỉ chưa đọc'), findsOneWidget);
+      expect(find.byKey(const ValueKey('notices-settings')), findsOneWidget);
       expect(find.text('Trung tâm Review bản thảo'), findsNothing);
     });
   });

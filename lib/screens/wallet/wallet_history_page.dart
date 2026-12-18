@@ -9,6 +9,28 @@ import '../../services/monetization_service.dart';
 import '../../services/preferences_service.dart';
 import '../../widgets/vietqr_payment_panel.dart';
 
+/// Mở lại M9 cho một đơn VietQR đang chờ (dùng ở M10 và M12).
+Future<void> resumeWalletOrder(BuildContext context, WidgetRef ref, WalletOrder order) async {
+  final userId = ref.read(authStateProvider).user?.id;
+  // Đơn tạo trên máy này còn đủ tên ngân hàng; server chỉ trả mã BIN.
+  final local = userId == null ? null : PreferencesService.getPendingTopup(userId);
+  final topup = local != null && local.orderId == order.orderCode ? local : order.toTopupResponse();
+  await showVietQrSheet(
+    context,
+    order: topup,
+    onApproved: (status) async {
+      if (userId != null) await PreferencesService.clearPendingTopup(userId, order.orderCode);
+      await ref.read(walletNotifierProvider.notifier).refresh(silent: true);
+      ref.invalidate(walletOrdersProvider);
+      if (context.mounted) showPfToast(context, 'Nạp thành công +${PfFormat.vnd(status.amountVnd)} vào Ví');
+    },
+    onRejectedOrExpired: (_) => ref.invalidate(walletOrdersProvider),
+    onCancel: () {
+      if (userId != null) PreferencesService.clearPendingTopup(userId, order.orderCode);
+    },
+  );
+}
+
 /// Bộ lọc M10: Tất cả + 4 trạng thái + Hoàn tiền.
 enum WalletOrderFilter {
   all('Tất cả'),
@@ -43,27 +65,6 @@ class WalletHistoryPage extends ConsumerStatefulWidget {
 
 class _WalletHistoryPageState extends ConsumerState<WalletHistoryPage> {
   WalletOrderFilter _filter = WalletOrderFilter.all;
-
-  Future<void> _resume(WalletOrder order) async {
-    final userId = ref.read(authStateProvider).user?.id;
-    // Đơn tạo trên máy này còn đủ tên ngân hàng; server chỉ trả mã BIN.
-    final local = userId == null ? null : PreferencesService.getPendingTopup(userId);
-    final topup = local != null && local.orderId == order.orderCode ? local : order.toTopupResponse();
-    await showVietQrSheet(
-      context,
-      order: topup,
-      onApproved: (status) async {
-        if (userId != null) await PreferencesService.clearPendingTopup(userId, order.orderCode);
-        await ref.read(walletNotifierProvider.notifier).refresh(silent: true);
-        ref.invalidate(walletOrdersProvider);
-        if (mounted) showPfToast(context, 'Nạp thành công +${PfFormat.vnd(status.amountVnd)} vào Ví');
-      },
-      onRejectedOrExpired: (_) => ref.invalidate(walletOrdersProvider),
-      onCancel: () {
-        if (userId != null) PreferencesService.clearPendingTopup(userId, order.orderCode);
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +168,10 @@ class _WalletHistoryPageState extends ConsumerState<WalletHistoryPage> {
               padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin),
               child: PfDividedCard(
                 horizontalPadding: 0,
-                children: [for (final o in visible) _OrderRow(order: o, onTap: o.canResume ? () => _resume(o) : null)],
+                children: [
+                  for (final o in visible)
+                    _OrderRow(order: o, onTap: o.canResume ? () => resumeWalletOrder(context, ref, o) : null),
+                ],
               ),
             ),
         ],

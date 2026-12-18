@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/notification_model.dart';
 import '../models/api_dtos.dart';
 import 'secure_storage_service.dart';
 
@@ -16,6 +18,8 @@ class PreferencesService {
   static const String _keyAppThemeMode = 'panelforge_app_theme_mode';
   static const String _keyFollows = 'panelforge_follows';
   static const String _keyFollowSeenAt = 'panelforge_follow_seen_at';
+  static const String _keyNotificationPrefs = 'panelforge_notification_prefs';
+  static const String _keySeenWalletNotices = 'panelforge_seen_wallet_notices';
   static const String _keyKeepScreenOn = 'panelforge_keep_screen_on';
   static const String _keyLastSyncAt = 'panelforge_last_sync_at';
   static const String _keyPromoSeenSeries = 'panelforge_promo_seen_series';
@@ -176,6 +180,29 @@ class PreferencesService {
   static Future<void> _writeFollowSeenAt(String seriesId, DateTime at) async {
     final map = getFollowSeenAt()..[seriesId] = at;
     await _prefs?.setString(_keyFollowSeenAt, jsonEncode(map.map((k, v) => MapEntry(k, v.toIso8601String()))));
+  }
+
+  // ─── Thông báo (M12 / M18) ──────────────────────────────────────────────
+  static NotificationPrefs getNotificationPrefs() {
+    final raw = _prefs?.getString(_keyNotificationPrefs);
+    if (raw == null || raw.isEmpty) return const NotificationPrefs();
+    try {
+      return NotificationPrefs.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return const NotificationPrefs();
+    }
+  }
+
+  static Future<void> setNotificationPrefs(NotificationPrefs prefs) async =>
+      _prefs?.setString(_keyNotificationPrefs, jsonEncode(prefs.toJson()));
+
+  /// Thông báo Ví (mã đơn + trạng thái) độc giả đã đọc; máy chủ chưa lưu trạng thái đọc cho loại này.
+  static Set<String> getSeenWalletNotices() => (_prefs?.getStringList(_keySeenWalletNotices) ?? const []).toSet();
+
+  static Future<void> addSeenWalletNotices(Iterable<String> keys) async {
+    final next = {...getSeenWalletNotices(), ...keys};
+    // Giữ gọn: chỉ 200 mục gần nhất.
+    await _prefs?.setStringList(_keySeenWalletNotices, next.toList().reversed.take(200).toList().reversed.toList());
   }
 
   // ─── Cài đặt màn Cá nhân ────────────────────────────────────────────────

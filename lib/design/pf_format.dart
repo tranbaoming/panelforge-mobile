@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart' show DateUtils;
+
 /// Định dạng số / ngày theo cách viết trong mockup (tiếng Việt).
 abstract final class PfFormat {
   /// 1.234.567 → "1,2 Tr"; 840.000 → "840 N"; 999 → "999".
@@ -40,6 +42,27 @@ abstract final class PfFormat {
 
   /// "16/12".
   static String dayMonth(DateTime t) => '${_two(t.day)}/${_two(t.month)}';
+
+  /// Thời gian tương đối kiểu M12: "Vừa xong", "12 phút trước", "1 giờ trước", "Hôm qua", "3 ngày trước", rồi ngày.
+  static String ago(DateTime t, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    final diff = n.difference(t);
+    if (diff.inMinutes < 1) return 'Vừa xong';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} phút trước';
+    final days = DateUtils.dateOnly(n).difference(DateUtils.dateOnly(t)).inDays;
+    if (days == 0) return '${diff.inHours} giờ trước';
+    if (days == 1) return 'Hôm qua';
+    if (days < 7) return '$days ngày trước';
+    return date(t);
+  }
+
+  /// Tiêu đề nhóm theo ngày: "HÔM NAY", "HÔM QUA", hoặc dd/MM/yyyy.
+  static String dayHeading(DateTime t, {DateTime? now}) {
+    final days = DateUtils.dateOnly(now ?? DateTime.now()).difference(DateUtils.dateOnly(t)).inDays;
+    if (days == 0) return 'HÔM NAY';
+    if (days == 1) return 'HÔM QUA';
+    return date(t);
+  }
 
   static String _two(int v) => v.toString().padLeft(2, '0');
 

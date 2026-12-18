@@ -7,16 +7,16 @@ import '../providers/api_providers.dart';
 import '../screens/auth/login_page.dart';
 import '../screens/explore/explore_page.dart';
 import '../screens/explore/search_page.dart';
-import '../screens/common/pending_redesign_page.dart';
 import '../models/ranking_models.dart';
 import '../screens/explore/genres_ranking_page.dart';
 import '../screens/explore/schedule_page.dart';
 import '../screens/library/library_page.dart';
+import '../screens/notifications/notification_settings_page.dart';
+import '../screens/notifications/notifications_page.dart';
 import '../screens/shop/shop_page.dart';
 import '../screens/wallet/purchased_page.dart';
 import '../screens/wallet/wallet_history_page.dart';
 import '../screens/profile/active_devices_page.dart';
-import '../screens/profile/activity_page.dart';
 import '../screens/profile/downloads_page.dart';
 import '../screens/profile/profile_page.dart';
 import '../screens/profile/legal_page.dart';
@@ -107,7 +107,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           // M12 — Thông báo.
           StatefulShellBranch(
             navigatorKey: _notificationsNavigatorKey,
-            routes: [GoRoute(path: '/notifications', builder: (context, state) => const ActivityPage())],
+            routes: [GoRoute(path: '/notifications', builder: (context, state) => const NotificationsPage())],
           ),
           // M13 — Hồ sơ.
           StatefulShellBranch(
@@ -185,7 +185,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/notifications/settings',
-        builder: (context, state) => const PendingRedesignPage(title: 'Thông báo', mockup: 'M18'),
+        builder: (context, state) => const NotificationSettingsPage(),
       ),
 
       // Cài đặt chi tiết (dần gộp vào M13 Hồ sơ).
