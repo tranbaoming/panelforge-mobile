@@ -11,6 +11,7 @@ import '../navigation/read_guard.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
 import '../services/preferences_service.dart';
+import '../design/pf_ui.dart';
 import '../theme/app_theme.dart';
 import 'forge_ui.dart';
 import 'vietqr_payment_panel.dart';
@@ -56,10 +57,7 @@ class UnlockChapterBottomSheet extends ConsumerStatefulWidget {
     final container = ProviderScope.containerOf(context, listen: false);
     if (!container.read(authStateProvider).isAuthenticated) {
       showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để mua chương này.');
-      openLoginForCurrentRoute(
-        context,
-        fallbackRedirect: series != null ? '/series/${series.id}' : null,
-      );
+      openLoginForCurrentRoute(context, fallbackRedirect: series != null ? '/series/${series.id}' : null);
       return Future.value();
     }
     return showModalBottomSheet(
@@ -228,7 +226,8 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
         ),
       ),
     );
-    final alreadyOnReader = router != null &&
+    final alreadyOnReader =
+        router != null &&
         widget.series != null &&
         _isAlreadyOnReaderRoute(router, widget.series!.id, widget.chapter.id);
     if (widget.navigateToReaderOnUnlock && widget.series != null && router != null && !alreadyOnReader) {
@@ -246,12 +245,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
 
   /// Giữ bước xác nhận mở khóa để độc giả quay lại sau khi nạp Ví.
   void _openTopupDialog(int missingVnd) {
-    WalletTopupDialog.show(
-      context,
-      seriesId: widget.series?.id,
-      suggestedAmountVnd: missingVnd,
-      closeOnApproved: true,
-    );
+    WalletTopupDialog.show(context, seriesId: widget.series?.id, suggestedAmountVnd: missingVnd, closeOnApproved: true);
   }
 
   @override
@@ -259,109 +253,153 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     final walletAsync = ref.watch(walletNotifierProvider);
     final wallet = walletAsync.asData?.value;
     final currentBalanceVnd = wallet?.balanceVnd;
-    final hasEdition = wallet?.unlockedChapterIds.contains(
-      ChapterEntitlement.editionKey(widget.chapter.id, widget.language),
-    ) ?? false;
+    final hasEdition =
+        wallet?.unlockedChapterIds.contains(ChapterEntitlement.editionKey(widget.chapter.id, widget.language)) ?? false;
     final isBalanceLoading = currentBalanceVnd == null && walletAsync.isLoading;
     final isBalanceUnavailable = currentBalanceVnd == null && !walletAsync.isLoading;
     final hasEnoughMoney = currentBalanceVnd != null && currentBalanceVnd >= _priceVnd;
     final missingVnd = currentBalanceVnd == null ? 0 : (_priceVnd - currentBalanceVnd).clamp(0, 1 << 31);
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: AppColors.darkBorder, width: 1.5)),
-      ),
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
-      padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 28),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: AppColors.darkBorder, borderRadius: BorderRadius.circular(2)),
+    // M6: sheet luôn nền sáng (kể cả khi mở trên trình đọc tối).
+    return Theme(
+      data: Theme.of(context).brightness == Brightness.dark ? PfTheme.dark : PfTheme.light,
+      child: Builder(
+        builder: (context) {
+          final c = context.pf;
+          return Container(
+            key: const ValueKey('unlock-sheet'),
+            decoration: BoxDecoration(
+              color: c.surfaceContainer,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(PfRadius.sheet)),
+            ),
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
+            padding: EdgeInsets.fromLTRB(
+              PfSpace.lg,
+              PfSpace.sm,
+              PfSpace.lg,
+              MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom + PfSpace.xl,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(color: c.outlineStrong, borderRadius: PfRadius.pill),
+                    ),
+                  ),
+                  const SizedBox(height: PfSpace.lg),
+                  _buildHeader(c),
+                  const SizedBox(height: PfSpace.lg),
+                  if (_vietQrOrder != null)
+                    VietQrPaymentPanel(
+                      key: ValueKey(_vietQrOrder!.orderId),
+                      order: _vietQrOrder!,
+                      title: 'Quét VietQR để mở khóa tập • ${formatVnd(_vietQrOrder!.amountVnd)}',
+                      onApproved: _onVietQrApproved,
+                      onCancel: () => setState(() => _vietQrOrder = null),
+                    )
+                  else ...[
+                    _buildEditionBox(c),
+                    const SizedBox(height: PfSpace.md),
+                    if (_method == _UnlockMethod.wallet)
+                      _buildWalletStrip(c, currentBalanceVnd, isLoading: isBalanceLoading)
+                    else
+                      _buildVietQrHint(c),
+                    const SizedBox(height: PfSpace.lg),
+                    if (_errorMessage != null) _buildError(_errorMessage!),
+                    if (_method == _UnlockMethod.wallet &&
+                        !isBalanceLoading &&
+                        !isBalanceUnavailable &&
+                        !hasEnoughMoney &&
+                        !hasEdition)
+                      _buildInsufficientBanner(missingVnd),
+                    _buildPrimaryAction(
+                      hasEnoughMoney,
+                      missingVnd: missingVnd,
+                      isBalanceLoading: isBalanceLoading,
+                      isBalanceUnavailable: isBalanceUnavailable,
+                      hasEdition: hasEdition,
+                    ),
+                    const SizedBox(height: PfSpace.md),
+                    Text(
+                      'Số tiền chỉ bị trừ khi bạn bấm thanh toán. Đổi giá sau này không ảnh hưởng tập bạn đã mua.',
+                      textAlign: TextAlign.center,
+                      style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
+                    ),
+                    if (_showVietQrOption)
+                      PfLinkButton(
+                        key: const ValueKey('unlock-method-switch'),
+                        label: _method == _UnlockMethod.wallet ? 'Chuyển khoản VietQR' : 'Trừ số dư Ví',
+                        onPressed: _isProcessing
+                            ? null
+                            : () => setState(
+                                () => _method = _method == _UnlockMethod.wallet
+                                    ? _UnlockMethod.vietQr
+                                    : _UnlockMethod.wallet,
+                              ),
+                      ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 20),
-            _buildHeader(),
-            const SizedBox(height: 16),
-            if (_vietQrOrder != null)
-              VietQrPaymentPanel(
-                key: ValueKey(_vietQrOrder!.orderId),
-                order: _vietQrOrder!,
-                title: 'Quét VietQR để mở khóa chương • ${formatVnd(_vietQrOrder!.amountVnd)}',
-                onApproved: _onVietQrApproved,
-                onCancel: () => setState(() => _vietQrOrder = null),
-              )
-            else ...[
-              _buildMethodSelector(),
-              const SizedBox(height: 14),
-              if (_method == _UnlockMethod.wallet)
-                _buildWalletSummary(currentBalanceVnd, hasEnoughMoney, isLoading: isBalanceLoading)
-              else
-                _buildVietQrHint(),
-              const SizedBox(height: 16),
-              if (_errorMessage != null) _buildError(_errorMessage!),
-              if (_method == _UnlockMethod.wallet && !isBalanceLoading && !isBalanceUnavailable && !hasEnoughMoney)
-                _buildInsufficientBanner(missingVnd),
-              _buildPrimaryAction(
-                hasEnoughMoney,
-                missingVnd: missingVnd,
-                isBalanceLoading: isBalanceLoading,
-                isBalanceUnavailable: isBalanceUnavailable,
-                hasEdition: hasEdition,
-              ),
-            ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildHeader() {
+  /// Trên Android (CH Play) chỉ mở khóa bằng số dư Ví (nạp Ví qua Google Play Billing), không hiện VietQR.
+  bool get _showVietQrOption => kIsWeb || !Platform.isAndroid;
+
+  int get _pageCount => widget.chapter.pages.isNotEmpty ? widget.chapter.pages.length : widget.chapter.pageCount;
+  int get _freePages => widget.chapter.pages.where((p) => !p.isPaywalled).length;
+
+  Widget _buildHeader(PfColors c) {
+    final series = widget.series;
+    final meta = [
+      ?series?.title,
+      if (_pageCount > 0) '$_pageCount trang',
+      if (_freePages > 0) 'Bạn đã xem hết $_freePages trang miễn phí',
+    ].join(' · ');
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.15),
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-          ),
-          child: const Icon(Icons.lock_rounded, color: AppColors.primary, size: 26),
-        ),
-        const SizedBox(width: 14),
+        if (series != null) ...[
+          PfCover(title: series.title, imageUrl: series.coverUrl, width: 64, shadow: false),
+          const SizedBox(width: PfSpace.md),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.series != null)
-                Text(
-                  widget.series!.title,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm, vertical: 2),
+                decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.pill),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_rounded, size: 12, color: c.onSurfaceMeta),
+                    const SizedBox(width: 4),
+                    Text('Tập trả phí', style: PfText.labelSm.copyWith(color: c.onSurfaceMeta)),
+                  ],
                 ),
-              Text(
-                widget.chapter.title,
-                style: GoogleFonts.newsreader(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 2),
-              Text(
-                'Ấn bản ${contentLanguageLabel(widget.language)} • Mở khóa vĩnh viễn ${formatVnd(_priceVnd)}',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.darkTextSecondary),
+              const SizedBox(height: PfSpace.xs),
+              Semantics(
+                header: true,
+                child: Text(
+                  'Mở khóa ${PfFormat.episode(widget.chapter.chapterNumber).toLowerCase()}',
+                  style: PfText.displayMd.copyWith(color: c.onSurface, height: 1.15),
+                ),
               ),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: PfSpace.xs),
+                Text(meta, style: PfText.bodySm.copyWith(color: c.onSurfaceMeta)),
+              ],
             ],
           ),
         ),
@@ -369,189 +407,95 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     );
   }
 
-  Widget _buildMethodSelector() {
-    Widget option(_UnlockMethod method, IconData icon, String title, String subtitle) {
-      final selected = _method == method;
-      return Expanded(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: _isProcessing ? null : () => setState(() => _method = method),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.primary.withValues(alpha: 0.15) : AppColors.darkCard,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: selected ? AppColors.primary : AppColors.darkBorder, width: selected ? 1.5 : 1),
-            ),
+  Widget _buildEditionBox(PfColors c) {
+    return Container(
+      key: const ValueKey('unlock-edition'),
+      padding: const EdgeInsets.all(PfSpace.md),
+      decoration: BoxDecoration(
+        color: c.primaryContainer,
+        borderRadius: PfRadius.tileAll,
+        border: Border.all(color: c.primary, width: 2),
+      ),
+      child: Row(
+        children: [
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(icon, size: 16, color: selected ? AppColors.primary : Colors.white70),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: selected ? AppColors.primary : Colors.white,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                      size: 16,
-                      color: selected ? AppColors.primary : AppColors.darkTextSecondary,
-                    ),
-                  ],
+                Text(
+                  '${PfFormat.episode(widget.chapter.chapterNumber)} · ấn bản ${contentLanguageLabel(widget.language)}',
+                  style: PfText.bodySm.copyWith(color: c.onSurface, fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 4),
-                Text(subtitle, style: GoogleFonts.plusJakartaSans(fontSize: 10.5, color: AppColors.darkTextSecondary)),
+                Text('Mở khóa vĩnh viễn cho tài khoản này', style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
               ],
             ),
           ),
-        ),
-      );
-    }
-
-    // Trên Android (CH Play) chỉ mở khóa bằng số dư Ví (nạp Ví qua Google Play Billing), không hiện VietQR.
-    final hideVietQrOnAndroid = !kIsWeb && Platform.isAndroid;
-    if (hideVietQrOnAndroid) {
-      return Row(
-        children: [
-          option(_UnlockMethod.wallet, Icons.account_balance_wallet_rounded, 'Trừ số dư Ví', 'Mở khóa tức thì'),
+          const SizedBox(width: PfSpace.sm),
+          Text(
+            formatVnd(_priceVnd),
+            style: PfText.headlineLg.copyWith(color: c.onSurface, fontFeatures: PfText.tabular),
+          ),
         ],
-      );
-    }
-
-    return Row(
-      children: [
-        option(_UnlockMethod.wallet, Icons.account_balance_wallet_rounded, 'Trừ số dư Ví', 'Mở khóa tức thì'),
-        const SizedBox(width: 10),
-        option(_UnlockMethod.vietQr, Icons.qr_code_2_rounded, 'Chuyển khoản VietQR', 'Studio xác nhận'),
-      ],
+      ),
     );
   }
 
-  Widget _buildWalletSummary(int? balance, bool hasEnoughMoney, {bool isLoading = false}) {
-    final unavailableLabel = isLoading ? 'Đang tải...' : '—';
-    Widget row(String label, String value, {Color color = Colors.white, bool bold = false}) => Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: bold ? Colors.white70 : AppColors.darkTextSecondary),
-        ),
-        Text(
-          value,
-          style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: color),
-        ),
-      ],
-    );
-
+  Widget _buildWalletStrip(PfColors c, int? balance, {bool isLoading = false}) {
+    final after = balance == null ? null : balance - _priceVnd;
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.darkCard,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.darkBorder),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.sm),
+      decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.tileAll),
       child: Column(
         children: [
-          row(
-            'Số dư Ví hiện tại:',
-            balance == null ? unavailableLabel : formatVnd(balance),
-            color: balance == null ? AppColors.darkTextSecondary : Colors.white,
+          Row(
+            children: [
+              Text('Số dư Ví', style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+              const Spacer(),
+              Text(
+                balance == null ? (isLoading ? 'Đang tải...' : '—') : formatVnd(balance),
+                key: const ValueKey('unlock-balance'),
+                style: PfText.bodySm.copyWith(color: c.onSurface, fontFeatures: PfText.tabular),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          row(
-            'Giá mở khóa:',
-            '-${formatVnd(_priceVnd)}',
-            color: AppColors.primary,
-          ),
-          const Divider(color: AppColors.darkBorder, height: 22),
-          row(
-            balance == null
-                ? 'Số dư sau thanh toán:'
-                : (hasEnoughMoney ? 'Số dư sau thanh toán:' : 'Cần nạp thêm:'),
-            // Ví không thể âm: khi thiếu tiền hiện số tiền còn thiếu thay vì "-10.000đ".
-            balance == null ? unavailableLabel : formatVnd((balance - _priceVnd).abs()),
-            color: balance == null
-                ? AppColors.darkTextSecondary
-                : (hasEnoughMoney ? AppColors.mint : AppColors.rose),
-            bold: true,
-          ),
+          if (after != null && after >= 0)
+            Row(
+              children: [
+                Text('Sau thanh toán', style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+                const Spacer(),
+                Text(
+                  formatVnd(after),
+                  key: const ValueKey('unlock-balance-after'),
+                  style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+                ),
+              ],
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildVietQrHint() {
+  Widget _buildVietQrHint(PfColors c) {
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.darkCard,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.darkBorder),
-      ),
+      padding: const EdgeInsets.all(PfSpace.md),
+      decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.tileAll),
       child: Text(
         'Hệ thống tạo mã VietQR ${formatVnd(_priceVnd)} chuyển thẳng vào tài khoản của Studio. '
-        'Chương được mở khóa ngay khi Studio xác nhận đã nhận tiền.',
-        style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: Colors.white70, height: 1.4),
+        'Tập được mở khóa ngay khi Studio xác nhận đã nhận tiền.',
+        style: PfText.bodySm.copyWith(color: c.onSurface),
       ),
     );
   }
 
-  Widget _buildError(String message) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: AppColors.rose.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.rose.withValues(alpha: 0.4)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.error_outline_rounded, color: AppColors.rose, size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(message, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: Colors.white)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildError(String message) => Padding(
+    padding: const EdgeInsets.only(bottom: PfSpace.md),
+    child: PfInlineNotice(key: const ValueKey('unlock-error'), message: message, tone: PfNoticeTone.error),
+  );
 
-  Widget _buildInsufficientBanner(int missingVnd) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.rose.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.rose.withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.warning_amber_rounded, color: AppColors.rose, size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Số dư Ví không đủ (thiếu ${formatVnd(missingVnd)}). Nạp thêm hoặc chọn chuyển khoản VietQR.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.rose),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildInsufficientBanner(int missingVnd) => Padding(
+    padding: const EdgeInsets.only(bottom: PfSpace.md),
+    child: PfInlineNotice(message: 'Số dư Ví chưa đủ, còn thiếu ${formatVnd(missingVnd)}.', tone: PfNoticeTone.warning),
+  );
 
   Widget _buildPrimaryAction(
     bool hasEnoughMoney, {
@@ -560,72 +504,38 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     bool isBalanceUnavailable = false,
     bool hasEdition = false,
   }) {
-    final style = ElevatedButton.styleFrom(
-      backgroundColor: AppColors.primary,
-      foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    );
-    final labelStyle = GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700);
-    const spinner = SizedBox(
-      width: 20,
-      height: 20,
-      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-    );
+    PfPrimaryButton button(String label, VoidCallback? onPressed, {Key? key, bool loading = false}) =>
+        PfPrimaryButton(key: key, label: label, expand: true, loading: loading, onPressed: onPressed);
 
     if (hasEdition) {
-      return ElevatedButton(
-        onPressed: _isProcessing ? null : () => _finishUnlocked('Ấn bản đã sẵn sàng để đọc.'),
-        style: style,
-        child: const Text('Đọc ngay'),
-      );
+      return button('Đọc ngay', _isProcessing ? null : () => _finishUnlocked('Ấn bản đã sẵn sàng để đọc.'));
     }
     if (_priceChanged) {
-      return ElevatedButton(
-        onPressed: _isProcessing ? null : _reloadOffer,
-        style: style,
-        child: _isProcessing ? spinner : const Text('Tải lại giá ấn bản'),
-      );
+      return button('Tải lại giá ấn bản', _isProcessing ? null : _reloadOffer, loading: _isProcessing);
     }
     if (_method == _UnlockMethod.vietQr) {
-      return ElevatedButton.icon(
-        onPressed: _isProcessing ? null : _createVietQrOrder,
-        icon: _isProcessing ? spinner : const Icon(Icons.qr_code_rounded, size: 18),
-        label: Text('Tạo mã VietQR ${formatVnd(_priceVnd)}', style: labelStyle),
-        style: style,
+      return button(
+        'Tạo mã VietQR ${formatVnd(_priceVnd)}',
+        _isProcessing ? null : _createVietQrOrder,
+        loading: _isProcessing,
       );
     }
-    if (isBalanceLoading) {
-      return ElevatedButton.icon(
-        onPressed: null,
-        icon: spinner,
-        label: Text('Đang tải số dư...', style: labelStyle),
-        style: style,
-      );
-    }
+    if (isBalanceLoading) return button('Đang tải số dư...', null);
     if (isBalanceUnavailable) {
-      return ElevatedButton.icon(
-        onPressed: () => ref.read(walletNotifierProvider.notifier).refresh(),
-        icon: const Icon(Icons.refresh_rounded, size: 18),
-        label: Text('Thử tải lại số dư', style: labelStyle),
-        style: style,
-      );
+      return button('Thử tải lại số dư', () => ref.read(walletNotifierProvider.notifier).refresh());
     }
     if (!hasEnoughMoney) {
-      return ElevatedButton.icon(
+      return button(
+        'Nạp thêm ${formatVnd(missingVnd)} vào Ví',
+        () => _openTopupDialog(missingVnd),
         key: const ValueKey('unlock-topup-button'),
-        onPressed: () => _openTopupDialog(missingVnd),
-        icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
-        label: Text('Nạp thêm ${formatVnd(missingVnd)} vào Ví', style: labelStyle),
-        style: style,
       );
     }
-    return ElevatedButton(
-      onPressed: _isProcessing ? null : _unlockWithWallet,
-      style: style,
-      child: _isProcessing
-          ? spinner
-          : Text('Thanh toán ${formatVnd(_priceVnd)} & Đọc ngay', style: labelStyle),
+    return button(
+      'Thanh toán ${formatVnd(_priceVnd)} & Đọc ngay',
+      _isProcessing ? null : _unlockWithWallet,
+      key: const ValueKey('unlock-pay-button'),
+      loading: _isProcessing,
     );
   }
 }
@@ -643,12 +553,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
   final SeriesItem series;
   final String language;
 
-  const ChapterPurchaseOptionsSheet({
-    super.key,
-    required this.chapter,
-    required this.series,
-    this.language = 'vi',
-  });
+  const ChapterPurchaseOptionsSheet({super.key, required this.chapter, required this.series, this.language = 'vi'});
 
   static Future<ChapterPurchaseChoice?> show(
     BuildContext context, {
