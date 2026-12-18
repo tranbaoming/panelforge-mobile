@@ -67,12 +67,7 @@ void main() {
       final successJson = {
         'token': 'jwt-access-token',
         'expiresAt': '2026-11-03T12:00:00Z',
-        'user': {
-          'id': 'u-1',
-          'email': 'reader@panelforge.com',
-          'fullName': 'Reader 1',
-          'isActive': true,
-        },
+        'user': {'id': 'u-1', 'email': 'reader@panelforge.com', 'fullName': 'Reader 1', 'isActive': true},
         'requiresTwoFactor': false,
         'rememberDeviceToken': 'remember-dev-token-xyz',
       };
@@ -98,7 +93,7 @@ void main() {
         'systemRole': 'User',
         'canCreateStudio': true,
         'workspaces': [
-          {'workspaceId': 'ws-1', 'name': 'Moonlight Studio', 'role': 'Producer'}
+          {'workspaceId': 'ws-1', 'name': 'Moonlight Studio', 'role': 'Producer'},
         ],
         'suggestedLanding': 'YourWorkspaces',
       });
@@ -119,12 +114,7 @@ void main() {
     test('saveAuthUser, getAuthUser and clearAuthSession', () async {
       expect(PreferencesService.getAuthUser(), isNull);
 
-      final userMap = {
-        'id': 'u-99',
-        'email': 'test@example.com',
-        'fullName': 'Test User',
-        'isActive': true,
-      };
+      final userMap = {'id': 'u-99', 'email': 'test@example.com', 'fullName': 'Test User', 'isActive': true};
 
       await PreferencesService.saveAuthUser(userMap);
       final loaded = PreferencesService.getAuthUser();
@@ -177,10 +167,7 @@ void main() {
       final requestOptions = RequestOptions(path: '/api/auth/login');
       final dioException = DioException(
         requestOptions: requestOptions,
-        response: Response(
-          requestOptions: requestOptions,
-          statusCode: 429,
-        ),
+        response: Response(requestOptions: requestOptions, statusCode: 429),
       );
 
       // Verify that 429 statusCode produces proper user-facing message
@@ -201,10 +188,10 @@ void main() {
   group('AuthService Core Tests', () {
     test('Logout clears CookieJar and SharedPreferences', () async {
       final cookieJar = CookieJar();
-      await cookieJar.saveFromResponse(
-        Uri.parse('http://localhost:5044/api/auth'),
-        [Cookie('pf_access', 'test-token'), Cookie('pf_refresh', 'test-refresh')],
-      );
+      await cookieJar.saveFromResponse(Uri.parse('http://localhost:5044/api/auth'), [
+        Cookie('pf_access', 'test-token'),
+        Cookie('pf_refresh', 'test-refresh'),
+      ]);
 
       await PreferencesService.saveAuthUser({'id': 'u-1', 'email': 'a@b.com', 'fullName': 'A', 'isActive': true});
       await PreferencesService.setIsRestrictedReader(true);
@@ -315,24 +302,21 @@ void main() {
     });
 
     Widget loginApp({bool emailExists = false, List<String>? checked}) => ProviderScope(
-          overrides: [
-            authServiceProvider.overrideWithValue(_FakeAuthService(emailExists, checked ?? [])),
-          ],
-          child: const MaterialApp(home: LoginPage()),
-        );
+      overrides: [authServiceProvider.overrideWithValue(_FakeAuthService(emailExists, checked ?? []))],
+      child: const MaterialApp(home: LoginPage()),
+    );
 
-    testWidgets('LoginPage starts at the email step with guidance, Next button, Google and Maybe-later',
-        (WidgetTester tester) async {
+    testWidgets('LoginPage starts at the email step with guidance, Next button, Google and Maybe-later', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(loginApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('PANEL'), findsOneWidget);
-      expect(find.text('FORGE'), findsOneWidget);
-      expect(
-          find.text('Nhập email của bạn để đăng nhập. Nếu bạn chưa có tài khoản, chúng tôi sẽ tạo một tài khoản mới cho bạn.'),
-          findsOneWidget);
+      expect(find.text('Nền tảng đọc truyện tranh gốc'), findsOneWidget);
+      expect(find.text('Chào mừng đến PanelForge'), findsOneWidget);
+      expect(find.byKey(const ValueKey('auth-legal-terms')), findsOneWidget);
       expect(find.byKey(const ValueKey('auth-email')), findsOneWidget);
-      expect(find.text('Tiếp Theo'), findsOneWidget);
+      expect(find.text('Tiếp theo'), findsOneWidget);
       expect(find.byKey(const ValueKey('auth-password')), findsNothing);
       expect(find.text('Tiếp tục với Google'), findsOneWidget);
       expect(find.byTooltip('Đóng'), findsOneWidget);
@@ -344,25 +328,26 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const ValueKey('auth-email')), 'not-an-email');
-      await tester.tap(find.text('Tiếp Theo'));
+      await tester.tap(find.text('Tiếp theo'));
       await tester.pumpAndSettle();
 
       expect(find.text('Vui lòng nhập địa chỉ Email hợp lệ.'), findsOneWidget);
       expect(checked, isEmpty);
     });
 
-    testWidgets('New email goes to the register step with nickname, password and confirm fields',
-        (WidgetTester tester) async {
+    testWidgets('New email goes to the register step with nickname, password and confirm fields', (
+      WidgetTester tester,
+    ) async {
       final checked = <String>[];
       await tester.pumpWidget(loginApp(checked: checked));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const ValueKey('auth-email')), '  New@Reader.com ');
-      await tester.tap(find.text('Tiếp Theo'));
+      await tester.tap(find.text('Tiếp theo'));
       await tester.pumpAndSettle();
 
       expect(checked, ['new@reader.com']);
-      expect(find.text('Có vẻ như bạn chưa có tài khoản. Hãy tạo một tài khoản mới với email này nhé.'), findsOneWidget);
+      expect(find.text('Tạo tài khoản'), findsOneWidget);
       expect(find.text('new@reader.com'), findsOneWidget);
       for (final key in ['auth-nickname', 'auth-register-password', 'auth-confirm-password']) {
         expect(find.byKey(ValueKey(key)), findsOneWidget);
@@ -379,11 +364,11 @@ void main() {
       expect(find.text('Mật khẩu nhập lại không khớp.'), findsOneWidget);
 
       // "Đã có tài khoản? Đăng nhập" → về bước nhập Email.
-      final back = find.byType(TextButton).last;
+      final back = find.text('Đã có tài khoản? Đăng nhập');
       await tester.ensureVisible(back);
       await tester.tap(back);
       await tester.pumpAndSettle();
-      expect(find.text('Tiếp Theo'), findsOneWidget);
+      expect(find.text('Tiếp theo'), findsOneWidget);
     });
 
     testWidgets('Existing email goes to the password step; back arrow returns to step 1', (WidgetTester tester) async {
@@ -391,14 +376,14 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const ValueKey('auth-email')), 'reader@panelforge.com');
-      await tester.tap(find.text('Tiếp Theo'));
+      await tester.tap(find.text('Tiếp theo'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Chào mừng bạn quay lại.'), findsOneWidget);
+      expect(find.text('Chào mừng bạn quay lại'), findsOneWidget);
       expect(find.text('reader@panelforge.com'), findsOneWidget);
       expect(find.byKey(const ValueKey('auth-password')), findsOneWidget);
       expect(find.text('Quên mật khẩu?'), findsOneWidget);
-      expect(find.text('Đăng Nhập'), findsOneWidget);
+      expect(find.text('Đăng nhập'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();
