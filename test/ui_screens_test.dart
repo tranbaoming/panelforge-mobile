@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:panelforge/design/pf_ui.dart';
 import 'package:panelforge/screens/explore/series_grid_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:panelforge/main.dart';
@@ -48,9 +49,10 @@ void main() {
       await openApp(tester);
 
       expect(find.byType(LoginPage), findsNothing);
-      expect(find.text('PanelForge'), findsOneWidget);
+      expect(find.byType(PfBrandLogo), findsOneWidget);
+      final nav = find.byType(PfBottomNavBar);
       for (final tab in ['Truyện', 'Thư viện', 'Ví', 'Thông báo', 'Hồ sơ']) {
-        expect(find.byTooltip(tab), findsOneWidget);
+        expect(find.descendant(of: nav, matching: find.byTooltip(tab)), findsOneWidget);
       }
     });
 
@@ -131,28 +133,31 @@ void main() {
       expect(reader.chapterId, 'c1');
     });
 
-    testWidgets('Home top bar shows only the brand logo (no sign-in / theme buttons) and offline error state', (
+    testWidgets('Home top bar shows the logo, search and notifications (no sign-in / theme buttons) and error state', (
       WidgetTester tester,
     ) async {
       await openApp(tester);
 
-      expect(find.text('PanelForge'), findsOneWidget);
-      expect(find.byTooltip('Tìm truyện'), findsOneWidget);
+      final topBar = find.byType(PfRootTopBar);
+      expect(find.descendant(of: topBar, matching: find.byType(PfBrandLogo)), findsOneWidget);
+      expect(find.descendant(of: topBar, matching: find.byTooltip('Tìm kiếm')), findsOneWidget);
+      expect(find.descendant(of: topBar, matching: find.byTooltip('Thông báo')), findsOneWidget);
       expect(find.text('Đăng nhập'), findsNothing);
       expect(find.byType(ThemeToggleButton), findsNothing);
 
       // Backend is unreachable in tests → clear error state with retry.
-      expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
+      expect(find.text('Không tải được dữ liệu'), findsOneWidget);
       expect(find.text('Thử lại'), findsOneWidget);
     });
 
-    testWidgets('For You tab renders without VIP banner', (WidgetTester tester) async {
+    testWidgets('old For You link lands on Truyện without a VIP banner', (WidgetTester tester) async {
       await openApp(tester);
 
-      containerOf(tester).read(appRouterProvider).go('/for-you');
+      final router = containerOf(tester).read(appRouterProvider)..go('/for-you');
       await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/');
       expect(find.text('VIP PANELFORGE'), findsNothing);
-      expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
+      expect(find.text('Không tải được dữ liệu'), findsOneWidget);
     });
 
     testWidgets('Shop tab shows the balance card and the top-up packages', (WidgetTester tester) async {

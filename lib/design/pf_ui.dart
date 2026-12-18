@@ -7,5 +7,6 @@ export 'components/pf_controls.dart';
 export 'components/pf_covers.dart';
 export 'components/pf_feedback.dart';
 export 'components/pf_surfaces.dart';
+export 'pf_format.dart';
 export 'pf_theme.dart';
 export 'pf_tokens.dart';

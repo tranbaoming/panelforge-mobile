@@ -50,6 +50,7 @@ class PfPrimaryButton extends StatelessWidget {
         onPressed: enabled ? onPressed : null,
         style: FilledButton.styleFrom(
           minimumSize: Size(0, compact ? 44 : 52),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: EdgeInsets.symmetric(horizontal: compact ? PfSpace.lg : PfSpace.xl),
           textStyle: text,
         ),
@@ -88,6 +89,7 @@ class PfOutlineButton extends StatelessWidget {
         foregroundColor: foreground ?? c.onSurface,
         side: BorderSide(color: c.outlineStrong),
         minimumSize: Size(0, compact ? 44 : 52),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: EdgeInsets.symmetric(horizontal: compact ? PfSpace.lg : PfSpace.xl),
         textStyle: compact ? PfText.bodySm : PfText.titleMd,
       ),
@@ -217,7 +219,7 @@ class PfLinkButton extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(44, 44),
         padding: const EdgeInsets.symmetric(horizontal: PfSpace.xs),
-        foregroundColor: context.pf.primary,
+        foregroundColor: context.pf.isDark ? context.pf.onPrimaryContainer : context.pf.primary,
         textStyle: PfText.labelMd,
       ),
       child: Text(label),

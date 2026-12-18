@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:panelforge/design/pf_ui.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/providers/catalog_providers.dart';
 import 'package:panelforge/screens/explore/explore_page.dart';
@@ -103,9 +104,9 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
+      expect(find.text('Không tải được dữ liệu'), findsOneWidget);
       expect(find.text('Thử lại'), findsOneWidget);
-      expect(find.byType(HomeSkeleton), findsNothing);
+      expect(find.byType(PfCoverGridSkeleton), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(apiClient.catalogGetCalls, 1);
 
@@ -118,7 +119,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(apiClient.catalogGetCalls, 2);
-      expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
+      expect(find.text('Không tải được dữ liệu'), findsOneWidget);
 
       // Server phục hồi → bấm "Thử lại" tải lại danh sách truyện.
       apiClient.shouldFail = false;
@@ -127,13 +128,13 @@ void main() {
       await tester.pump();
       expect(apiClient.catalogGetCalls, 3);
       expect(find.text('Kiếm Khách Đêm Mưa'), findsWidgets);
-      expect(find.text('Không thể kết nối đến máy chủ'), findsNothing);
+      expect(find.text('Không tải được dữ liệu'), findsNothing);
     });
 
-    testWidgets('ExplorePage and ForYouPage prioritize hasError over isLoading when retrying without data', (
+    testWidgets('ExplorePage prioritizes hasError over isLoading when retrying without data', (
       WidgetTester tester,
     ) async {
-      for (final page in const <Widget>[ExplorePage(), ForYouPage()]) {
+      for (final page in const <Widget>[ExplorePage()]) {
         SharedPreferences.setMockInitialValues({});
         await PreferencesService.init();
         final apiClient = _FakeApiClient(successBody: _sampleCatalogJson('Truyện Khi Phục Hồi'));
@@ -163,9 +164,9 @@ void main() {
         expect(asyncState.isLoading, isTrue);
         expect(asyncState.hasError, isTrue);
         expect(asyncState.asData, isNull);
-        expect(find.text('Không thể kết nối đến máy chủ'), findsOneWidget);
+        expect(find.text('Không tải được dữ liệu'), findsOneWidget);
         expect(find.text('Thử lại'), findsOneWidget);
-        expect(find.byType(HomeSkeleton), findsNothing);
+        expect(find.byType(PfCoverGridSkeleton), findsNothing);
 
         gate.complete();
         await tester.pump();
@@ -197,7 +198,7 @@ void main() {
       expect(apiClient.catalogGetCalls, 1);
       expect(find.text('Truyện Đã Lưu Offline'), findsWidgets);
       expect(find.byKey(const ValueKey('offline-banner')), findsOneWidget);
-      expect(find.text('Không thể kết nối đến máy chủ'), findsNothing);
+      expect(find.text('Không tải được dữ liệu'), findsNothing);
     });
 
     testWidgets('ForYouPage shows offline error immediately without cache and retries on Thử lại', (

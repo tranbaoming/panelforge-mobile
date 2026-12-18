@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:panelforge/design/pf_ui.dart';
 import 'package:panelforge/main.dart';
 
 void main() {
@@ -9,7 +10,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Lazy Authentication: mở app vào thẳng Trang chủ (logo PanelForge), không qua màn Đăng nhập.
-    expect(find.text('PanelForge'), findsOneWidget);
+    expect(find.byType(PfBrandLogo), findsOneWidget);
     expect(find.byTooltip('Truyện'), findsOneWidget);
   });
 }

@@ -135,6 +135,7 @@ class PfCoverTile extends StatelessWidget {
     this.width,
     this.bottomShade = true,
     this.titleMaxLines = 2,
+    this.subtitleMaxLines = 1,
   });
 
   final String title;
@@ -148,6 +149,7 @@ class PfCoverTile extends StatelessWidget {
   final double? width;
   final bool bottomShade;
   final int titleMaxLines;
+  final int subtitleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +173,7 @@ class PfCoverTile extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               subtitle!,
-              maxLines: 1,
+              maxLines: subtitleMaxLines,
               overflow: TextOverflow.ellipsis,
               style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
             ),

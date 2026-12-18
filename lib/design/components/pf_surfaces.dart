@@ -28,7 +28,8 @@ class PfCard extends StatelessWidget {
         color: color ?? c.surfaceContainer,
         borderRadius: PfRadius.cardAll,
         boxShadow: PfShadow.cardFor(c),
-        border: border,
+        // Ở chế độ tối thẻ gần màu stage/nền → viền mảnh để giữ mép.
+        border: border ?? (c.isDark ? Border.all(color: c.outline) : null),
       ),
       child: Material(
         type: MaterialType.transparency,

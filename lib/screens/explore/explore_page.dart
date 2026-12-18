@@ -1,38 +1,40 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/theme/web_reader_colors.dart';
+
+import '../../design/pf_ui.dart';
 import '../../models/comic_model.dart';
 import '../../navigation/read_guard.dart';
 import '../../providers/api_providers.dart';
 import '../../providers/catalog_providers.dart';
 import '../../providers/library_sync_provider.dart';
+import '../../providers/notification_providers.dart';
 import '../../services/preferences_service.dart';
-import '../../theme/app_theme.dart';
-import '../../widgets/forge_ui.dart';
-import '../../widgets/motion.dart';
-import 'ranking_page.dart';
-import 'series_grid_page.dart';
-import 'updates_by_day_page.dart';
 
-/// Trang chủ: banner truyện nổi bật full-bleed, popup giới thiệu truyện mới, các hàng bìa lớn cuộn ngang,
-/// thể loại dạng ảnh tròn, khối "Đề xuất" nổi bật và hàng "Truyện mới".
+/// M1 — Trang chủ "Truyện": hero charcoal (truyện nổi bật tuần), thẻ "Đọc tiếp" chồng lên hero,
+/// thẻ tab Mới cập nhật / Dành cho bạn / Xếp hạng, thẻ Thể loại, Phổ biến hôm nay và Lịch ra tập.
+/// Mọi khối dùng số liệu thật của catalog (lượt đọc, ngày phát hành) — không có số liệu giả.
 class ExplorePage extends ConsumerStatefulWidget {
-  const ExplorePage({super.key});
+  const ExplorePage({super.key, this.now});
+
+  /// Cố định "bây giờ" trong test.
+  final DateTime? now;
 
   @override
   ConsumerState<ExplorePage> createState() => _ExplorePageState();
 }
 
 class _ExplorePageState extends ConsumerState<ExplorePage> {
+  int _tab = 0;
+  int _dayChip = 0;
+  late int _scheduleWeekday = (widget.now ?? DateTime.now()).weekday;
+
   @override
   void initState() {
     super.initState();
-    ref.listenManual<AsyncValue<List<SeriesItem>>>(catalogSeriesProvider, (
-      _,
-      next,
-    ) {
+    ref.listenManual<AsyncValue<List<SeriesItem>>>(catalogSeriesProvider, (_, next) {
       // fireImmediately chạy ngay trong initState (lúc cây đang dựng): mọi lần ghi provider
       // phải đợi sau frame, nếu không Riverpod báo "modify a provider while building".
       next.whenOrNull(
@@ -68,844 +70,787 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   /// Popup "Truyện mới" — mỗi bộ mới (tạo trong 30 ngày) chỉ hiện một lần.
   Future<void> _maybeShowNewSeriesPromo(List<SeriesItem> items) async {
     if (!mounted) return;
-    final promo = CatalogSections(items).newSeriesPromo;
-    if (promo == null ||
-        PreferencesService.getPromoSeenSeriesId() == promo.id) {
-      return;
-    }
+    final promo = CatalogSections(items, now: widget.now).newSeriesPromo;
+    if (promo == null || PreferencesService.getPromoSeenSeriesId() == promo.id) return;
     if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
     await PreferencesService.setPromoSeenSeriesId(promo.id);
     if (!mounted) return;
     final open = await showDialog<bool>(
       context: context,
-      builder: (_) => _NewSeriesPromoDialog(series: promo),
+      builder: (_) => _NewSeriesDialog(series: promo),
     );
     if (open == true && mounted) _openSeries(promo);
   }
 
   void _openSeries(SeriesItem s) => context.push('/series/${s.id}');
 
-  void _openGrid(
-    String title,
-    List<SeriesItem> list,
-    CatalogSections sections,
-  ) => SeriesGridPage.open(
-    context,
-    title: title,
-    series: list,
-    hotIds: sections
-        .topBy((s) => s.viewsLast7Days)
-        .take(3)
-        .map((s) => s.id)
-        .toSet(),
-  );
-
   @override
   Widget build(BuildContext context) {
     ref.watch(librarySyncProvider.select((state) => state.version));
     final catalog = ref.watch(catalogSeriesProvider);
     final items = catalog.asData?.value;
-
     final fromCache = ref.watch(catalogFromCacheProvider) && items != null;
+    final unread = ref.watch(unreadNotificationCountProvider);
+
+    final Widget body;
+    if (items == null || items.isEmpty) {
+      body = _EmptyBody(
+        state: catalog.hasError && items == null
+            ? _EmptyState.error
+            : catalog.isLoading && items == null
+            ? _EmptyState.loading
+            : _EmptyState.empty,
+        onRetry: _refresh,
+      );
+    } else {
+      body = _buildCatalog(context, items, fromCache);
+    }
 
     return Scaffold(
-      backgroundColor: WebCatalogColors.panel,
-      bottomNavigationBar: fromCache ? const _OfflineBanner() : null,
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        color: ForgeColors.accent,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1600),
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: [
-                if (items == null || items.isEmpty) ...[
-                  SliverToBoxAdapter(child: _TopBar()),
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: catalog.hasError && items == null
-                          ? _CatalogEmpty(
-                              icon: Icons.cloud_off_rounded,
-                              message: 'Không thể kết nối đến máy chủ',
-                              actionLabel: 'Thử lại',
-                              onAction: _refresh,
-                            )
-                          : catalog.isLoading && items == null
-                          ? const HomeSkeleton()
-                          : const _CatalogEmpty(
-                              icon: Icons.menu_book_outlined,
-                              message: 'Chưa có bộ truyện nào được phát hành.',
-                            ),
-                    ),
-                  ),
-                ] else
-                  ..._buildSections(CatalogSections(items)),
-              ],
-            ),
+      appBar: PfRootTopBar(
+        actions: [
+          PfCircleIconButton(icon: Icons.search_rounded, tooltip: 'Tìm kiếm', onPressed: () => context.push('/search')),
+          PfCircleIconButton(
+            icon: Icons.notifications_outlined,
+            tooltip: 'Thông báo',
+            badgeCount: unread,
+            onPressed: () => context.go('/notifications'),
           ),
-        ),
+        ],
       ),
+      body: RefreshIndicator(onRefresh: _refresh, color: context.pf.primary, child: body),
     );
   }
 
-  List<Widget> _buildSections(CatalogSections sections) {
-    final hero = sections.featured;
-    final spotlight = sections.spotlight;
-    final genres = sections.genres;
-    return [
-      SliverToBoxAdapter(child: _TopBar()),
-      SliverToBoxAdapter(
-        child: ColoredBox(
-          color: WebCatalogColors.header,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-            child: Row(
-              children: [
-                Semantics(
-                  selected: true,
-                  child: const Chip(
-                    backgroundColor: WebCatalogColors.primary,
-                    side: BorderSide.none,
-                    shape: StadiumBorder(),
-                    label: Text(
-                      'Trang truyện',
-                      style: TextStyle(color: WebCatalogColors.onNight),
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => UpdatesByDayPage.open(context),
-                  style: TextButton.styleFrom(
-                    foregroundColor: WebCatalogColors.onNight,
-                  ),
-                  child: const Text('Mới cập nhật'),
-                ),
-                TextButton(
-                  onPressed: () => RankingPage.open(context),
-                  style: TextButton.styleFrom(
-                    foregroundColor: WebCatalogColors.onNight,
-                  ),
-                  child: const Text('Xếp hạng'),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      _openGrid('Danh mục truyện', sections.all, sections),
-                  style: TextButton.styleFrom(
-                    foregroundColor: WebCatalogColors.onNight,
-                  ),
-                  child: const Text('Danh mục'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      if (hero != null)
-        SliverToBoxAdapter(
-          child: _HeroBanner(series: hero, onOpen: _openSeries),
-        ),
-      SliverToBoxAdapter(child: _ContinueReading(all: sections.all)),
-      SliverToBoxAdapter(
-        child: _row(
-          'Phổ biến',
-          sections.byViews,
-          // Giống tab "Xếp hạng" bản web: lượt đọc Ngày / Tuần / Tháng.
-          onMore: () => RankingPage.open(context),
-        ),
-      ),
-      SliverToBoxAdapter(
-        child: _row(
-          'Mới cập nhật',
-          sections.recentlyUpdated,
-          // Giống tab "Mới cập nhật" bản web: nhóm theo ngày ra chương.
-          onMore: () => UpdatesByDayPage.open(context),
-        ),
-      ),
-      if (genres.isNotEmpty)
-        SliverToBoxAdapter(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-                child: _CatalogHeading(
-                  title: 'Thể loại',
-                  onMore: () => context.push('/genres'),
-                ),
-              ),
-              SizedBox(
-                height: 132 + textScaleExtra(context, 40),
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: genres.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) => FadeSlideIn(
-                    index: i,
-                    horizontal: true,
-                    child: GenreAvatar(
-                      genre: genres[i].genre,
-                      cover: genres[i].series.first,
-                      labelColor: WebCatalogColors.ink,
-                      onTap: () => _openGrid(
-                        genreLabel(genres[i].genre),
-                        genres[i].series,
-                        sections,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      if (spotlight != null)
-        SliverToBoxAdapter(
-          child: _SpotlightBlock(series: spotlight, onOpen: _openSeries),
-        ),
-      SliverToBoxAdapter(
-        child: _row(
-          'Truyện mới',
-          sections.newest,
-          onMore: () => _openGrid('Truyện mới', sections.newest, sections),
-        ),
-      ),
-      SliverToBoxAdapter(
-        child: _ForYouTeaser(onTap: () => context.go('/for-you')),
-      ),
-      const SliverToBoxAdapter(child: SizedBox(height: 24)),
-    ];
-  }
+  Widget _buildCatalog(BuildContext context, List<SeriesItem> items, bool fromCache) {
+    final sections = CatalogSections(items, now: widget.now);
+    final continueEntry = _continueReading(items);
+    final featured = _featured(sections);
 
-  Widget _row(String title, List<SeriesItem> list, {VoidCallback? onMore}) {
-    if (list.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    Widget pad(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin),
+      child: child,
+    );
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: PfSpace.xxl),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-          child: _CatalogHeading(title: title, onMore: onMore),
+        if (fromCache)
+          const PfOfflineBanner(
+            key: ValueKey('offline-banner'),
+            message: 'Không có kết nối — đang hiển thị danh sách đã lưu. Kéo xuống để thử lại.',
+          ),
+        _HeroWithContinue(
+          featured: featured,
+          continueEntry: continueEntry,
+          onOpenSeries: _openSeries,
+          onContinue: (s, e) => context.push(readerPath(s.id, e.chapterId, language: e.language)),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = constraints.maxWidth;
-              final columns = switch (width + 32) {
-                >= 1024 => 6,
-                >= 768 => 4,
-                >= 640 => 3,
-                _ => 2,
-              };
-              final cardWidth = (width - 16 * (columns - 1)) / columns;
-              return Wrap(
-                spacing: 16,
-                runSpacing: 24,
-                children: [
-                  for (final series in list.take(columns == 2 ? 4 : columns))
-                    SizedBox(
-                      width: cardWidth,
-                      child: Semantics(
-                        button: true,
-                        child: InkWell(
-                          onTap: () => _openSeries(series),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AspectRatio(
-                                aspectRatio: 3 / 4,
-                                child: _CatalogCover(
-                                  series: series,
-                                  radius: 10,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                series.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: WebCatalogColors.ink,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                '${series.totalChapters} chương',
-                                style: const TextStyle(
-                                  color: WebCatalogColors.muted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
+        const SizedBox(height: PfSpace.cardGap),
+        pad(
+          _DiscoverCard(
+            sections: sections,
+            tab: _tab,
+            dayChip: _dayChip,
+            now: widget.now ?? DateTime.now(),
+            onTab: (i) => setState(() => _tab = i),
+            onDayChip: (i) => setState(() => _dayChip = i),
+            onOpenSeries: _openSeries,
+          ),
+        ),
+        if (sections.genres.isNotEmpty) ...[
+          const SizedBox(height: PfSpace.cardGap),
+          pad(_GenresCard(genres: sections.genres.map((g) => g.genre).take(8).toList())),
+        ],
+        const SizedBox(height: PfSpace.cardGap),
+        pad(_PopularTodayCard(sections: sections, onOpenSeries: _openSeries)),
+        const SizedBox(height: PfSpace.cardGap),
+        pad(
+          _ScheduleCard(
+            sections: sections,
+            weekday: _scheduleWeekday,
+            now: widget.now ?? DateTime.now(),
+            onWeekday: (d) => setState(() => _scheduleWeekday = d),
+            onOpenSeries: _openSeries,
           ),
         ),
       ],
     );
   }
-}
 
-class _TopBar extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: WebCatalogColors.header,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 8, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'PanelForge',
-                  style: GoogleFonts.newsreader(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    color: WebCatalogColors.onNight,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Tìm truyện',
-                onPressed: () => context.push('/search'),
-                icon: const Icon(
-                  Icons.search_rounded,
-                  color: WebCatalogColors.onNight,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Editorial art for the featured catalog story. Other series use their published covers.
-class _CatalogCover extends StatelessWidget {
-  const _CatalogCover({required this.series, this.radius = 0});
-
-  final SeriesItem series;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    if (series.title != 'Bàn Cờ Trắng Đen') {
-      return SeriesCover(series: series, radius: radius);
+  /// Bộ đọc gần nhất còn trong catalog.
+  ({SeriesItem series, ReadingHistoryEntry entry})? _continueReading(List<SeriesItem> items) {
+    final byId = {for (final s in items) s.id: s};
+    for (final h in PreferencesService.getReadingHistory()) {
+      final s = byId[h.seriesId];
+      if (s != null) return (series: s, entry: h);
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: Image.asset(
-        'assets/catalog/ban-co-trang-den-hero.jpg',
-        fit: BoxFit.cover,
-      ),
-    );
+    return null;
+  }
+
+  /// Tối đa 3 bộ cho hero: đọc nhiều nhất 7 ngày, chưa có thì nhiều lượt đọc nhất.
+  List<SeriesItem> _featured(CatalogSections sections) {
+    final week = sections.topBy((s) => s.viewsLast7Days);
+    return (week.isNotEmpty ? week : sections.byViews).take(3).toList();
   }
 }
 
-class _HeroBanner extends StatelessWidget {
-  const _HeroBanner({required this.series, required this.onOpen});
+enum _EmptyState { loading, error, empty }
 
-  final SeriesItem series;
-  final ValueChanged<SeriesItem> onOpen;
+class _EmptyBody extends StatelessWidget {
+  const _EmptyBody({required this.state, required this.onRetry});
+
+  final _EmptyState state;
+  final Future<void> Function() onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        return Stack(
-          children: [
-            Positioned.fill(child: _CatalogCover(series: series)),
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.28, 0.64, 1],
-                    colors: [
-                      Colors.transparent,
-                      Color(0xC030202A),
-                      Color(0xF030202A),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (width * 0.88).clamp(330.0, 470.0),
-              ),
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    width >= 680 ? 32 : 20,
-                    104,
-                    20,
-                    20,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        series.title,
-                        style: GoogleFonts.newsreader(
-                          color: WebCatalogColors.onNight,
-                          fontSize: width >= 680 ? 48 : 37,
-                          fontWeight: FontWeight.w700,
-                          height: 1.0,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${series.author} · ${series.totalChapters} chương',
-                        style: const TextStyle(
-                          color: WebCatalogColors.onNight,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: () => onOpen(series),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: WebCatalogColors.primary,
-                          foregroundColor: WebCatalogColors.onNight,
-                          minimumSize: const Size(44, 44),
-                        ),
-                        child: const Text('Xem bộ truyện'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(PfSpace.screenMargin),
+      children: [
+        switch (state) {
+          _EmptyState.loading => const PfCard(child: PfCoverGridSkeleton()),
+          _EmptyState.error => PfMessageCard.loadError(onAction: onRetry),
+          _EmptyState.empty => const PfMessageCard(
+            tone: PfTone.info,
+            icon: Icons.menu_book_outlined,
+            title: 'Chưa có bộ truyện nào được phát hành.',
+          ),
+        },
+      ],
     );
   }
 }
 
-class _CatalogEmpty extends StatelessWidget {
-  const _CatalogEmpty({
-    required this.icon,
-    required this.message,
-    this.actionLabel,
-    this.onAction,
+/// Hero 260px (lướt ngang tối đa 3 bộ, chấm trang) + thẻ "Đọc tiếp" chồng lên hero 32px.
+class _HeroWithContinue extends StatefulWidget {
+  const _HeroWithContinue({
+    required this.featured,
+    required this.continueEntry,
+    required this.onOpenSeries,
+    required this.onContinue,
   });
 
-  final IconData icon;
-  final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
+  final List<SeriesItem> featured;
+  final ({SeriesItem series, ReadingHistoryEntry entry})? continueEntry;
+  final ValueChanged<SeriesItem> onOpenSeries;
+  final void Function(SeriesItem, ReadingHistoryEntry) onContinue;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: WebCatalogColors.muted, size: 32),
-        const SizedBox(height: 12),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: WebCatalogColors.ink),
-        ),
-        if (actionLabel != null)
-          TextButton(onPressed: onAction, child: Text(actionLabel!)),
-      ],
-    ),
-  );
+  State<_HeroWithContinue> createState() => _HeroWithContinueState();
 }
 
-class _CatalogHeading extends StatelessWidget {
-  const _CatalogHeading({required this.title, this.onMore});
-  final String title;
-  final VoidCallback? onMore;
+class _HeroWithContinueState extends State<_HeroWithContinue> {
+  final _controller = PageController();
+  int _page = 0;
+  Timer? _autoplay;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.featured.length > 1) {
+      _autoplay = Timer.periodic(const Duration(seconds: 6), (_) {
+        if (!mounted || !_controller.hasClients) return;
+        final next = (_page + 1) % widget.featured.length;
+        _controller.animateToPage(next, duration: PfMotion.sheetEnter, curve: PfMotion.sheetEnterCurve);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _autoplay?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final hero = SizedBox(
+      height: PfSpace.heroHeight,
+      child: widget.featured.isEmpty
+          ? PfStage(child: const SizedBox.expand())
+          : Stack(
+              children: [
+                PageView.builder(
+                  controller: _controller,
+                  itemCount: widget.featured.length,
+                  onPageChanged: (i) => setState(() => _page = i),
+                  itemBuilder: (context, i) => _HeroSlide(
+                    series: widget.featured[i],
+                    bottomInset: widget.continueEntry == null ? PfSpace.lg : 48,
+                    onOpen: () => widget.onOpenSeries(widget.featured[i]),
+                  ),
+                ),
+                if (widget.featured.length > 1)
+                  Positioned(
+                    left: PfSpace.screenMargin,
+                    bottom: widget.continueEntry == null ? PfSpace.sm : 40,
+                    child: _Dots(count: widget.featured.length, index: _page),
+                  ),
+              ],
+            ),
+    );
+    final entry = widget.continueEntry;
+    if (entry == null) return hero;
+    return Stack(
       children: [
-        Expanded(
+        hero,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            PfSpace.screenMargin,
+            PfSpace.heroHeight - PfSpace.xxl,
+            PfSpace.screenMargin,
+            0,
+          ),
+          child: _ContinueCard(
+            series: entry.series,
+            entry: entry.entry,
+            onTap: () => widget.onContinue(entry.series, entry.entry),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroSlide extends StatelessWidget {
+  const _HeroSlide({required this.series, required this.bottomInset, required this.onOpen});
+
+  final SeriesItem series;
+  final double bottomInset;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = [if (series.genres.isNotEmpty) series.genres.first, series.author].join(' · ');
+    final url = series.coverUrl;
+    return Semantics(
+      label: 'Truyện nổi bật',
+      child: GestureDetector(
+        onTap: onOpen,
+        child: PfStage(
+          background: url == null || url.isEmpty
+              ? null
+              : Opacity(
+                  opacity: 0.85,
+                  child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+                ),
+          padding: EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.lg, PfSpace.screenMargin, bottomInset + 16),
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PfText.labelMd.copyWith(color: PfColors.onStageMeta),
+                      ),
+                      const SizedBox(height: PfSpace.xs),
+                      Text(
+                        series.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: PfText.displayMd.copyWith(color: PfColors.onStage),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: PfSpace.md),
+                PfPrimaryButton(label: 'Đọc ngay', compact: true, onPressed: onOpen),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Dots extends StatelessWidget {
+  const _Dots({required this.count, required this.index});
+
+  final int count;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Trang ${index + 1} trên $count',
+      child: Row(
+        children: [
+          for (var i = 0; i < count; i++)
+            AnimatedContainer(
+              duration: PfMotion.stateChange,
+              margin: const EdgeInsets.only(right: 6),
+              width: i == index ? 16 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: i == index ? PfColors.accent : PfColors.onStage.withValues(alpha: 0.35),
+                borderRadius: PfRadius.pill,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ContinueCard extends StatelessWidget {
+  const _ContinueCard({required this.series, required this.entry, required this.onTap});
+
+  final SeriesItem series;
+  final ReadingHistoryEntry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    final hasPages = entry.totalPages > 0;
+    final progress = hasPages ? entry.lastPageNumber / entry.totalPages : 0.0;
+    final episode = 'Tập ${entry.chapterNumberLabel}';
+    return PfCard(
+      onTap: onTap,
+      child: Row(
+        children: [
+          PfCover(title: series.title, imageUrl: series.coverUrl, width: 64, aspectRatio: 1),
+          const SizedBox(width: PfSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ĐỌC TIẾP', style: PfText.labelSm.copyWith(color: c.primary, letterSpacing: 0.6)),
+                const SizedBox(height: 2),
+                Text(
+                  series.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: PfText.titleMd.copyWith(color: c.onSurface),
+                ),
+                Text(
+                  hasPages ? '$episode · trang ${entry.lastPageNumber}/${entry.totalPages}' : episode,
+                  style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+                ),
+                if (hasPages) ...[const SizedBox(height: PfSpace.sm), PfProgressBar(value: progress)],
+              ],
+            ),
+          ),
+          const SizedBox(width: PfSpace.md),
+          PfCircleIconButton(
+            icon: Icons.play_arrow_rounded,
+            tooltip: 'Đọc tiếp $episode',
+            filled: true,
+            onPressed: onTap,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Thẻ tab Mới cập nhật / Dành cho bạn / Xếp hạng.
+class _DiscoverCard extends StatelessWidget {
+  const _DiscoverCard({
+    required this.sections,
+    required this.tab,
+    required this.dayChip,
+    required this.now,
+    required this.onTab,
+    required this.onDayChip,
+    required this.onOpenSeries,
+  });
+
+  final CatalogSections sections;
+  final int tab;
+  final int dayChip;
+  final DateTime now;
+  final ValueChanged<int> onTab;
+  final ValueChanged<int> onDayChip;
+  final ValueChanged<SeriesItem> onOpenSeries;
+
+  static const _maxTiles = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget content = switch (tab) {
+      0 => _updatesPanel(context),
+      1 => _grid(
+        context,
+        sections.recommendedFor(PreferencesService.getReadingHistory()).take(_maxTiles).toList(),
+        empty: 'Đọc vài bộ truyện để nhận đề xuất theo gu của bạn.',
+      ),
+      _ => _rankingPanel(context),
+    };
+    return PfCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PfUnderlineTabs(
+            labels: const ['Mới cập nhật', 'Dành cho bạn', 'Xếp hạng'],
+            selectedIndex: tab,
+            onChanged: onTab,
+          ),
+          const SizedBox(height: PfSpace.md),
+          AnimatedSwitcher(
+            duration: PfMotion.stateChange,
+            child: KeyedSubtree(key: ValueKey(tab), child: content),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Chip ngày: Hôm nay, Hôm qua, rồi thứ của 5 ngày trước đó.
+  List<String> _dayLabels() => [
+    'Hôm nay',
+    'Hôm qua',
+    for (var d = 2; d < 7; d++) PfFormat.weekdayShort(now.subtract(Duration(days: d)).weekday),
+  ];
+
+  Widget _updatesPanel(BuildContext context) {
+    final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: dayChip));
+    final end = start.add(const Duration(days: 1));
+    final list = sections.recentlyUpdated.where((s) {
+      final p = s.latestPublishedAt?.toLocal();
+      return p != null && !p.isBefore(start) && p.isBefore(end);
+    }).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PfChipBar(padding: EdgeInsets.zero, labels: _dayLabels(), selectedIndex: dayChip, onChanged: onDayChip),
+        const SizedBox(height: PfSpace.md),
+        _grid(context, list.take(_maxTiles).toList(), empty: 'Chưa có truyện cập nhật trong ngày này.'),
+      ],
+    );
+  }
+
+  Widget _rankingPanel(BuildContext context) {
+    final week = sections.topBy((s) => s.viewsLast7Days);
+    final list = (week.isNotEmpty ? week : sections.byViews).take(_maxTiles).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _grid(context, list, ranked: true, empty: 'Chưa có số liệu xếp hạng.'),
+        Align(
+          alignment: Alignment.centerRight,
+          child: PfLinkButton(label: 'Xem bảng xếp hạng ›', onPressed: () => context.push('/ranking')),
+        ),
+      ],
+    );
+  }
+
+  Widget _grid(BuildContext context, List<SeriesItem> list, {required String empty, bool ranked = false}) {
+    if (list.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: PfSpace.xl),
+        child: Text(
+          empty,
+          textAlign: TextAlign.center,
+          style: PfText.bodyMd.copyWith(color: context.pf.onSurfaceMeta),
+        ),
+      );
+    }
+    return PfCoverGrid(
+      children: [
+        for (var i = 0; i < list.length; i++)
+          PfCoverTile(
+            title: list[i].title,
+            imageUrl: list[i].coverUrl,
+            subtitle: list[i].totalChapters > 0 ? PfFormat.episode(list[i].totalChapters) : null,
+            tag: ranked ? PfTag('#${i + 1}') : _tagFor(list[i]),
+            onTap: () => onOpenSeries(list[i]),
+          ),
+      ],
+    );
+  }
+
+  Widget? _tagFor(SeriesItem s) {
+    if (sections.isNew(s)) return const PfTag.newTag();
+    if (sections.isUpdated(s)) return const PfTag.up();
+    return null;
+  }
+}
+
+class _GenresCard extends StatelessWidget {
+  const _GenresCard({required this.genres});
+
+  final List<String> genres;
+
+  @override
+  Widget build(BuildContext context) {
+    return PfSectionCard(
+      title: 'Thể loại',
+      onAction: () => context.push('/genres'),
+      child: Wrap(
+        spacing: PfSpace.sm,
+        runSpacing: PfSpace.sm,
+        children: [
+          for (final g in genres)
+            PfChip(
+              label: g,
+              onTap: () => context.push(Uri(path: '/genres', queryParameters: {'genre': g}).toString()),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PopularTodayCard extends StatelessWidget {
+  const _PopularTodayCard({required this.sections, required this.onOpenSeries});
+
+  final CatalogSections sections;
+  final ValueChanged<SeriesItem> onOpenSeries;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = sections.popularToday;
+    // Chưa ai đọc trong 24h → dùng tổng lượt đọc để khối không trống.
+    final usingToday = today.isNotEmpty;
+    final list = (usingToday ? today : sections.byViews).take(10).toList();
+    final c = context.pf;
+    return PfSectionCard(
+      title: 'Phổ biến hôm nay',
+      onAction: () => context.push('/ranking'),
+      child: SizedBox(
+        height: 120 * 4 / 3 + 56,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: list.length,
+          separatorBuilder: (_, _) => const SizedBox(width: PfSpace.md),
+          itemBuilder: (context, i) {
+            final s = list[i];
+            final views = usingToday ? s.viewsLast1Day : s.views;
+            return PfCoverTile(
+              width: 120,
+              title: s.title,
+              imageUrl: s.coverUrl,
+              titleMaxLines: 1,
+              bottomShade: false,
+              onTap: () => onOpenSeries(s),
+              subtitleWidget: Row(
+                children: [
+                  Icon(Icons.visibility_outlined, size: 15, color: c.onSurfaceMeta),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      PfFormat.compact(views),
+                      maxLines: 1,
+                      style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Lịch ra tập theo thứ: các bộ có tập phát hành vào thứ đó trong 7 ngày qua, kèm giờ phát hành thật.
+/// (Lịch hẹn của nhà phát hành chưa có trong API catalog — TASK-41.)
+class _ScheduleCard extends StatelessWidget {
+  const _ScheduleCard({
+    required this.sections,
+    required this.weekday,
+    required this.now,
+    required this.onWeekday,
+    required this.onOpenSeries,
+  });
+
+  final CatalogSections sections;
+  final int weekday;
+  final DateTime now;
+  final ValueChanged<int> onWeekday;
+  final ValueChanged<SeriesItem> onOpenSeries;
+
+  @override
+  Widget build(BuildContext context) {
+    final weekAgo = now.subtract(const Duration(days: 7));
+    final list =
+        sections.all.where((s) {
+          final p = s.latestPublishedAt?.toLocal();
+          return p != null && p.isAfter(weekAgo) && p.weekday == weekday;
+        }).toList()..sort((a, b) {
+          final ta = a.latestPublishedAt!.toLocal();
+          final tb = b.latestPublishedAt!.toLocal();
+          return (ta.hour * 60 + ta.minute).compareTo(tb.hour * 60 + tb.minute);
+        });
+    const days = [
+      DateTime.monday,
+      DateTime.tuesday,
+      DateTime.wednesday,
+      DateTime.thursday,
+      DateTime.friday,
+      DateTime.saturday,
+      DateTime.sunday,
+    ];
+    return PfSectionCard(
+      title: 'Lịch ra tập',
+      actionLabel: 'Xem cả tuần ›',
+      onAction: () => context.push('/schedule'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              for (final d in days)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: _WeekdayChip(
+                      label: PfFormat.weekdayShort(d),
+                      selected: d == weekday,
+                      onTap: () => onWeekday(d),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: PfSpace.md),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: PfSpace.lg),
+              child: Text(
+                'Không có tập nào ra vào ${PfFormat.weekdayShort(weekday) == 'CN' ? 'Chủ nhật' : 'thứ ${weekday + 1}'} tuần này.',
+                textAlign: TextAlign.center,
+                style: PfText.bodyMd.copyWith(color: context.pf.onSurfaceMeta),
+              ),
+            )
+          else
+            PfCoverGrid(
+              columns: 4,
+              columnSpacing: PfSpace.sm,
+              children: [
+                for (final s in list.take(4))
+                  PfCoverTile(
+                    title: s.title,
+                    imageUrl: s.coverUrl,
+                    bottomShade: false,
+                    subtitleMaxLines: 2,
+                    subtitle: [
+                      if (s.totalChapters > 0) PfFormat.episode(s.totalChapters),
+                      PfFormat.time(s.latestPublishedAt!.toLocal()),
+                    ].join(' · '),
+                    onTap: () => onOpenSeries(s),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chip thứ vuông-tròn: đang chọn nền xanh đặc.
+class _WeekdayChip extends StatelessWidget {
+  const _WeekdayChip({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: PfRadius.tileAll,
+        child: AnimatedContainer(
+          duration: PfMotion.stateChange,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? c.primary : c.surfaceContainerLow,
+            borderRadius: PfRadius.tileAll,
+            border: Border.all(color: selected ? c.primary : c.outline),
+          ),
           child: Text(
-            title,
-            style: GoogleFonts.newsreader(
-              color: WebCatalogColors.ink,
-              fontSize: 27,
+            label,
+            style: PfText.labelMd.copyWith(
+              color: selected ? c.onPrimary : c.onSurfaceSecondary,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
-        if (onMore != null)
-          TextButton(
-            onPressed: onMore,
-            style: TextButton.styleFrom(
-              foregroundColor: WebCatalogColors.primary,
-            ),
-            child: const Text('Xem thêm'),
-          ),
-      ],
-    );
-  }
-}
-
-/// "Tiếp tục đọc" gọn: chỉ hiện khi lịch sử đọc có bộ còn trong catalog.
-class _ContinueReading extends StatelessWidget {
-  final List<SeriesItem> all;
-  const _ContinueReading({required this.all});
-
-  @override
-  Widget build(BuildContext context) {
-    ReadingHistoryEntry? entry;
-    SeriesItem? series;
-    for (final h in PreferencesService.getReadingHistory()) {
-      final match = all.where((s) => s.id == h.seriesId);
-      if (match.isNotEmpty) {
-        entry = h;
-        series = match.first;
-        break;
-      }
-    }
-    if (entry == null || series == null) return const SizedBox.shrink();
-    final e = entry;
-    final s = series;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      child: Material(
-        color: WebCatalogColors.inset,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () =>
-              context.push(readerPath(s.id, e.chapterId, language: e.language)),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _CatalogHeading(title: 'Tiếp tục đọc'),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    SizedBox(
-                      width: 70,
-                      height: 54,
-                      child: _CatalogCover(series: s, radius: 8),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.newsreader(
-                              color: WebCatalogColors.ink,
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            'Chương ${e.chapterNumberLabel}',
-                            style: const TextStyle(
-                              color: WebCatalogColors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      color: WebCatalogColors.ink,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
 }
 
-/// Khối "Đề xuất": thẻ nền #1E2330 viền cam mảnh — ảnh lớn + tên + đoạn giới thiệu ngắn.
-class _SpotlightBlock extends StatelessWidget {
+/// Popup giới thiệu bộ truyện mới (một lần mỗi bộ).
+class _NewSeriesDialog extends StatelessWidget {
+  const _NewSeriesDialog({required this.series});
+
   final SeriesItem series;
-  final void Function(SeriesItem) onOpen;
-  const _SpotlightBlock({required this.series, required this.onOpen});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-      decoration: BoxDecoration(
-        color: WebCatalogColors.inset,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: WebCatalogColors.primary.withValues(alpha: 0.45),
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      padding: const EdgeInsets.only(bottom: 18),
-      child: InkWell(
-        onTap: () => onOpen(series),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: _CatalogHeading(title: 'Đề xuất'),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AspectRatio(
-                    aspectRatio: 16 / 10,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: SeriesCover(series: series, radius: 0),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    series.title,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: WebCatalogColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    series.fullSynopsis,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14.5,
-                      color: WebCatalogColors.muted,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Banner cuối trang dẫn sang tab "Dành cho bạn".
-class _ForYouTeaser extends StatelessWidget {
-  final VoidCallback onTap;
-  const _ForYouTeaser({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
-      child: Material(
-        color: WebCatalogColors.inset,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'CHƯA BIẾT ĐỌC GÌ?',
-                        style: GoogleFonts.bebasNeue(
-                          fontSize: 26,
-                          color: WebCatalogColors.ink,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      Text(
-                        'Xem gợi ý dành riêng cho bạn',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: WebCatalogColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.auto_stories_rounded,
-                  size: 44,
-                  color: WebCatalogColors.primary,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Popup giới thiệu truyện mới: ảnh bìa, "TRUYỆN MỚI 📣", tên truyện, một nút "Đọc".
-class _NewSeriesPromoDialog extends StatelessWidget {
-  final SeriesItem series;
-  const _NewSeriesPromoDialog({required this.series});
-
-  @override
-  Widget build(BuildContext context) {
+    final c = context.pf;
     return Dialog(
-      backgroundColor: WebCatalogColors.inset,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
+        constraints: const BoxConstraints(maxWidth: 360),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Stack(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 4 / 3,
-                    child: SeriesCover(series: series, radius: 12),
-                  ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: IconButton.filledTonal(
-                      tooltip: 'Đóng',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.black54,
+              PfStage(
+                padding: const EdgeInsets.all(PfSpace.xl),
+                child: Row(
+                  children: [
+                    PfCover(title: series.title, imageUrl: series.coverUrl, width: 72),
+                    const SizedBox(width: PfSpace.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const PfTag.newTag(),
+                          const SizedBox(height: PfSpace.sm),
+                          Text(series.title, style: PfText.headlineLg.copyWith(color: PfColors.onStage)),
+                          Text(series.author, style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
+                        ],
                       ),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                      onPressed: () => Navigator.of(context).pop(false),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'TRUYỆN MỚI 📣',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: WebCatalogColors.primary,
-                  letterSpacing: 0.5,
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                '“${series.title}”',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  color: WebCatalogColors.ink,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                series.fullSynopsis,
-                textAlign: TextAlign.center,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 14,
-                  color: WebCatalogColors.muted,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: WebCatalogColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(25),
+              Padding(
+                padding: const EdgeInsets.all(PfSpace.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      series.synopsisQuote,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: PfText.bodyMd.copyWith(color: c.onSurfaceSecondary),
                     ),
-                    textStyle: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  child: const Text('Đọc'),
+                    const SizedBox(height: PfSpace.xl),
+                    PfPrimaryButton(label: 'Đọc', expand: true, onPressed: () => Navigator.of(context).pop(true)),
+                    const SizedBox(height: PfSpace.sm),
+                    TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Để sau')),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Đang xem catalog đã lưu vì không kết nối được máy chủ.
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const ValueKey('offline-banner'),
-      color: ForgeColors.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.cloud_off_rounded,
-            size: 18,
-            color: ForgeColors.muted,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Không có kết nối — đang hiển thị danh sách đã lưu. Kéo xuống để thử lại.',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12.5,
-                color: ForgeColors.textSoft,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
