@@ -11,6 +11,7 @@ import '../screens/common/pending_redesign_page.dart';
 import '../models/ranking_models.dart';
 import '../screens/explore/genres_ranking_page.dart';
 import '../screens/explore/schedule_page.dart';
+import '../screens/library/library_page.dart';
 import '../screens/shop/shop_page.dart';
 import '../screens/wallet/purchased_page.dart';
 import '../screens/wallet/wallet_history_page.dart';
@@ -96,13 +97,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           // M7 — Thư viện.
           StatefulShellBranch(
             navigatorKey: _libraryNavigatorKey,
-            routes: [
-              GoRoute(
-                path: '/library',
-                builder: (context, state) =>
-                    const PendingRedesignPage(title: 'Thư viện', mockup: 'M7', isTabRoot: true),
-              ),
-            ],
+            routes: [GoRoute(path: '/library', builder: (context, state) => const LibraryPage())],
           ),
           // M8 — Ví.
           StatefulShellBranch(
