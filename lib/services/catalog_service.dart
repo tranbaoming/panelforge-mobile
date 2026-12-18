@@ -1,4 +1,5 @@
 import '../models/api_dtos.dart';
+import '../models/ranking_models.dart';
 import 'api_client.dart';
 import 'preferences_service.dart';
 import 'read_heartbeat_tracker.dart';
@@ -13,16 +14,8 @@ class CatalogService {
 
   /// Lấy danh sách Series đã có ít nhất 1 chương Published (BR-23)
   /// GET /api/catalog/series?search=&genre=&pageIndex=1&pageSize=20
-  Future<PagedCatalogResult> getSeries({
-    String? search,
-    String? genre,
-    int pageIndex = 1,
-    int pageSize = 20,
-  }) async {
-    final queryParams = <String, dynamic>{
-      'pageIndex': pageIndex,
-      'pageSize': pageSize,
-    };
+  Future<PagedCatalogResult> getSeries({String? search, String? genre, int pageIndex = 1, int pageSize = 20}) async {
+    final queryParams = <String, dynamic>{'pageIndex': pageIndex, 'pageSize': pageSize};
     if (search != null && search.trim().isNotEmpty) {
       queryParams['search'] = search.trim();
     }
@@ -45,6 +38,20 @@ class CatalogService {
       lastSeriesFromCache = true;
       return PagedCatalogResult.fromJson(cached);
     }
+  }
+
+  /// Bảng xếp hạng bộ truyện theo lượt đọc trong kỳ (TASK-35). GET /api/catalog/rankings
+  Future<RankingResult> getSeriesRanking(RankingPeriod period, {String? genre, int pageSize = 50}) async {
+    final response = await _client.get(
+      '/api/catalog/rankings',
+      queryParameters: {
+        'rankingType': 'series',
+        'period': period.apiValue,
+        'pageSize': pageSize,
+        if (genre != null && genre.isNotEmpty) 'genre': genre,
+      },
+    );
+    return RankingResult.fromJson(response.data as Map<String, dynamic>);
   }
 
   /// Danh mục ngôn ngữ nội dung (vi gốc, en, ja). GET /api/languages
@@ -97,10 +104,10 @@ class CatalogService {
   }
 
   static ({double average, int count, int? mine}) _chapterRating(Map<String, dynamic> data) => (
-        average: (data['ratingAverage'] as num?)?.toDouble() ?? 0,
-        count: (data['ratingCount'] as num?)?.toInt() ?? 0,
-        mine: (data['myRating'] as num?)?.toInt(),
-      );
+    average: (data['ratingAverage'] as num?)?.toDouble() ?? 0,
+    count: (data['ratingCount'] as num?)?.toInt() ?? 0,
+    mine: (data['myRating'] as num?)?.toInt(),
+  );
 
   /// Lấy nội dung chương đọc cho Reader: hướng đọc và danh sách URL ảnh các trang
   /// GET /api/catalog/chapters/{chapterId}
@@ -117,10 +124,7 @@ class CatalogService {
   /// Lưu ngôn ngữ đọc ưa thích lên tài khoản (BR-34 / RDR-11).
   /// PUT /api/users/me/reading-language
   Future<void> updatePreferredReadingLanguage(String languageCode) async {
-    await _client.put(
-      '/api/users/me/reading-language',
-      data: {'languageCode': languageCode.trim().toLowerCase()},
-    );
+    await _client.put('/api/users/me/reading-language', data: {'languageCode': languageCode.trim().toLowerCase()});
   }
 
   /// Đánh giá 1–5 sao cho bộ truyện (cần đăng nhập). PUT /api/catalog/series/{seriesId}/rating
@@ -137,4 +141,3 @@ class CatalogService {
     );
   }
 }
-

@@ -21,20 +21,13 @@ Future<void> showLogoutConfirmDialog(BuildContext context, WidgetRef ref) async 
           const SizedBox(width: 8),
           Text(
             'Xác nhận đăng xuất',
-            style: GoogleFonts.newsreader(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
+            style: GoogleFonts.newsreader(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
           ),
         ],
       ),
       content: Text(
         'Bạn có chắc chắn muốn đăng xuất khỏi PanelForge và quay lại màn hình Đăng nhập?',
-        style: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          color: AppColors.darkTextSecondary,
-        ),
+        style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary),
       ),
       actions: [
         TextButton(
@@ -78,4 +71,3 @@ Future<void> showLogoutConfirmDialog(BuildContext context, WidgetRef ref) async 
     }
   }
 }
-

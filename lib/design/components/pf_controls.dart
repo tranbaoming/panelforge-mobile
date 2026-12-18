@@ -210,16 +210,18 @@ class PfSegmented extends StatelessWidget {
                   onTap: () => onChanged(i),
                   child: AnimatedContainer(
                     duration: PfMotion.stateChange,
-                    height: 40,
+                    height: 44,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: i == selectedIndex ? c.surfaceContainer : Colors.transparent,
+                      // Đang chọn: nền tối như chip (M2), chế độ tối đảo màu.
+                      color: i == selectedIndex ? (c.isDark ? c.onSurface : c.stageEnd) : Colors.transparent,
                       borderRadius: PfRadius.pill,
-                      boxShadow: i == selectedIndex && !c.isDark ? PfShadow.cover : const [],
                     ),
                     child: Text(
                       labels[i],
-                      style: PfText.bodySm.copyWith(color: i == selectedIndex ? c.onSurface : c.onSurfaceMeta),
+                      style: PfText.bodySm.copyWith(
+                        color: i == selectedIndex ? (c.isDark ? c.surface : PfColors.onStage) : c.onSurfaceMeta,
+                      ),
                     ),
                   ),
                 ),

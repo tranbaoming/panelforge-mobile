@@ -10,12 +10,7 @@ class TextRegionDetailSheet extends StatefulWidget {
   final String activeLanguage;
   final LoadedComicPackage? package;
 
-  const TextRegionDetailSheet({
-    super.key,
-    required this.region,
-    required this.activeLanguage,
-    this.package,
-  });
+  const TextRegionDetailSheet({super.key, required this.region, required this.activeLanguage, this.package});
 
   static Future<void> show(
     BuildContext context, {
@@ -27,11 +22,7 @@ class TextRegionDetailSheet extends StatefulWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (context) => TextRegionDetailSheet(
-        region: region,
-        activeLanguage: activeLanguage,
-        package: package,
-      ),
+      builder: (context) => TextRegionDetailSheet(region: region, activeLanguage: activeLanguage, package: package),
     );
   }
 
@@ -126,12 +117,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
     }
 
     return Container(
-      padding: EdgeInsets.only(
-        top: 16,
-        left: 20,
-        right: 20,
-        bottom: MediaQuery.of(context).padding.bottom + 20,
-      ),
+      padding: EdgeInsets.only(top: 16, left: 20, right: 20, bottom: MediaQuery.of(context).padding.bottom + 20),
       decoration: const BoxDecoration(
         color: AppColors.darkSurface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -140,13 +126,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
           left: BorderSide(color: AppColors.darkBorder),
           right: BorderSide(color: AppColors.darkBorder),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black54,
-            blurRadius: 24,
-            offset: Offset(0, -6),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 24, offset: Offset(0, -6))],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -157,10 +137,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
             child: Container(
               width: 40,
               height: 4,
-              decoration: BoxDecoration(
-                color: Colors.white24,
-                borderRadius: BorderRadius.circular(2),
-              ),
+              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
             ),
           ),
           const SizedBox(height: 16),
@@ -179,11 +156,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      _getRegionTypeIcon(widget.region.type),
-                      size: 14,
-                      color: AppColors.primary,
-                    ),
+                    Icon(_getRegionTypeIcon(widget.region.type), size: 14, color: AppColors.primary),
                     const SizedBox(width: 6),
                     Text(
                       _getRegionTypeLabel(widget.region.type),
@@ -369,10 +342,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.white10,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+                      decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(4)),
                       child: Text(
                         entry.key,
                         style: GoogleFonts.plusJakartaSans(
@@ -403,4 +373,3 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
     );
   }
 }
-

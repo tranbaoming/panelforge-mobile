@@ -1,4 +1,4 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class WatermarkOverlay extends StatelessWidget {
@@ -30,7 +30,8 @@ class WatermarkOverlay extends StatelessWidget {
         opacity: opacity,
         spacingX: spacingX,
         spacingY: spacingY,
-        style: textStyle ??
+        style:
+            textStyle ??
             TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -48,11 +49,7 @@ class WatermarkOverlay extends StatelessWidget {
     return Stack(
       children: [
         child!,
-        Positioned.fill(
-          child: IgnorePointer(
-            child: watermarkPainter,
-          ),
-        ),
+        Positioned.fill(child: IgnorePointer(child: watermarkPainter)),
       ],
     );
   }
@@ -80,10 +77,7 @@ class _WatermarkCustomPainter extends CustomPainter {
     if (size.width <= 0 || size.height <= 0) return;
 
     final textSpan = TextSpan(text: text, style: style);
-    final textPainter = TextPainter(
-      text: textSpan,
-      textDirection: TextDirection.ltr,
-    );
+    final textPainter = TextPainter(text: textSpan, textDirection: TextDirection.ltr);
     textPainter.layout();
 
     final textWidth = textPainter.width;

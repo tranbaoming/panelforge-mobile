@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../theme/app_theme.dart';
 
@@ -31,16 +31,8 @@ class InteractiveScrubber extends StatelessWidget {
       decoration: BoxDecoration(
         color: surfaceColor.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-        ),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 20, offset: const Offset(0, 6))],
+        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -63,9 +55,7 @@ class InteractiveScrubber extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: primaryColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: primaryColor.withValues(alpha: 0.4),
-                  ),
+                  border: Border.all(color: primaryColor.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -114,17 +104,11 @@ class InteractiveScrubber extends StatelessWidget {
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
               activeTrackColor: primaryColor,
-              inactiveTrackColor: isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.08),
+              inactiveTrackColor: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08),
               thumbColor: primaryColor,
               overlayColor: primaryColor.withValues(alpha: 0.25),
               trackHeight: 6,
-              thumbShape: const RoundSliderThumbShape(
-                enabledThumbRadius: 9,
-                elevation: 4,
-                pressedElevation: 8,
-              ),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9, elevation: 4, pressedElevation: 8),
               tickMarkShape: SliderTickMarkShape.noTickMark,
             ),
             child: Slider(

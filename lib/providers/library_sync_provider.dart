@@ -84,12 +84,15 @@ class LibrarySyncNotifier extends Notifier<LibrarySyncState> {
     final userId = ref.read(authStateProvider).user?.id;
     final generation = _historyGeneration;
     final titles = {
-      for (final series in ref.read(catalogSeriesProvider).asData?.value ?? const <SeriesItem>[]) series.id: series.title,
+      for (final series in ref.read(catalogSeriesProvider).asData?.value ?? const <SeriesItem>[])
+        series.id: series.title,
       for (final entry in PreferencesService.getReadingHistory()) entry.seriesId: entry.seriesTitle,
     };
     try {
       final remote = await _service.getReadingHistory();
-      if (!ref.mounted || !_signedIn || ref.read(authStateProvider).user?.id != userId ||
+      if (!ref.mounted ||
+          !_signedIn ||
+          ref.read(authStateProvider).user?.id != userId ||
           generation != _historyGeneration) {
         return;
       }

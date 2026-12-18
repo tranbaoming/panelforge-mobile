@@ -54,9 +54,7 @@ Future<Map<String, String>?> captureGoogleTokensViaWebview(
         windowHeight: 720,
         title: 'Đăng nhập với Google • PanelForge',
         brightness: Brightness.dark,
-        windows: WindowsWebviewOptions(
-          userDataFolder: p.join(supportDir.path, 'WebView2'),
-        ),
+        windows: WindowsWebviewOptions(userDataFolder: p.join(supportDir.path, 'WebView2')),
       ),
     );
 

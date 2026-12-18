@@ -18,7 +18,8 @@ import '../../providers/api_providers.dart';
 import '../../providers/library_sync_provider.dart';
 import '../../providers/notification_providers.dart';
 import '../../services/preferences_service.dart';
-import '../../services/reader_fullscreen_stub.dart' if (dart.library.js_interop) '../../services/reader_fullscreen_web.dart';
+import '../../services/reader_fullscreen_stub.dart'
+    if (dart.library.js_interop) '../../services/reader_fullscreen_web.dart';
 import '../../services/reader_image_auth.dart';
 import '../../services/screen_security_service.dart';
 import '../../theme/app_theme.dart';
@@ -308,7 +309,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                         child: Text(
                           keys,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -432,8 +437,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             pages: const [],
           ),
     ];
-    final title = metadata[chapterId]?.seriesTitle ??
-        PreferencesService.getReadingHistoryFor(widget.seriesId)?.seriesTitle;
+    final title =
+        metadata[chapterId]?.seriesTitle ?? PreferencesService.getReadingHistoryFor(widget.seriesId)?.seriesTitle;
     return SeriesItem(
       id: widget.seriesId,
       title: title != null && title.isNotEmpty ? title : 'Truyện đã tải',
@@ -479,7 +484,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       } else if (seriesHint != null) {
         series = seriesHint;
       } else {
-        final detail = await ref.read(catalogServiceProvider).getSeriesDetail(widget.seriesId, lang: _preferredLanguage);
+        final detail = await ref
+            .read(catalogServiceProvider)
+            .getSeriesDetail(widget.seriesId, lang: _preferredLanguage);
         if (!mounted) return;
         series = SeriesItem.fromPublicDetailDto(detail);
         _originalLanguage = detail.originalLanguage;
@@ -489,7 +496,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
       if (!mounted) return;
       final history = PreferencesService.getReadingHistoryFor(series.id);
       final ordered = [...series.chapters]..sort((a, b) => a.chapterNumber.compareTo(b.chapterNumber));
-      final chId = requestedId ??
+      final chId =
+          requestedId ??
           (ordered.any((chapter) => chapter.id == history?.chapterId) ? history?.chapterId : null) ??
           ordered.firstOrNull?.id;
       if (chId == null) {
@@ -511,7 +519,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
 
       final package = localPackage ?? (requestedId == null ? await _tryLoadOffline(chId) : null);
       if (!mounted) return;
-      final resumeLanguage = chapterId == null && history?.chapterId == chId &&
+      final resumeLanguage =
+          chapterId == null &&
+              history?.chapterId == chId &&
               (targetChapter.languages.isEmpty || targetChapter.optionFor(history!.language) != null)
           ? history?.language
           : null;
@@ -612,7 +622,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         } on ApiException catch (e) {
           final original = _originalLanguage ?? 'vi';
           final error = e.data;
-          if (e.statusCode != 404 || error is! Map || error['code'] != 'EDITION_NOT_PUBLISHED' ||
+          if (e.statusCode != 404 ||
+              error is! Map ||
+              error['code'] != 'EDITION_NOT_PUBLISHED' ||
               activeLanguage == original) {
             rethrow;
           }
@@ -670,7 +682,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
           _currentPage = initialPage;
         });
         final canReadFullChapter = package != null || currentChapter.isFree || currentChapter.isUnlocked;
-        if (canReadFullChapter && currentChapter.pages.isNotEmpty &&
+        if (canReadFullChapter &&
+            currentChapter.pages.isNotEmpty &&
             (!sameEdition || initialPage != history?.lastPageNumber)) {
           PreferencesService.saveReadingProgress(
             ReadingHistoryEntry(
@@ -687,7 +700,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         }
         if (package != null || !canReadFullChapter) return;
         // Lượt xem thật trên catalog; lỗi mạng không ảnh hưởng việc đọc.
-        ref.read(catalogServiceProvider).recordChapterView(currentChapter.id, lang: _activeLanguage).catchError((Object e) {
+        ref.read(catalogServiceProvider).recordChapterView(currentChapter.id, lang: _activeLanguage).catchError((
+          Object e,
+        ) {
           debugPrint('[ChapterView] $e');
         });
         _heartbeat.start(
@@ -949,7 +964,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     final chapterLabel = 'Chương ${currentChapter.numberLabel}';
     final chapterTitle = currentChapter.title;
     final readerHeading =
-        chapterTitle == chapterLabel || chapterTitle.startsWith('$chapterLabel:') || chapterTitle.startsWith('$chapterLabel ·')
+        chapterTitle == chapterLabel ||
+            chapterTitle.startsWith('$chapterLabel:') ||
+            chapterTitle.startsWith('$chapterLabel ·')
         ? chapterTitle
         : '$chapterLabel · $chapterTitle';
 
@@ -1093,7 +1110,9 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
                               style: GoogleFonts.newsreader(
-                                fontSize: 21, fontWeight: FontWeight.w700, color: hudTextColor,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w700,
+                                color: hudTextColor,
                               ),
                             ),
                             Tooltip(
@@ -1239,21 +1258,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               child: Text(
                 'Hết chương ${currentChapter.numberLabel}',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.newsreader(
-                  color: ink,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 30,
-                ),
+                style: GoogleFonts.newsreader(color: ink, fontWeight: FontWeight.w700, fontSize: 30),
               ),
             ),
             if (!_isOfflinePackage) ...[
               const SizedBox(height: 8),
-              ChapterRatingBar(
-                series: series,
-                chapterId: currentChapter.id,
-                language: _activeLanguage,
-                textColor: ink,
-              ),
+              ChapterRatingBar(series: series, chapterId: currentChapter.id, language: _activeLanguage, textColor: ink),
             ],
             const SizedBox(height: 16),
             if (next != null) ...[
@@ -1283,15 +1293,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 OutlinedButton.icon(
                   key: const ValueKey('end-card-follow'),
                   onPressed: _followBusy ? null : () => _toggleFollow(series),
-                  icon: Icon(
-                    following
-                        ? Icons.notifications_active_rounded
-                        : Icons.notifications_none,
-                    size: 16,
-                  ),
-                  label: Text(
-                    following ? 'Đang theo dõi' : 'Theo dõi bộ truyện',
-                  ),
+                  icon: Icon(following ? Icons.notifications_active_rounded : Icons.notifications_none, size: 16),
+                  label: Text(following ? 'Đang theo dõi' : 'Theo dõi bộ truyện'),
                   style: secondaryStyle,
                 ),
               ],
@@ -1337,11 +1340,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     await _loadData(chapterId: chapter.id, seriesHint: _isOfflinePackage ? null : _series);
   }
 
-  Widget _editionMenu() => EditionLanguageMenu(
-    current: _activeLanguage,
-    options: _chapterLanguages,
-    onSelected: _changeEdition,
-  );
+  Widget _editionMenu() =>
+      EditionLanguageMenu(current: _activeLanguage, options: _chapterLanguages, onSelected: _changeEdition);
 
   Future<void> _toggleFollow(SeriesItem series) async {
     setState(() => _followBusy = true);

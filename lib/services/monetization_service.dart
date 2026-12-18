@@ -51,12 +51,7 @@ class MonetizationService {
     }
     await PreferencesService.setLocalBalanceVnd(resp.remainingBalanceVnd);
     await PreferencesService.saveChapterEntitlement(
-      ChapterEntitlement(
-        chapterId: chapterId,
-        language: language,
-        isPermanent: true,
-        unlockedAt: DateTime.now(),
-      ),
+      ChapterEntitlement(chapterId: chapterId, language: language, isPermanent: true, unlockedAt: DateTime.now()),
     );
     return resp;
   }
@@ -105,11 +100,7 @@ class MonetizationService {
   }) async {
     final response = await _client.post(
       '/api/wallet/google-play/verify',
-      data: {
-        'productId': productId,
-        'purchaseToken': purchaseToken,
-        'packageName': packageName,
-      },
+      data: {'productId': productId, 'purchaseToken': purchaseToken, 'packageName': packageName},
     );
     final data = response.data;
     if (data is! Map<String, dynamic>) {
@@ -121,10 +112,7 @@ class MonetizationService {
   }
 
   /// `POST /api/wallet/transactions/{orderCode}/dispute` — gửi báo cáo lỗi giao dịch để Admin đối soát.
-  Future<String> reportTransactionIssue({
-    required String orderCode,
-    required String reason,
-  }) async {
+  Future<String> reportTransactionIssue({required String orderCode, required String reason}) async {
     final response = await _client.post(
       '/api/wallet/transactions/${Uri.encodeComponent(orderCode)}/dispute',
       data: {'reason': reason.trim()},
@@ -145,7 +133,6 @@ class MonetizationService {
     await PreferencesService.clearLocalWallet();
     await PreferencesService.replaceUnlockedChapterIds(const {});
   }
-
 }
 
 /// Kết quả xác thực nạp tiền qua Google Play Billing (`POST /api/wallet/google-play/verify`).

@@ -10,12 +10,7 @@ class SecurityBlurShield extends StatelessWidget {
   final String? title;
   final String? message;
 
-  const SecurityBlurShield({
-    super.key,
-    required this.onDismiss,
-    this.title,
-    this.message,
-  });
+  const SecurityBlurShield({super.key, required this.onDismiss, this.title, this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -34,23 +29,12 @@ class SecurityBlurShield extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.primary.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.5),
-                    width: 2,
-                  ),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.5), width: 2),
                   boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                      blurRadius: 30,
-                      spreadRadius: 4,
-                    ),
+                    BoxShadow(color: AppColors.primary.withValues(alpha: 0.25), blurRadius: 30, spreadRadius: 4),
                   ],
                 ),
-                child: const Icon(
-                  Icons.shield_rounded,
-                  size: 56,
-                  color: AppColors.primary,
-                ),
+                child: const Icon(Icons.shield_rounded, size: 56, color: AppColors.primary),
               ),
               const SizedBox(height: 24),
 
@@ -72,11 +56,7 @@ class SecurityBlurShield extends StatelessWidget {
                 message ??
                     'Màn hình tạm thời được che chắn bảo mật khi ứng dụng mất tiêu điểm hoặc khi phát hiện công cụ chụp màn hình theo chính sách bản quyền PanelForge Studio.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  color: AppColors.darkTextSecondary,
-                  height: 1.5,
-                ),
+                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary, height: 1.5),
               ),
               const SizedBox(height: 28),
 
@@ -89,9 +69,7 @@ class SecurityBlurShield extends StatelessWidget {
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
             ],
@@ -101,4 +79,3 @@ class SecurityBlurShield extends StatelessWidget {
     );
   }
 }
-

@@ -15,11 +15,7 @@ class AppGateOverlay extends ConsumerWidget {
   final Widget child;
   final String currentVersion;
 
-  const AppGateOverlay({
-    super.key,
-    required this.child,
-    this.currentVersion = AppInfo.version,
-  });
+  const AppGateOverlay({super.key, required this.child, this.currentVersion = AppInfo.version});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -88,31 +84,20 @@ class _GateScreen extends StatelessWidget {
                 Container(
                   width: 72,
                   height: 72,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.14),
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.14), shape: BoxShape.circle),
                   child: Icon(icon, size: 36, color: AppColors.primary),
                 ),
                 const SizedBox(height: 20),
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: AppColors.darkTextSecondary,
-                  ),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 14, height: 1.5, color: AppColors.darkTextSecondary),
                 ),
                 const SizedBox(height: 28),
                 SizedBox(

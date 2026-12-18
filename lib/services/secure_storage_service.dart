@@ -19,11 +19,12 @@ class FlutterSecureKeyValueStore implements SecureKeyValueStore {
   final FlutterSecureStorage _storage;
 
   FlutterSecureKeyValueStore([FlutterSecureStorage? storage])
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(),
-              iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
-            );
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(),
+            iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+          );
 
   @override
   Future<String?> read(String key) => _storage.read(key: key);
@@ -236,10 +237,7 @@ class SecureCookieStorage implements Storage {
   Future<void> deleteAll(List<String> keys) async {
     try {
       final tracked = await _loadKeyIndex();
-      final allToDelete = <String>{
-        ...tracked,
-        for (final k in keys) _storageKey(k),
-      };
+      final allToDelete = <String>{...tracked, for (final k in keys) _storageKey(k)};
       for (final fullKey in allToDelete) {
         await _store.delete(fullKey);
       }

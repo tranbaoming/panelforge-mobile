@@ -34,11 +34,7 @@ class ReadingModeSwitcher extends StatefulWidget {
   static const int prefetchRadius = 2;
 
   /// Tính danh sách chỉ số trang lân cận (0-based) cần tải trước, giới hạn trong [radius].
-  static List<int> computePrefetchIndices(
-    int currentIndex,
-    int totalPages, {
-    int radius = prefetchRadius,
-  }) {
+  static List<int> computePrefetchIndices(int currentIndex, int totalPages, {int radius = prefetchRadius}) {
     if (totalPages <= 1 || radius <= 0) return const [];
     final indices = <int>[];
     for (int offset = 1; offset <= radius; offset++) {
@@ -99,9 +95,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
 
     if (widget.mode == ReadingMode.rtl) {
       _pageController = PageController(
-        initialPage: widget.chapter.pages.isEmpty
-            ? 0
-            : widget.chapter.pages.length - 1 - initialIndex,
+        initialPage: widget.chapter.pages.isEmpty ? 0 : widget.chapter.pages.length - 1 - initialIndex,
       );
     } else {
       _pageController = PageController(initialPage: initialIndex);
@@ -141,11 +135,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
       final url = page.imageUrl;
       if (url == null || (!url.startsWith('http://') && !url.startsWith('https://'))) continue;
       if (!_prefetchedUrls.add(url)) continue;
-      final provider = CachedNetworkImageProvider(
-        url,
-        headers: widget.imageHttpHeaders,
-        maxWidth: memCacheWidth,
-      );
+      final provider = CachedNetworkImageProvider(url, headers: widget.imageHttpHeaders, maxWidth: memCacheWidth);
       precacheImage(provider, context).catchError((Object _) {});
     }
   }
@@ -165,9 +155,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
       _pageController.dispose();
       if (widget.mode == ReadingMode.rtl) {
         _pageController = PageController(
-          initialPage: widget.chapter.pages.isEmpty
-              ? 0
-              : widget.chapter.pages.length - 1 - targetIndex,
+          initialPage: widget.chapter.pages.isEmpty ? 0 : widget.chapter.pages.length - 1 - targetIndex,
         );
       } else {
         _pageController = PageController(initialPage: targetIndex);
@@ -231,10 +219,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
             children: [
               const Icon(Icons.auto_stories_outlined, size: 48, color: Colors.white38),
               const SizedBox(height: 12),
-              Text(
-                'Chương truyện này chưa có trang nào.',
-                style: GoogleFonts.plusJakartaSans(color: Colors.white70),
-              ),
+              Text('Chương truyện này chưa có trang nào.', style: GoogleFonts.plusJakartaSans(color: Colors.white70)),
             ],
           ),
         ),
@@ -267,10 +252,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
     }
 
     // 2. CHẾ ĐỘ LẬT TRANG (LTR / RTL) CÓ THỂ KÈM PANEL GUIDED READING
-    return Container(
-      color: bgColor,
-      child: _buildHorizontalPageView(surfaceColor, textColor),
-    );
+    return Container(color: bgColor, child: _buildHorizontalPageView(surfaceColor, textColor));
   }
 
   Widget _buildHorizontalPageView(Color surfaceColor, Color textColor) {
@@ -312,18 +294,12 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
             },
             onNextPage: () {
               if (index < pages.length - 1) {
-                _pageController.nextPage(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                );
+                _pageController.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
               }
             },
             onPrevPage: () {
               if (index > 0) {
-                _pageController.previousPage(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                );
+                _pageController.previousPage(duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
               }
             },
             onTapScreen: widget.onTapScreen,
@@ -341,9 +317,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
             maxScale: 4.0,
             panEnabled: _isZoomed,
             scaleEnabled: true,
-            child: Center(
-              child: _buildComicSinglePage(actualIndex, page, surfaceColor, textColor, fitHeight: true),
-            ),
+            child: Center(child: _buildComicSinglePage(actualIndex, page, surfaceColor, textColor, fitHeight: true)),
           ),
         );
       },
@@ -367,13 +341,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
       decoration: BoxDecoration(
         color: surfaceColor,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 16, offset: const Offset(0, 6))],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -422,124 +390,115 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
           _fitContent(
             fitHeight,
             Padding(
-            padding: const EdgeInsets.all(12),
-            child: page.isPaywalled
-                ? LockedPageTile(
-                    page: page,
-                    onUnlock: widget.onUnlockPage == null ? null : () => widget.onUnlockPage!(page),
-                  )
-                : page.imageUrl != null && page.imageUrl!.isNotEmpty
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        return Stack(
-                          children: [
-                            _buildImageContent(context, page.imageUrl!),
-                            // TÍNH NĂNG 3: MULTILINGUAL TEXT LAYERS VỚI TƯƠNG TÁC
-                            if (widget.package != null && widget.selectedLanguage != null)
-                              Positioned.fill(
-                                child: TextRegionOverlay(
-                                  pageIndex: pageIndex,
-                                  containerWidth: constraints.maxWidth,
-                                  containerHeight: constraints.maxWidth * 1.45,
-                                  package: widget.package,
-                                  selectedLanguage: widget.selectedLanguage,
-                                  onRegionTap: widget.onRegionTap,
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                  )
-                : Column(
-                    children: page.panels.map((panel) {
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: textColor.withValues(alpha: 0.15),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: panel.aspectRatio,
-                          child: Stack(
-                            fit: StackFit.expand,
+              padding: const EdgeInsets.all(12),
+              child: page.isPaywalled
+                  ? LockedPageTile(
+                      page: page,
+                      onUnlock: widget.onUnlockPage == null ? null : () => widget.onUnlockPage!(page),
+                    )
+                  : page.imageUrl != null && page.imageUrl!.isNotEmpty
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          return Stack(
                             children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(int.parse(panel.colorHex)),
-                                      Color(int.parse(panel.colorHex)).withValues(alpha: 0.7),
-                                    ],
+                              _buildImageContent(context, page.imageUrl!),
+                              // TÍNH NĂNG 3: MULTILINGUAL TEXT LAYERS VỚI TƯƠNG TÁC
+                              if (widget.package != null && widget.selectedLanguage != null)
+                                Positioned.fill(
+                                  child: TextRegionOverlay(
+                                    pageIndex: pageIndex,
+                                    containerWidth: constraints.maxWidth,
+                                    containerHeight: constraints.maxWidth * 1.45,
+                                    package: widget.package,
+                                    selectedLanguage: widget.selectedLanguage,
+                                    onRegionTap: widget.onRegionTap,
                                   ),
-                                  borderRadius: BorderRadius.circular(6),
                                 ),
-                              ),
-                              CustomPaint(
-                                painter: _SpeedLinesPainter(),
-                              ),
-                              Positioned(
-                                top: 12,
-                                left: 12,
-                                right: 48,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            ],
+                          );
+                        },
+                      ),
+                    )
+                  : Column(
+                      children: page.panels.map((panel) {
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: textColor.withValues(alpha: 0.15), width: 1.5),
+                          ),
+                          child: AspectRatio(
+                            aspectRatio: panel.aspectRatio,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Container(
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(8),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Colors.black26,
-                                        blurRadius: 4,
-                                        offset: Offset(2, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Text(
-                                    panel.dialogue,
-                                    style: GoogleFonts.newsreader(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.black87,
-                                      fontStyle: FontStyle.italic,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                bottom: 10,
-                                right: 12,
-                                child: Transform.rotate(
-                                  angle: -0.12,
-                                  child: Text(
-                                    panel.soundEffect,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900,
-                                      color: AppColors.primary,
-                                      shadows: const [
-                                        Shadow(color: Colors.black, blurRadius: 4),
-                                        Shadow(color: Colors.white, blurRadius: 2),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [
+                                        Color(int.parse(panel.colorHex)),
+                                        Color(int.parse(panel.colorHex)).withValues(alpha: 0.7),
                                       ],
                                     ),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
                                 ),
-                              ),
-                            ],
+                                CustomPaint(painter: _SpeedLinesPainter()),
+                                Positioned(
+                                  top: 12,
+                                  left: 12,
+                                  right: 48,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(8),
+                                      boxShadow: const [
+                                        BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(2, 2)),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      panel.dialogue,
+                                      style: GoogleFonts.newsreader(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Colors.black87,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 10,
+                                  right: 12,
+                                  child: Transform.rotate(
+                                    angle: -0.12,
+                                    child: Text(
+                                      panel.soundEffect,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.primary,
+                                        shadows: const [
+                                          Shadow(color: Colors.black, blurRadius: 4),
+                                          Shadow(color: Colors.white, blurRadius: 2),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-          ),
+                        );
+                      }).toList(),
+                    ),
+            ),
           ),
         ],
       ),
@@ -558,9 +517,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
         placeholder: (context, url) => Container(
           height: 400,
           color: Colors.black12,
-          child: const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
+          child: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
         ),
         errorWidget: (context, url, error) => _buildImageErrorWidget(),
       );

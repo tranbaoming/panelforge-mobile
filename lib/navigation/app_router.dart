@@ -5,11 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../design/pf_gallery_page.dart';
 import '../providers/api_providers.dart';
 import '../screens/auth/login_page.dart';
-import '../screens/explore/browse_page.dart';
 import '../screens/explore/explore_page.dart';
 import '../screens/explore/search_page.dart';
 import '../screens/common/pending_redesign_page.dart';
-import '../screens/explore/ranking_page.dart';
+import '../models/ranking_models.dart';
+import '../screens/explore/genres_ranking_page.dart';
 import '../screens/explore/updates_by_day_page.dart';
 import '../screens/shop/shop_page.dart';
 import '../screens/profile/active_devices_page.dart';
@@ -124,11 +124,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(parentNavigatorKey: _rootNavigatorKey, path: '/search', builder: (context, state) => const SearchPage()),
 
       // M2 — Thể loại / Xếp hạng.
-      GoRoute(parentNavigatorKey: _rootNavigatorKey, path: '/genres', builder: (context, state) => const BrowsePage()),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/genres',
+        builder: (context, state) => GenresRankingPage(initialGenre: state.uri.queryParameters['genre']),
+      ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/ranking',
-        builder: (context, state) => const RankingPage(),
+        builder: (context, state) => GenresRankingPage(
+          initialMode: GenresRankingMode.ranking,
+          initialPeriod: RankingPeriod.values.firstWhere(
+            (p) => p.apiValue == state.uri.queryParameters['period'],
+            orElse: () => RankingPeriod.day,
+          ),
+        ),
       ),
 
       // M17 — Lịch ra tập.

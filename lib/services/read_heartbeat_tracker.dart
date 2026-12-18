@@ -18,13 +18,13 @@ class ReadHeartbeat {
   });
 
   Map<String, dynamic> toJson() => {
-        'sessionId': sessionId,
-        'pageIndex': pageIndex,
-        'dwellSeconds': dwellSeconds,
-        'completed': completed,
-        'platform': 'mobile',
-        'languageCode': ?languageCode,
-      };
+    'sessionId': sessionId,
+    'pageIndex': pageIndex,
+    'dwellSeconds': dwellSeconds,
+    'completed': completed,
+    'platform': 'mobile',
+    'languageCode': ?languageCode,
+  };
 }
 
 typedef HeartbeatSender = Future<void> Function(String chapterId, ReadHeartbeat beat);

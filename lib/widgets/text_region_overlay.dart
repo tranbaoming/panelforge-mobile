@@ -71,11 +71,7 @@ class TextRegionOverlay extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           border: Border.all(color: AppColors.amber, width: 1.2),
           boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 4,
-              offset: const Offset(1, 2),
-            ),
+            BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 4, offset: const Offset(1, 2)),
           ],
         ),
         child: Center(
@@ -104,13 +100,7 @@ class TextRegionOverlay extends StatelessWidget {
           color: const Color(0xFFF1F5F9).withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFF94A3B8), width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3),
-              blurRadius: 6,
-              offset: const Offset(1, 2),
-            ),
-          ],
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(1, 2))],
         ),
         child: Center(
           child: Text(
@@ -145,9 +135,7 @@ class TextRegionOverlay extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w900,
               color: Colors.white,
-              shadows: const [
-                Shadow(color: Colors.black, blurRadius: 4),
-              ],
+              shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
             ),
             textAlign: TextAlign.center,
             maxLines: 2,
@@ -164,13 +152,7 @@ class TextRegionOverlay extends StatelessWidget {
         color: Colors.white.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.primary, width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 5,
-            offset: const Offset(1, 2),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 5, offset: const Offset(1, 2))],
       ),
       child: Center(
         child: Text(
@@ -189,4 +171,3 @@ class TextRegionOverlay extends StatelessWidget {
     );
   }
 }
-

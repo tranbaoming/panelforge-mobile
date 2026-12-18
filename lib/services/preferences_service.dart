@@ -750,21 +750,17 @@ class ReadingHistoryEntry {
     'readAt': readAt.toIso8601String(),
   };
 
-  ReadingHistoryEntry copyWith({
-    int? lastPageNumber,
-    int? totalPages,
-    String? language,
-    DateTime? readAt,
-  }) => ReadingHistoryEntry(
-    seriesId: seriesId,
-    seriesTitle: seriesTitle,
-    chapterId: chapterId,
-    chapterNumber: chapterNumber,
-    lastPageNumber: lastPageNumber ?? this.lastPageNumber,
-    totalPages: totalPages ?? this.totalPages,
-    language: language ?? this.language,
-    readAt: readAt ?? this.readAt,
-  );
+  ReadingHistoryEntry copyWith({int? lastPageNumber, int? totalPages, String? language, DateTime? readAt}) =>
+      ReadingHistoryEntry(
+        seriesId: seriesId,
+        seriesTitle: seriesTitle,
+        chapterId: chapterId,
+        chapterNumber: chapterNumber,
+        lastPageNumber: lastPageNumber ?? this.lastPageNumber,
+        totalPages: totalPages ?? this.totalPages,
+        language: language ?? this.language,
+        readAt: readAt ?? this.readAt,
+      );
 }
 
 /// Chương đã tải offline: đủ để hiện trong màn "Đã tải" mà không cần mạng.
@@ -785,9 +781,8 @@ class OfflineChapterInfo {
     required this.downloadedAt,
   });
 
-  String get chapterNumberLabel => chapterNumber == chapterNumber.truncateToDouble()
-      ? chapterNumber.toInt().toString()
-      : chapterNumber.toString();
+  String get chapterNumberLabel =>
+      chapterNumber == chapterNumber.truncateToDouble() ? chapterNumber.toInt().toString() : chapterNumber.toString();
 
   factory OfflineChapterInfo.fromJson(Map<String, dynamic> json) => OfflineChapterInfo(
     chapterId: json['chapterId'] as String? ?? '',

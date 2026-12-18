@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/design/pf_ui.dart';
-import 'package:panelforge/screens/explore/series_grid_page.dart';
+import 'package:panelforge/screens/explore/genres_ranking_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:panelforge/main.dart';
 import 'package:panelforge/navigation/app_router.dart';
@@ -172,23 +172,18 @@ void main() {
       expect(find.text('20.000đ'), findsOneWidget);
     });
 
-    testWidgets('Genres page is a genre grid; tapping a genre opens its series grid', (WidgetTester tester) async {
+    testWidgets('/genres and /ranking open the M2 page in the matching mode', (WidgetTester tester) async {
       await openApp(tester);
 
-      containerOf(tester).read(appRouterProvider).push('/genres');
+      containerOf(tester).read(appRouterProvider).push('/genres?genre=Manga');
       await tester.pumpAndSettle();
+      expect(find.byType(GenresRankingPage), findsOneWidget);
+      expect(find.descendant(of: find.byType(PfPushedTopBar), matching: find.text('Thể loại')), findsOneWidget);
 
-      for (final f in ['Comic', 'Manga', 'Webtoon']) {
-        expect(find.text(genreLabel(f)), findsOneWidget);
-      }
-
-      await tester.tap(find.text(genreLabel('Manga')));
+      containerOf(tester).read(appRouterProvider).push('/ranking?period=week');
       await tester.pumpAndSettle();
-      expect(find.byType(SeriesGridPage), findsOneWidget);
-
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded).last);
-      await tester.pumpAndSettle();
-      expect(find.byType(SeriesGridPage), findsNothing);
+      expect(find.descendant(of: find.byType(PfPushedTopBar), matching: find.text('Xếp hạng')), findsOneWidget);
+      expect(find.text('Tuần'), findsOneWidget);
     });
 
     testWidgets('Search tab responds to text input', (WidgetTester tester) async {

@@ -69,15 +69,19 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
       case BillingVerified(:final result):
         ref.read(walletNotifierProvider.notifier).refresh(silent: true);
         if (result.alreadyProcessed) return;
-        messenger?.showSnackBar(paymentResultSnackBar(
-          result.message.isNotEmpty ? result.message : 'Nạp thành công vào Ví qua Google Play!',
-          success: true,
-        ));
+        messenger?.showSnackBar(
+          paymentResultSnackBar(
+            result.message.isNotEmpty ? result.message : 'Nạp thành công vào Ví qua Google Play!',
+            success: true,
+          ),
+        );
       case BillingPending():
-        messenger?.showSnackBar(paymentResultSnackBar(
-          'Giao dịch Google Play đang chờ thanh toán. Ví sẽ được cộng khi Google xác nhận.',
-          success: true,
-        ));
+        messenger?.showSnackBar(
+          paymentResultSnackBar(
+            'Giao dịch Google Play đang chờ thanh toán. Ví sẽ được cộng khi Google xác nhận.',
+            success: true,
+          ),
+        );
       case BillingFailed(:final message):
         messenger?.showSnackBar(paymentResultSnackBar(message, success: false));
       case BillingCanceled():

@@ -73,7 +73,9 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
     final pageCount = widget.chapter.pages.length;
     final positions = _items.itemPositions.value;
     final endVisible = positions.any((item) => item.index == pageCount && item.itemLeadingEdge < 0.85);
-    final visiblePages = positions.where((item) => item.index < pageCount && item.itemTrailingEdge > _pageAlignment + 0.01);
+    final visiblePages = positions.where(
+      (item) => item.index < pageCount && item.itemTrailingEdge > _pageAlignment + 0.01,
+    );
     final page = visiblePages.isEmpty
         ? (endVisible ? pageCount : _currentPage)
         : visiblePages.reduce((a, b) => a.index < b.index ? a : b).index + 1;
@@ -106,9 +108,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
         placeholder: (context, url) => Container(
           height: 450,
           color: Colors.black12,
-          child: const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
+          child: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
         ),
         errorWidget: (context, url, error) => _buildImageErrorWidget(),
       );
@@ -150,7 +150,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
             const Icon(Icons.broken_image_rounded, size: 40, color: Colors.white54),
             const SizedBox(height: 8),
             Text(
-            'Không thể tải ảnh trang truyện',
+              'Không thể tải ảnh trang truyện',
               style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12),
             ),
           ],
@@ -191,9 +191,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
           final isLast = index == pages.length - 1;
 
           return Container(
-            margin: EdgeInsets.only(
-              bottom: isLast ? 0 : widget.tileSpacing,
-            ),
+            margin: EdgeInsets.only(bottom: isLast ? 0 : widget.tileSpacing),
             child: Center(
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 800),
@@ -238,9 +236,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
                         child: Center(
                           child: Text(
                             'Trang ${page.pageNumber} chưa có ảnh',
-                            style: GoogleFonts.plusJakartaSans(
-                              color: textColor.withValues(alpha: 0.6),
-                            ),
+                            style: GoogleFonts.plusJakartaSans(color: textColor.withValues(alpha: 0.6)),
                           ),
                         ),
                       ),

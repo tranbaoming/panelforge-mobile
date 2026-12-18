@@ -192,7 +192,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
                 child: Text(
                   'Nhật ký lỗi',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: ForgeColors.text),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: ForgeColors.text,
+                  ),
                 ),
               ),
               Padding(
@@ -414,17 +418,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ] else
             _Item('Đăng nhập / Đăng ký', onTap: () => context.push('/login')),
           const _Header('Cài đặt ứng dụng'),
-          _Item(
-            'Ngôn ngữ',
-            subtitle: '$appLanguageLabel — ngôn ngữ giao diện ứng dụng',
-            onTap: _showAppLanguage,
-          ),
+          _Item('Ngôn ngữ', subtitle: '$appLanguageLabel — ngôn ngữ giao diện ứng dụng', onTap: _showAppLanguage),
           _Item('Giao diện', subtitle: _themeLabel(themeMode), onTap: _pickTheme),
-          _Item(
-            'Cỡ chữ',
-            subtitle: _textScaleLabel(ref.watch(textScaleProvider)),
-            onTap: _pickTextScale,
-          ),
+          _Item('Cỡ chữ', subtitle: _textScaleLabel(ref.watch(textScaleProvider)), onTap: _pickTextScale),
           _Item(
             'Giữ màn hình sáng khi đọc',
             subtitle: 'Không tự tắt màn hình trong lúc đọc chương',
@@ -574,11 +570,7 @@ class _TwoFactorSecurityCard extends StatelessWidget {
   final VoidCallback onSetup;
   final VoidCallback onDisable;
 
-  const _TwoFactorSecurityCard({
-    required this.enabled,
-    required this.onSetup,
-    required this.onDisable,
-  });
+  const _TwoFactorSecurityCard({required this.enabled, required this.onSetup, required this.onDisable});
 
   @override
   Widget build(BuildContext context) {
@@ -639,11 +631,7 @@ class _TwoFactorSecurityCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Bảo vệ tài khoản bằng mã TOTP RFC 6238 từ ứng dụng Authenticator.',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 13,
-              color: ForgeColors.muted,
-              height: 1.45,
-            ),
+            style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.muted, height: 1.45),
           ),
           const SizedBox(height: 14),
           if (enabled)
@@ -657,10 +645,7 @@ class _TwoFactorSecurityCard extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               icon: const Icon(Icons.gpp_maybe_rounded, size: 18),
-              label: Text(
-                'Tắt 2FA',
-                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700),
-              ),
+              label: Text('Tắt 2FA', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700)),
             )
           else
             FilledButton.icon(

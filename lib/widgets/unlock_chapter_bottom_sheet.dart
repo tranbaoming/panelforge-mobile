@@ -56,10 +56,7 @@ class UnlockChapterBottomSheet extends ConsumerStatefulWidget {
     final container = ProviderScope.containerOf(context, listen: false);
     if (!container.read(authStateProvider).isAuthenticated) {
       showLoginRequiredSnackBar(context, 'Vui lòng đăng nhập tài khoản Độc giả để mua chương này.');
-      openLoginForCurrentRoute(
-        context,
-        fallbackRedirect: series != null ? '/series/${series.id}' : null,
-      );
+      openLoginForCurrentRoute(context, fallbackRedirect: series != null ? '/series/${series.id}' : null);
       return Future.value();
     }
     return showModalBottomSheet(
@@ -228,7 +225,8 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
         ),
       ),
     );
-    final alreadyOnReader = router != null &&
+    final alreadyOnReader =
+        router != null &&
         widget.series != null &&
         _isAlreadyOnReaderRoute(router, widget.series!.id, widget.chapter.id);
     if (widget.navigateToReaderOnUnlock && widget.series != null && router != null && !alreadyOnReader) {
@@ -246,12 +244,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
 
   /// Giữ bước xác nhận mở khóa để độc giả quay lại sau khi nạp Ví.
   void _openTopupDialog(int missingVnd) {
-    WalletTopupDialog.show(
-      context,
-      seriesId: widget.series?.id,
-      suggestedAmountVnd: missingVnd,
-      closeOnApproved: true,
-    );
+    WalletTopupDialog.show(context, seriesId: widget.series?.id, suggestedAmountVnd: missingVnd, closeOnApproved: true);
   }
 
   @override
@@ -259,9 +252,8 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     final walletAsync = ref.watch(walletNotifierProvider);
     final wallet = walletAsync.asData?.value;
     final currentBalanceVnd = wallet?.balanceVnd;
-    final hasEdition = wallet?.unlockedChapterIds.contains(
-      ChapterEntitlement.editionKey(widget.chapter.id, widget.language),
-    ) ?? false;
+    final hasEdition =
+        wallet?.unlockedChapterIds.contains(ChapterEntitlement.editionKey(widget.chapter.id, widget.language)) ?? false;
     final isBalanceLoading = currentBalanceVnd == null && walletAsync.isLoading;
     final isBalanceUnavailable = currentBalanceVnd == null && !walletAsync.isLoading;
     final hasEnoughMoney = currentBalanceVnd != null && currentBalanceVnd >= _priceVnd;
@@ -466,21 +458,13 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
             color: balance == null ? AppColors.darkTextSecondary : Colors.white,
           ),
           const SizedBox(height: 10),
-          row(
-            'Giá mở khóa:',
-            '-${formatVnd(_priceVnd)}',
-            color: AppColors.primary,
-          ),
+          row('Giá mở khóa:', '-${formatVnd(_priceVnd)}', color: AppColors.primary),
           const Divider(color: AppColors.darkBorder, height: 22),
           row(
-            balance == null
-                ? 'Số dư sau thanh toán:'
-                : (hasEnoughMoney ? 'Số dư sau thanh toán:' : 'Cần nạp thêm:'),
+            balance == null ? 'Số dư sau thanh toán:' : (hasEnoughMoney ? 'Số dư sau thanh toán:' : 'Cần nạp thêm:'),
             // Ví không thể âm: khi thiếu tiền hiện số tiền còn thiếu thay vì "-10.000đ".
             balance == null ? unavailableLabel : formatVnd((balance - _priceVnd).abs()),
-            color: balance == null
-                ? AppColors.darkTextSecondary
-                : (hasEnoughMoney ? AppColors.mint : AppColors.rose),
+            color: balance == null ? AppColors.darkTextSecondary : (hasEnoughMoney ? AppColors.mint : AppColors.rose),
             bold: true,
           ),
         ],
@@ -623,9 +607,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     return ElevatedButton(
       onPressed: _isProcessing ? null : _unlockWithWallet,
       style: style,
-      child: _isProcessing
-          ? spinner
-          : Text('Thanh toán ${formatVnd(_priceVnd)} & Đọc ngay', style: labelStyle),
+      child: _isProcessing ? spinner : Text('Thanh toán ${formatVnd(_priceVnd)} & Đọc ngay', style: labelStyle),
     );
   }
 }
@@ -643,12 +625,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
   final SeriesItem series;
   final String language;
 
-  const ChapterPurchaseOptionsSheet({
-    super.key,
-    required this.chapter,
-    required this.series,
-    this.language = 'vi',
-  });
+  const ChapterPurchaseOptionsSheet({super.key, required this.chapter, required this.series, this.language = 'vi'});
 
   static Future<ChapterPurchaseChoice?> show(
     BuildContext context, {

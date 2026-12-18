@@ -65,10 +65,7 @@ class ShopPage extends ConsumerWidget {
                         const SizedBox(height: 12),
                         const WalletTopupDialog(embedded: true),
                         const SizedBox(height: 20),
-                        _ShopLinks(
-                          onHistory: () =>
-                              WalletTopupDialog.show(context, initialTab: 1),
-                        ),
+                        _ShopLinks(onHistory: () => WalletTopupDialog.show(context, initialTab: 1)),
                       ],
                     ),
                   ),
@@ -95,10 +92,7 @@ class _BalanceCard extends ConsumerWidget {
     final sessionExpired = error is ApiException && error.statusCode == 401;
 
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF7E6D2),
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: BoxDecoration(color: const Color(0xFFF7E6D2), borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
@@ -109,47 +103,29 @@ class _BalanceCard extends ConsumerWidget {
                 children: [
                   Text(
                     'Số dư hiện tại',
-                    style: TextStyle(
-                      color: palette.ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(color: palette.ink, fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 6),
                   if (!authed || sessionExpired) ...[
                     Text(
-                      authed
-                          ? 'Phiên đăng nhập đã hết hạn.'
-                          : 'Đăng nhập để xem số dư Ví và nạp tiền.',
+                      authed ? 'Phiên đăng nhập đã hết hạn.' : 'Đăng nhập để xem số dư Ví và nạp tiền.',
                       style: TextStyle(color: palette.muted),
                     ),
-                    TextButton(
-                      onPressed: () => context.push<bool>('/login'),
-                      child: const Text('Đăng nhập'),
-                    ),
+                    TextButton(onPressed: () => context.push<bool>('/login'), child: const Text('Đăng nhập')),
                   ] else if (error != null) ...[
-                    Text(
-                      'Không tải được số dư Ví.',
-                      style: TextStyle(color: palette.muted),
-                    ),
+                    Text('Không tải được số dư Ví.', style: TextStyle(color: palette.muted)),
                     TextButton(
-                      onPressed: () =>
-                          ref.read(walletNotifierProvider.notifier).refresh(),
+                      onPressed: () => ref.read(walletNotifierProvider.notifier).refresh(),
                       child: const Text('Thử lại'),
                     ),
                   ] else if (wallet == null)
                     SizedBox.square(
                       dimension: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: palette.action,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: palette.action),
                     )
                   else
                     Text(
-                      formatVnd(
-                        wallet.balanceVnd,
-                      ).replaceFirst(RegExp(r'đ$'), ' ₫'),
+                      formatVnd(wallet.balanceVnd).replaceFirst(RegExp(r'đ$'), ' ₫'),
                       style: GoogleFonts.newsreader(
                         color: palette.ink,
                         fontSize: 38,
@@ -160,11 +136,7 @@ class _BalanceCard extends ConsumerWidget {
                 ],
               ),
             ),
-            Icon(
-              Icons.account_balance_wallet_outlined,
-              color: palette.action.withValues(alpha: 0.45),
-              size: 44,
-            ),
+            Icon(Icons.account_balance_wallet_outlined, color: palette.action.withValues(alpha: 0.45), size: 44),
           ],
         ),
       ),
@@ -189,11 +161,7 @@ class _ShopLinks extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: palette.ink,
-                ),
+                style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: palette.ink),
               ),
             ),
             Icon(Icons.chevron_right_rounded, color: palette.muted),
@@ -223,9 +191,7 @@ class _ShopLinks extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: palette.panel,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
         child: Column(
@@ -234,11 +200,7 @@ class _ShopLinks extends StatelessWidget {
           children: [
             Text(
               'Điều khoản thanh toán',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: palette.ink,
-              ),
+              style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: palette.ink),
             ),
             const SizedBox(height: 12),
             for (final line in const [
@@ -250,11 +212,7 @@ class _ShopLinks extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   '• $line',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
-                    color: palette.muted,
-                    height: 1.45,
-                  ),
+                  style: GoogleFonts.plusJakartaSans(fontSize: 14, color: palette.muted, height: 1.45),
                 ),
               ),
           ],

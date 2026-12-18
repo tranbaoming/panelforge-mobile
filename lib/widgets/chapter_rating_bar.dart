@@ -91,15 +91,12 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
     final soft = widget.textColor.withValues(alpha: 0.6);
     return Column(
       children: [
-        if (_count > 0) Text(
-          'Chương này: ${_average.toStringAsFixed(1)} ★ ($_count)',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: widget.textColor,
+        if (_count > 0)
+          Text(
+            'Chương này: ${_average.toStringAsFixed(1)} ★ ($_count)',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: widget.textColor),
           ),
-        ),
         Semantics(
           label: 'Đánh giá chương của bạn',
           child: Wrap(

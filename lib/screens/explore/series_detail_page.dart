@@ -293,10 +293,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
       body: RefreshIndicator(
         color: ForgeColors.accent,
         onRefresh: () async {
-          await Future.wait([
-            _fetchDetailFromApi(),
-            ref.read(librarySyncProvider.notifier).refreshReadingHistory(),
-          ]);
+          await Future.wait([_fetchDetailFromApi(), ref.read(librarySyncProvider.notifier).refreshReadingHistory()]);
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
@@ -533,7 +530,11 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 _synopsisExpanded ? 'Thu gọn' : 'Xem thêm',
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: ForgeColors.accent),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: ForgeColors.accent,
+                ),
               ),
             ),
           ],
@@ -679,11 +680,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
     if (!locked) {
       status = _pill('Miễn phí', AppColors.mint);
     } else if (unlocked) {
-      status = _pill(
-        'Đã mở',
-        AppColors.mint,
-        icon: Icons.lock_open_rounded,
-      );
+      status = _pill('Đã mở', AppColors.mint, icon: Icons.lock_open_rounded);
     } else {
       status = _pill(formatVnd(price), ForgeColors.accent, icon: Icons.lock_rounded);
     }

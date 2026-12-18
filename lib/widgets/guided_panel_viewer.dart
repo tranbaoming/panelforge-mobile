@@ -28,8 +28,7 @@ class GuidedPanelViewer extends StatefulWidget {
   State<GuidedPanelViewer> createState() => _GuidedPanelViewerState();
 }
 
-class _GuidedPanelViewerState extends State<GuidedPanelViewer>
-    with SingleTickerProviderStateMixin {
+class _GuidedPanelViewerState extends State<GuidedPanelViewer> with SingleTickerProviderStateMixin {
   late final TransformationController _transformationController;
   late final AnimationController _animationController;
   Animation<Matrix4>? _animation;
@@ -39,10 +38,8 @@ class _GuidedPanelViewerState extends State<GuidedPanelViewer>
   void initState() {
     super.initState();
     _transformationController = TransformationController();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    )..addListener(() {
+    _animationController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400))
+      ..addListener(() {
         if (_animation != null) {
           _transformationController.value = _animation!.value;
         }
@@ -58,8 +55,7 @@ class _GuidedPanelViewerState extends State<GuidedPanelViewer>
   @override
   void didUpdateWidget(covariant GuidedPanelViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.currentPanelIndex != widget.currentPanelIndex ||
-        oldWidget.panels != widget.panels) {
+    if (oldWidget.currentPanelIndex != widget.currentPanelIndex || oldWidget.panels != widget.panels) {
       _animateToPanel(widget.currentPanelIndex);
     }
   }
@@ -79,10 +75,7 @@ class _GuidedPanelViewerState extends State<GuidedPanelViewer>
     _animation = Matrix4Tween(
       begin: _transformationController.value,
       end: targetMatrix,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOutCubic,
-    ));
+    ).animate(CurvedAnimation(parent: _animationController, curve: Curves.easeInOutCubic));
 
     _animationController.forward(from: 0);
   }
@@ -186,9 +179,7 @@ class _GuidedPanelViewerState extends State<GuidedPanelViewer>
               maxScale: 5.0,
               panEnabled: true,
               scaleEnabled: true,
-              child: Center(
-                child: widget.child,
-              ),
+              child: Center(child: widget.child),
             ),
 
             // Tap detector regions: Trái 30% lùi, Phải 30% tiến, Giữa 40% bật tắt HUD
@@ -224,22 +215,12 @@ class _GuidedPanelViewerState extends State<GuidedPanelViewer>
                       color: AppColors.darkSurface.withValues(alpha: 0.88),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Colors.black45,
-                          blurRadius: 8,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
+                      boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 2))],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.crop_free_rounded,
-                          size: 13,
-                          color: AppColors.primary,
-                        ),
+                        const Icon(Icons.crop_free_rounded, size: 13, color: AppColors.primary),
                         const SizedBox(width: 5),
                         Text(
                           widget.currentPanelIndex >= 0
@@ -262,4 +243,3 @@ class _GuidedPanelViewerState extends State<GuidedPanelViewer>
     );
   }
 }
-

@@ -31,14 +31,12 @@ class AuthService {
     String? rememberDeviceToken,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
-    final deviceToken =
-        rememberDeviceToken ?? PreferencesService.getRememberDeviceToken();
+    final deviceToken = rememberDeviceToken ?? PreferencesService.getRememberDeviceToken();
 
     final data = <String, dynamic>{
       'email': normalizedEmail,
       'password': password,
-      if (deviceToken != null && deviceToken.isNotEmpty)
-        'rememberDeviceToken': deviceToken,
+      if (deviceToken != null && deviceToken.isNotEmpty) 'rememberDeviceToken': deviceToken,
     };
 
     final headers = <String, dynamic>{};
@@ -66,10 +64,7 @@ class AuthService {
 
     if (authResponse.user != null) {
       await PreferencesService.saveAuthUser(authResponse.user!.toJson());
-      final newState = AuthState(
-        role: MobileAuthRole.reader,
-        user: authResponse.user,
-      );
+      final newState = AuthState(role: MobileAuthRole.reader, user: authResponse.user);
       onAuthStateChanged?.call(newState);
       try {
         await syncMobileSession();
@@ -99,10 +94,7 @@ class AuthService {
       'deviceName': deviceName ?? ApiClient.deviceDisplayName,
     };
 
-    final response = await _client.post(
-      '/api/auth/verify-2fa',
-      data: data,
-    );
+    final response = await _client.post('/api/auth/verify-2fa', data: data);
 
     final authResponse = AuthResponseModel.fromJson(response.data);
 
@@ -112,10 +104,7 @@ class AuthService {
 
     if (authResponse.user != null) {
       await PreferencesService.saveAuthUser(authResponse.user!.toJson());
-      final newState = AuthState(
-        role: MobileAuthRole.reader,
-        user: authResponse.user,
-      );
+      final newState = AuthState(role: MobileAuthRole.reader, user: authResponse.user);
       onAuthStateChanged?.call(newState);
       try {
         await syncMobileSession();
@@ -129,13 +118,8 @@ class AuthService {
 
   /// 3. Đăng nhập mạng xã hội (Google OAuth qua Firebase ID Token)
   /// POST /api/auth/external-login
-  Future<AuthResponseModel> externalLogin({
-    required String idToken,
-  }) async {
-    final response = await _client.post(
-      '/api/auth/external-login',
-      data: {'idToken': idToken},
-    );
+  Future<AuthResponseModel> externalLogin({required String idToken}) async {
+    final response = await _client.post('/api/auth/external-login', data: {'idToken': idToken});
 
     final authResponse = AuthResponseModel.fromJson(response.data);
 
@@ -149,10 +133,7 @@ class AuthService {
 
     if (authResponse.user != null) {
       await PreferencesService.saveAuthUser(authResponse.user!.toJson());
-      final newState = AuthState(
-        role: MobileAuthRole.reader,
-        user: authResponse.user,
-      );
+      final newState = AuthState(role: MobileAuthRole.reader, user: authResponse.user);
       onAuthStateChanged?.call(newState);
       try {
         await syncMobileSession();
@@ -164,10 +145,8 @@ class AuthService {
     return authResponse;
   }
 
-  static const String _firebaseApiKey =
-      'AIzaSyBkGqAD_U1zbqAEuKOPGmoN7nnVmR172FA';
-  static const String _googleClientId =
-      '499981361521-gv5po2uicg5pvj6qi7o2k1o0rbtuovu0.apps.googleusercontent.com';
+  static const String _firebaseApiKey = 'AIzaSyBkGqAD_U1zbqAEuKOPGmoN7nnVmR172FA';
+  static const String _googleClientId = '499981361521-gv5po2uicg5pvj6qi7o2k1o0rbtuovu0.apps.googleusercontent.com';
 
   /// 3b. Đăng nhập Google chính thức:
   /// - Trên Android / iOS: Dùng GoogleSignIn native SDK lấy idToken thật.
@@ -189,16 +168,11 @@ class AuthService {
   }
 
   /// Trao đổi Google Token sang Firebase ID Token chính thức thông qua Google Identity Toolkit API
-  Future<String> _exchangeGoogleTokenWithFirebase({
-    String? idToken,
-    String? accessToken,
-    String? sessionId,
-  }) async {
+  Future<String> _exchangeGoogleTokenWithFirebase({String? idToken, String? accessToken, String? sessionId}) async {
     final dio = Dio();
     final body = <String, dynamic>{
       'requestUri': 'http://localhost',
-      'postBody':
-          'id_token=${idToken ?? ''}&access_token=${accessToken ?? ''}&providerId=google.com',
+      'postBody': 'id_token=${idToken ?? ''}&access_token=${accessToken ?? ''}&providerId=google.com',
       'returnSecureToken': true,
       'returnIdpCredential': true,
     };
@@ -212,8 +186,7 @@ class AuthService {
       options: Options(headers: {'Content-Type': 'application/json'}),
     );
 
-    if (response.data is Map<String, dynamic> &&
-        response.data['idToken'] != null) {
+    if (response.data is Map<String, dynamic> && response.data['idToken'] != null) {
       return response.data['idToken'] as String;
     }
     throw Exception('Không nhận được Firebase ID Token hợp lệ từ Google.');
@@ -261,12 +234,10 @@ class AuthService {
     final idToken = params['id_token'];
     final accessToken = params['access_token'];
 
-    if ((idToken != null && idToken.isNotEmpty) ||
-        (accessToken != null && accessToken.isNotEmpty)) {
+    if ((idToken != null && idToken.isNotEmpty) || (accessToken != null && accessToken.isNotEmpty)) {
       return {
         if (idToken != null && idToken.isNotEmpty) 'id_token': idToken,
-        if (accessToken != null && accessToken.isNotEmpty)
-          'access_token': accessToken,
+        if (accessToken != null && accessToken.isNotEmpty) 'access_token': accessToken,
       };
     }
     return null;
@@ -302,19 +273,14 @@ class AuthService {
   /// Mở thẳng URL Google OAuth 2.0 (accounts.google.com), không qua bất kỳ trang localhost nào.
   Future<AuthResponseModel?> _signInWithGoogleWindows() async {
     final nonce = DateTime.now().millisecondsSinceEpoch.toString();
-    final googleAuthUrl = Uri.https(
-      'accounts.google.com',
-      '/o/oauth2/v2/auth',
-      {
-        'client_id': _googleClientId,
-        'redirect_uri':
-            'https://panel-forge-f84db.firebaseapp.com/__/auth/handler',
-        'response_type': 'id_token token',
-        'scope': 'openid email profile',
-        'nonce': nonce,
-        'prompt': 'select_account',
-      },
-    ).toString();
+    final googleAuthUrl = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
+      'client_id': _googleClientId,
+      'redirect_uri': 'https://panel-forge-f84db.firebaseapp.com/__/auth/handler',
+      'response_type': 'id_token token',
+      'scope': 'openid email profile',
+      'nonce': nonce,
+      'prompt': 'select_account',
+    }).toString();
 
     // Windows Desktop: mở Google OAuth trong cửa sổ WebView2 (google_webview_auth_io.dart).
     final tokens = await captureGoogleTokensViaWebview(googleAuthUrl, _extractTokensFromUrlOrHash);
@@ -363,10 +329,7 @@ class AuthService {
   /// Luồng Email-First: email đã có tài khoản chưa.
   /// POST /api/auth/check-email → { exists }
   Future<bool> checkEmail(String email) async {
-    final response = await _client.post(
-      '/api/auth/check-email',
-      data: {'email': email.trim().toLowerCase()},
-    );
+    final response = await _client.post('/api/auth/check-email', data: {'email': email.trim().toLowerCase()});
     final data = response.data;
     return data is Map && data['exists'] == true;
   }
@@ -385,8 +348,7 @@ class AuthService {
         'email': email.trim().toLowerCase(),
         'password': password,
         'fullName': fullName.trim(),
-        if (phoneNumber != null && phoneNumber.trim().isNotEmpty)
-          'phoneNumber': phoneNumber.trim(),
+        if (phoneNumber != null && phoneNumber.trim().isNotEmpty) 'phoneNumber': phoneNumber.trim(),
       },
     );
 
@@ -395,25 +357,16 @@ class AuthService {
 
   /// 7. Kích hoạt tài khoản qua mã PIN email
   /// POST /api/auth/verify-email
-  Future<AuthResponseModel> verifyEmail({
-    required String email,
-    required String token,
-  }) async {
+  Future<AuthResponseModel> verifyEmail({required String email, required String token}) async {
     final response = await _client.post(
       '/api/auth/verify-email',
-      data: {
-        'email': email.trim().toLowerCase(),
-        'token': token.trim(),
-      },
+      data: {'email': email.trim().toLowerCase(), 'token': token.trim()},
     );
 
     final authResponse = AuthResponseModel.fromJson(response.data);
     if (authResponse.user != null) {
       await PreferencesService.saveAuthUser(authResponse.user!.toJson());
-      final newState = AuthState(
-        role: MobileAuthRole.reader,
-        user: authResponse.user,
-      );
+      final newState = AuthState(role: MobileAuthRole.reader, user: authResponse.user);
       onAuthStateChanged?.call(newState);
       try {
         await syncMobileSession();
@@ -428,10 +381,7 @@ class AuthService {
   /// 8. Gửi lại mã kích hoạt email
   /// POST /api/auth/resend-verification
   Future<String> resendVerification({required String email}) async {
-    final response = await _client.post(
-      '/api/auth/resend-verification',
-      data: {'email': email.trim().toLowerCase()},
-    );
+    final response = await _client.post('/api/auth/resend-verification', data: {'email': email.trim().toLowerCase()});
 
     if (response.data is Map<String, dynamic> && response.data['message'] != null) {
       return response.data['message'].toString();
@@ -442,10 +392,7 @@ class AuthService {
   /// 9. Quên mật khẩu - yêu cầu gửi OTP đặt lại mật khẩu
   /// POST /api/auth/forgot-password
   Future<String> forgotPassword({required String email}) async {
-    final response = await _client.post(
-      '/api/auth/forgot-password',
-      data: {'email': email.trim().toLowerCase()},
-    );
+    final response = await _client.post('/api/auth/forgot-password', data: {'email': email.trim().toLowerCase()});
 
     if (response.data is Map<String, dynamic> && response.data['message'] != null) {
       return response.data['message'].toString();
@@ -455,18 +402,10 @@ class AuthService {
 
   /// 10. Đặt lại mật khẩu với OTP
   /// POST /api/auth/reset-password
-  Future<String> resetPassword({
-    required String email,
-    required String token,
-    required String newPassword,
-  }) async {
+  Future<String> resetPassword({required String email, required String token, required String newPassword}) async {
     final response = await _client.post(
       '/api/auth/reset-password',
-      data: {
-        'email': email.trim().toLowerCase(),
-        'token': token.trim(),
-        'newPassword': newPassword,
-      },
+      data: {'email': email.trim().toLowerCase(), 'token': token.trim(), 'newPassword': newPassword},
     );
 
     if (response.data is Map<String, dynamic> && response.data['message'] != null) {
@@ -500,13 +439,7 @@ class AuthService {
   /// 11e. Xác nhận bật 2FA bằng mã TOTP 6 chữ số trong phiên đã đăng nhập.
   /// POST /api/auth/verify-2fa (không có email, rememberDevice: false; không cấp lại token).
   Future<AuthResponseModel> confirmTwoFactorSetup(String code) async {
-    final response = await _client.post(
-      '/api/auth/verify-2fa',
-      data: {
-        'code': code.trim(),
-        'rememberDevice': false,
-      },
-    );
+    final response = await _client.post('/api/auth/verify-2fa', data: {'code': code.trim(), 'rememberDevice': false});
     if (response.data is Map<String, dynamic>) {
       return AuthResponseModel.fromJson(response.data as Map<String, dynamic>);
     }
@@ -518,10 +451,7 @@ class AuthService {
   Future<String> disableTwoFactor(String code, String currentPassword) async {
     final response = await _client.post(
       '/api/auth/disable-2fa',
-      data: {
-        'code': code.trim(),
-        'currentPassword': currentPassword,
-      },
+      data: {'code': code.trim(), 'currentPassword': currentPassword},
     );
     await PreferencesService.setRememberDeviceToken(null);
 
@@ -557,11 +487,7 @@ class AuthService {
   }) async {
     final response = await _client.post(
       '/api/auth/change-password',
-      data: {
-        'currentPassword': currentPassword,
-        'newPassword': newPassword,
-        'emailOtp': emailOtp.trim(),
-      },
+      data: {'currentPassword': currentPassword, 'newPassword': newPassword, 'emailOtp': emailOtp.trim()},
     );
 
     if (response.data is Map<String, dynamic> && response.data['message'] != null) {
@@ -662,12 +588,7 @@ class AuthService {
         await PreferencesService.setRestrictionNotice(null);
       }
 
-      final newState = AuthState(
-        role: role,
-        user: user,
-        landingContext: landing,
-        restrictionNotice: notice,
-      );
+      final newState = AuthState(role: role, user: user, landingContext: landing, restrictionNotice: notice);
 
       onAuthStateChanged?.call(newState);
       return newState;
@@ -754,4 +675,3 @@ class AuthService {
     }
   }
 }
-

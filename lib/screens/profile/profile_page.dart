@@ -486,5 +486,7 @@ class _EmptyTab extends StatelessWidget {
   const _EmptyTab({required this.icon, required this.message});
 
   @override
-  Widget build(BuildContext context) => ListView(children: [ForgeEmptyState(icon: icon, message: message)]);
+  Widget build(BuildContext context) => ListView(
+    children: [ForgeEmptyState(icon: icon, message: message)],
+  );
 }

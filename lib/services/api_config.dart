@@ -70,14 +70,10 @@ class ApiConfig {
     if (relativeOrAbsoluteUrl == null || relativeOrAbsoluteUrl.isEmpty) {
       return '';
     }
-    if (relativeOrAbsoluteUrl.startsWith('http://') ||
-        relativeOrAbsoluteUrl.startsWith('https://')) {
+    if (relativeOrAbsoluteUrl.startsWith('http://') || relativeOrAbsoluteUrl.startsWith('https://')) {
       return relativeOrAbsoluteUrl;
     }
-    final cleanPath = relativeOrAbsoluteUrl.startsWith('/')
-        ? relativeOrAbsoluteUrl
-        : '/$relativeOrAbsoluteUrl';
+    final cleanPath = relativeOrAbsoluteUrl.startsWith('/') ? relativeOrAbsoluteUrl : '/$relativeOrAbsoluteUrl';
     return '$baseUrl$cleanPath';
   }
 }
-
