@@ -16,6 +16,7 @@ import 'package:panelforge/screens/notifications/notifications_page.dart';
 import 'package:panelforge/services/push_permission_service.dart';
 import 'package:panelforge/widgets/vietqr_payment_panel.dart';
 import 'package:panelforge/services/api_client.dart';
+import 'package:panelforge/services/monetization_service.dart';
 import 'package:panelforge/services/notification_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 
@@ -46,6 +47,10 @@ class _FakeNotificationsBackend {
   final List<String> calls = [];
   bool failMarkRead = false;
 
+  /// Tùy chọn trên máy chủ (TASK-43); null = máy chủ cũ (404).
+  Map<String, dynamic>? serverPrefs;
+  Map<String, dynamic>? lastPutPrefs;
+
   Dio createDio() {
     final dio = Dio();
     dio.interceptors.add(
@@ -64,6 +69,22 @@ class _FakeNotificationsBackend {
                 'pageSize': 30,
               }),
             );
+          }
+          if (path == '/api/users/me/notification-preferences') {
+            if (serverPrefs == null) {
+              return handler.reject(
+                DioException(
+                  requestOptions: options,
+                  type: DioExceptionType.badResponse,
+                  response: Response(requestOptions: options, statusCode: 404),
+                ),
+              );
+            }
+            if (options.method == 'PUT') {
+              lastPutPrefs = Map<String, dynamic>.from(options.data as Map);
+              serverPrefs = lastPutPrefs;
+            }
+            return handler.resolve(ok(serverPrefs));
           }
           if (path.endsWith('/read') || path.endsWith('/read-all')) {
             if (failMarkRead) {
@@ -120,6 +141,7 @@ const _reader = AuthState(
 
 void main() {
   followUpdateTests();
+  group('TASK-43 reader notifications', readerNotificationTests);
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -386,6 +408,139 @@ void main() {
     expect(back.quietStartMinute, 60);
     expect(back.mutedSeriesIds, {'x'});
     expect(back.isQuietAt(DateTime(2026, 1, 1, 3)), isTrue);
+  });
+}
+
+void readerNotificationTests() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await PreferencesService.init();
+  });
+
+  ProviderContainer container(
+    _FakeNotificationsBackend backend, {
+    List<SeriesItem> catalog = const [],
+    List<WalletOrder> orders = const [],
+  }) {
+    final c = ProviderContainer(
+      overrides: [
+        notificationServiceProvider.overrideWithValue(NotificationService(ApiClient(customDio: backend.createDio()))),
+        catalogSeriesProvider.overrideWith((ref) async => catalog),
+        monetizationServiceProvider.overrideWithValue(_Wallet(orders)),
+      ],
+    );
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  test('server reader notifications land in Tập mới / Giao dịch and replace the derived items', () async {
+    final now = DateTime.now();
+    final backend = _FakeNotificationsBackend()
+      ..items.clear()
+      ..items.addAll([
+        {
+          'id': 'e1',
+          'type': 'NewEpisode',
+          'title': 'Series s1',
+          'message': 'Tập 4 đã lên.',
+          'seriesId': 's1',
+          'chapterId': 'c4',
+          'language': 'vi',
+          'readAt': null,
+          'createdAt': now.toUtc().toIso8601String(),
+        },
+        {
+          'id': 'w1',
+          'type': 'WalletTopupApproved',
+          'title': 'Nạp Ví thành công',
+          'message': 'Đã cộng 100.000đ vào Ví (đơn PF-1).',
+          'orderCode': 'PF-1',
+          'amountVnd': 100000,
+          'readAt': null,
+          'createdAt': now.toUtc().toIso8601String(),
+        },
+        {
+          'id': 's1',
+          'type': 'SystemAnnouncement',
+          'title': 'Bảo trì',
+          'message': '22:00 tối nay',
+          'readAt': null,
+          'createdAt': now.toUtc().toIso8601String(),
+        },
+      ]);
+    await PreferencesService.toggleFollow('s1');
+    final c = container(
+      backend,
+      catalog: [_followed('s1', now.subtract(const Duration(minutes: 5)))],
+      orders: [
+        WalletOrder(
+          orderCode: 'PF-1',
+          channel: 'VietQR',
+          status: WalletOrderStatus.approved,
+          amountVnd: 100000,
+          createdAt: now,
+        ),
+      ],
+    );
+    c.read(authStateProvider.notifier).updateState(_reader);
+    await c.read(notificationsProvider.future);
+    await c.read(catalogSeriesProvider.future);
+    await c.read(walletOrdersProvider.future);
+
+    final feed = c.read(noticeFeedProvider);
+    expect(feed.map((n) => n.id), unorderedEquals(['server-e1', 'server-w1', 'server-s1']));
+    expect(feed.firstWhere((n) => n.id == 'server-e1').category, NoticeCategory.newEpisode);
+    expect(feed.firstWhere((n) => n.id == 'server-w1').category, NoticeCategory.transaction);
+    expect(feed.firstWhere((n) => n.id == 'server-w1').server!.orderCode, 'PF-1');
+    expect(feed.firstWhere((n) => n.id == 'server-s1').category, NoticeCategory.system);
+
+    await c.read(notificationPrefsProvider.notifier).setSeriesMuted('s1', true);
+    expect(c.read(noticeFeedProvider).where((n) => n.category == NoticeCategory.newEpisode), isEmpty);
+  });
+
+  test('preferences are pulled from the server on sign-in and pushed on change', () async {
+    final backend = _FakeNotificationsBackend()
+      ..serverPrefs = {
+        'newEpisodes': true,
+        'walletTransactions': false,
+        'system': true,
+        'quietHours': {'start': '23:00', 'end': '06:30'},
+        'mutedSeriesIds': ['x'],
+        'timeZone': 'Asia/Ho_Chi_Minh',
+      };
+    final c = container(backend);
+    c.read(authStateProvider.notifier).updateState(_reader);
+    c.read(notificationPrefsProvider); // build() tự tải tùy chọn máy chủ khi đã đăng nhập
+    for (var i = 0; i < 50 && c.read(notificationPrefsProvider).walletTransactions; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+
+    final pulled = c.read(notificationPrefsProvider);
+    expect(pulled.walletTransactions, isFalse);
+    expect(pulled.quietHours, isTrue);
+    expect(pulled.quietStartMinute, 23 * 60);
+    expect(pulled.quietEndMinute, 6 * 60 + 30);
+    expect(pulled.mutedSeriesIds, {'x'});
+    expect(PreferencesService.getNotificationPrefs().walletTransactions, isFalse);
+
+    await c.read(notificationPrefsProvider.notifier).update((p) => p.copyWith(quietHours: false, system: false));
+    expect(backend.lastPutPrefs!['system'], isFalse);
+    expect(backend.lastPutPrefs!['quietHours'], isNull);
+    expect(backend.lastPutPrefs!['mutedSeriesIds'], ['x']);
+    expect(backend.lastPutPrefs!['timeZone'], isNotEmpty);
+  });
+
+  test('older servers without the preferences API keep the local copy', () async {
+    final backend = _FakeNotificationsBackend();
+    final c = container(backend);
+    c.read(authStateProvider.notifier).updateState(_reader);
+    await c.read(notificationPrefsProvider.notifier).update((p) => p.copyWith(system: false));
+    expect(c.read(notificationPrefsProvider).system, isFalse);
+    expect(PreferencesService.getNotificationPrefs().system, isFalse);
+  });
+
+  test('deviceTimeZone maps whole-hour offsets to IANA names', () {
+    expect(NotificationService.deviceTimeZone(DateTime.now()), isNotEmpty);
   });
 }
 

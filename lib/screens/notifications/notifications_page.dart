@@ -43,6 +43,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         await openReaderGuarded(context, ref, server.seriesId!, server.chapterId!);
       } else if (server.seriesId != null) {
         context.push('/series/${server.seriesId}');
+      } else if (server.orderCode != null) {
+        context.push('/wallet/history');
       }
     }
   }

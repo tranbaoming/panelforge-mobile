@@ -83,7 +83,7 @@ class NotificationsNotifier extends AsyncNotifier<NotificationPage> {
 }
 
 /// Bộ truyện đang theo dõi có chương phát hành sau lần cuối độc giả xem (tính tại máy từ catalog thật).
-/// Backend chưa gửi thông báo cho độc giả nên app tự so `latestPublishedAt` với mốc đã xem.
+/// Dự phòng cho máy chủ cũ / chương trước TASK-43: app tự so `latestPublishedAt` với mốc đã xem; máy chủ mới gửi Tập mới.
 final followUpdatesProvider = NotifierProvider<FollowUpdatesNotifier, List<SeriesItem>>(FollowUpdatesNotifier.new);
 
 class FollowUpdatesNotifier extends Notifier<List<SeriesItem>> {
@@ -128,18 +128,40 @@ class FollowUpdatesNotifier extends Notifier<List<SeriesItem>> {
 /// Tổng số trên chuông và tab Thông báo: mục chưa đọc của feed M12 (theo tùy chọn M18).
 final bellBadgeCountProvider = Provider<int>((ref) => ref.watch(noticeFeedProvider).where((n) => n.unread).length);
 
-/// Tùy chọn thông báo M18 (lưu trên máy, TASK-43 sẽ đưa lên máy chủ).
+/// Tùy chọn thông báo M18: lưu trên máy, đồng bộ với máy chủ khi đăng nhập (TASK-43; máy chủ thắng khi tải về).
 final notificationPrefsProvider = NotifierProvider<NotificationPrefsNotifier, NotificationPrefs>(
   NotificationPrefsNotifier.new,
 );
 
 class NotificationPrefsNotifier extends Notifier<NotificationPrefs> {
+  NotificationService get _service => ref.read(notificationServiceProvider);
+
   @override
-  NotificationPrefs build() => PreferencesService.getNotificationPrefs();
+  NotificationPrefs build() {
+    final signedIn = ref.watch(authStateProvider.select((a) => a.isAuthenticated));
+    if (signedIn) Future.microtask(pull);
+    return PreferencesService.getNotificationPrefs();
+  }
+
+  /// Tải tùy chọn từ máy chủ và gộp vào bản trên máy. Lỗi mạng / máy chủ cũ thì giữ bản trên máy.
+  Future<void> pull() async {
+    try {
+      final server = await _service.getPreferences();
+      if (server == null || !ref.mounted) return;
+      state = state.mergeServer(server);
+      await PreferencesService.setNotificationPrefs(state);
+    } catch (_) {}
+  }
 
   Future<void> update(NotificationPrefs Function(NotificationPrefs) change) async {
     state = change(state);
     await PreferencesService.setNotificationPrefs(state);
+    if (!ref.read(authStateProvider).isAuthenticated) return;
+    try {
+      await _service.putPreferences(state.toServerJson(timeZone: NotificationService.deviceTimeZone()));
+    } catch (_) {
+      // Mất mạng: giữ trên máy, lần đổi sau sẽ gửi lại toàn bộ.
+    }
   }
 
   Future<void> setSeriesMuted(String seriesId, bool muted) => update(
@@ -172,6 +194,13 @@ enum NoticeCategory {
   const NoticeCategory(this.label);
   final String label;
 }
+
+/// Nhóm M12 của thông báo máy chủ: Tập mới / Giao dịch Ví của độc giả (TASK-43), còn lại là Hệ thống.
+NoticeCategory noticeCategoryOf(AppNotification n) => n.isNewEpisode
+    ? NoticeCategory.newEpisode
+    : n.isWallet
+    ? NoticeCategory.transaction
+    : NoticeCategory.system;
 
 /// Một mục ở M12, gộp từ: bộ đang theo dõi có tập mới, đơn nạp Ví, thông báo máy chủ.
 class ReaderNotice {
@@ -222,6 +251,16 @@ final noticeFeedProvider = Provider<List<ReaderNotice>>((ref) {
   final signedIn = ref.watch(authStateProvider.select((a) => a.isAuthenticated));
   final since = DateTime.now().subtract(noticeWindow);
   final items = <ReaderNotice>[];
+  final server = ref.watch(notificationsProvider).asData?.value.items ?? const <AppNotification>[];
+  // Máy chủ mới đã gửi Tập mới / Giao dịch (TASK-43): bỏ mục tự tính trùng bộ truyện / mã đơn.
+  final serverEpisodeSeries = {
+    for (final n in server)
+      if (n.isNewEpisode && n.seriesId != null) n.seriesId!,
+  };
+  final serverOrderCodes = {
+    for (final n in server)
+      if (n.isWallet && n.orderCode != null) n.orderCode!,
+  };
 
   if (prefs.newEpisodes) {
     final unreadIds = {for (final s in ref.watch(followUpdatesProvider)) s.id};
@@ -229,6 +268,7 @@ final noticeFeedProvider = Provider<List<ReaderNotice>>((ref) {
     for (final s in ref.watch(catalogSeriesProvider).asData?.value ?? const <SeriesItem>[]) {
       final latest = s.latestPublishedAt;
       if (!follows.contains(s.id) || !prefs.allowsSeries(s.id) || latest == null || latest.isBefore(since)) continue;
+      if (serverEpisodeSeries.contains(s.id)) continue;
       items.add(
         ReaderNotice(
           id: 'ep-${s.id}',
@@ -246,7 +286,7 @@ final noticeFeedProvider = Provider<List<ReaderNotice>>((ref) {
     final seen = ref.watch(walletNoticeSeenProvider);
     for (final o in ref.watch(walletOrdersProvider).asData?.value ?? const <WalletOrder>[]) {
       final at = (o.confirmedAt ?? o.createdAt).toLocal();
-      if (at.isBefore(since)) continue;
+      if (at.isBefore(since) || serverOrderCodes.contains(o.orderCode)) continue;
       items.add(
         ReaderNotice(
           id: 'wallet-${ReaderNotice.walletKey(o)}',
@@ -260,12 +300,18 @@ final noticeFeedProvider = Provider<List<ReaderNotice>>((ref) {
     }
   }
 
-  if (prefs.system) {
-    for (final n in ref.watch(notificationsProvider).asData?.value.items ?? const <AppNotification>[]) {
+  for (final n in server) {
+    final category = noticeCategoryOf(n);
+    final allowed = switch (category) {
+      NoticeCategory.newEpisode => n.seriesId == null ? prefs.newEpisodes : prefs.allowsSeries(n.seriesId!),
+      NoticeCategory.transaction => signedIn && prefs.walletTransactions,
+      NoticeCategory.system => prefs.system,
+    };
+    if (allowed) {
       items.add(
         ReaderNotice(
           id: 'server-${n.id}',
-          category: NoticeCategory.system,
+          category: category,
           message: n.message.trim().isEmpty ? n.title : '${n.title} — ${n.message}',
           at: n.createdAt,
           unread: !n.isRead,

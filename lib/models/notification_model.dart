@@ -9,6 +9,13 @@ class AppNotification {
   final DateTime? readAt;
   final DateTime createdAt;
 
+  /// Thông báo Ví của độc giả: mã đơn và số tiền (TASK-43).
+  final String? orderCode;
+  final int? amountVnd;
+
+  /// Thông báo Tập mới: ngôn ngữ ấn bản đã lên.
+  final String? language;
+
   const AppNotification({
     required this.id,
     required this.type,
@@ -18,7 +25,17 @@ class AppNotification {
     this.seriesId,
     this.readAt,
     required this.createdAt,
+    this.orderCode,
+    this.amountVnd,
+    this.language,
   });
+
+  /// Loại thông báo cho độc giả mà máy chủ gửi (TASK-43).
+  static const newEpisodeType = 'NewEpisode';
+  static const walletTypes = {'WalletTopupApproved', 'WalletTopupRejected', 'WalletTopupExpired', 'WalletRefunded'};
+
+  bool get isNewEpisode => type == newEpisodeType;
+  bool get isWallet => walletTypes.contains(type);
 
   bool get isRead => readAt != null;
 
@@ -31,6 +48,9 @@ class AppNotification {
     seriesId: seriesId,
     readAt: readAt ?? at,
     createdAt: createdAt,
+    orderCode: orderCode,
+    amountVnd: amountVnd,
+    language: language,
   );
 
   factory AppNotification.fromJson(Map<String, dynamic> json) => AppNotification(
@@ -43,6 +63,9 @@ class AppNotification {
     seriesId: json['seriesId']?.toString(),
     readAt: DateTime.tryParse(json['readAt']?.toString() ?? '')?.toLocal(),
     createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '')?.toLocal() ?? DateTime.now(),
+    orderCode: json['orderCode']?.toString(),
+    amountVnd: (json['amountVnd'] as num?)?.toInt(),
+    language: json['language']?.toString(),
   );
 }
 
@@ -66,7 +89,8 @@ class NotificationPage {
   );
 }
 
-/// Tùy chọn thông báo của độc giả (M18). Lưu trên máy cho tới khi máy chủ có API tùy chọn (TASK-43).
+/// Tùy chọn thông báo của độc giả (M18). Lưu trên máy và đồng bộ `GET/PUT /api/users/me/notification-preferences`
+/// (TASK-43); "Nhắc lịch ra tập" chỉ có trên máy.
 class NotificationPrefs {
   /// Tập mới của truyện đang theo dõi ("Nhắc tôi" ở M17 = theo dõi).
   final bool newEpisodes;
@@ -134,6 +158,43 @@ class NotificationPrefs {
     'quietEndMinute': quietEndMinute,
     'mutedSeriesIds': mutedSeriesIds.toList(),
   };
+
+  /// Thân `PUT /api/users/me/notification-preferences`. Giờ yên lặng tắt → null.
+  Map<String, dynamic> toServerJson({required String timeZone}) => {
+    'newEpisodes': newEpisodes,
+    'walletTransactions': walletTransactions,
+    'system': system,
+    'quietHours': quietHours ? {'start': _hhmm(quietStartMinute), 'end': _hhmm(quietEndMinute)} : null,
+    'mutedSeriesIds': mutedSeriesIds.toList(),
+    'timeZone': timeZone,
+  };
+
+  /// Gộp tùy chọn máy chủ vào bản trên máy: máy chủ thắng, giữ phần chỉ có trên máy (nhắc lịch, giờ yên lặng đã chọn).
+  NotificationPrefs mergeServer(Map<String, dynamic> json) {
+    final quiet = json['quietHours'];
+    final start = quiet is Map ? _minute(quiet['start']) : null;
+    final end = quiet is Map ? _minute(quiet['end']) : null;
+    final muted = json['mutedSeriesIds'];
+    return copyWith(
+      newEpisodes: json['newEpisodes'] as bool?,
+      walletTransactions: json['walletTransactions'] as bool?,
+      system: json['system'] as bool?,
+      quietHours: start != null && end != null,
+      quietStartMinute: start,
+      quietEndMinute: end,
+      mutedSeriesIds: muted is List ? {for (final id in muted) id.toString()} : null,
+    );
+  }
+
+  static String _hhmm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+
+  static int? _minute(Object? hhmm) {
+    final parts = hhmm?.toString().split(':');
+    if (parts == null || parts.length != 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    return h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59 ? null : h * 60 + m;
+  }
 
   factory NotificationPrefs.fromJson(Map<String, dynamic> json) {
     const d = NotificationPrefs();
