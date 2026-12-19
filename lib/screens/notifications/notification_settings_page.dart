@@ -161,7 +161,7 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
             ),
           const SizedBox(height: PfSpace.lg),
           Text(
-            'Thông báo đẩy sẽ gửi tới máy khi máy chủ hỗ trợ. Hiện tại các tùy chọn này áp dụng cho tab Thông báo và số trên biểu tượng chuông.',
+            'Tùy chọn được lưu theo tài khoản và áp dụng cho tab Thông báo, số trên biểu tượng chuông. Thông báo đẩy sẽ gửi tới máy khi ứng dụng hỗ trợ.',
             style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
           ),
         ],
