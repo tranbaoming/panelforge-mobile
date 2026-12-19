@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/design/pf_ui.dart';
+import 'package:panelforge/models/api_dtos.dart';
+import 'package:panelforge/models/comic_model.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/explore/schedule_page.dart';
 import 'package:panelforge/services/api_client.dart';
@@ -70,6 +72,61 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await PreferencesService.init();
+  });
+
+  test('catalog DTO reads TASK-41 rating and release schedule', () {
+    final dto = PublicSeriesDto.fromJson({
+      ..._series('s9', 'Có lịch', DateTime(2026, 12, 14, 9)),
+      'ratingAverage': 4.33,
+      'ratingCount': 3,
+      'releaseSchedule': {
+        'days': [3, 5, 9],
+        'time': '22:00',
+        'timeZone': 'Asia/Ho_Chi_Minh',
+        'text': 'Thứ 4, Thứ 6 22h',
+      },
+    });
+    expect(dto.ratingAverage, 4.33);
+    expect(dto.ratingCount, 3);
+    expect(dto.releaseSchedule!.days, [3, 5]);
+    // 22:00 giờ Việt Nam = 15:00 UTC, bất kể múi giờ của máy chạy test.
+    expect(dto.releaseSchedule!.timeOn(DateTime(2026, 12, 16))!.toUtc(), DateTime.utc(2026, 12, 16, 15));
+
+    final old = PublicSeriesDto.fromJson(_series('s8', 'Server cũ', DateTime(2026, 12, 14, 9)));
+    expect(old.ratingCount, 0);
+    expect(old.releaseSchedule, isNull);
+  });
+
+  test('slotsOn joins the publisher schedule with actual releases', () {
+    SeriesItem item(Map<String, dynamic> json) => SeriesItem.fromPublicDto(PublicSeriesDto.fromJson(json));
+    final scheduled = item({
+      ..._series('sched', 'Hẹn thứ Tư', DateTime(2026, 12, 14, 9)),
+      'releaseSchedule': {
+        'days': [3],
+        'time': '22:00',
+      },
+    });
+    final noTime = item({
+      ..._series('notime', 'Không giờ', DateTime(2026, 12, 1)),
+      'releaseSchedule': {
+        'days': [3],
+      },
+    });
+    final released = item(_series('rel', 'Đã ra', DateTime(2026, 12, 16, 12)));
+    final otherDay = item({
+      ..._series('mon', 'Hẹn thứ Hai', DateTime(2026, 12, 1)),
+      'releaseSchedule': {
+        'days': [1],
+        'time': '08:00',
+      },
+    });
+
+    final slots = slotsOn([noTime, scheduled, released, otherDay], DateTime(2026, 12, 16));
+    expect(slots.map((x) => x.series.id), ['rel', 'sched', 'notime']);
+    expect(slots[0].released, isTrue);
+    expect(slots[1].released, isFalse);
+    expect(slots[1].time!.toUtc(), DateTime.utc(2026, 12, 16, 15));
+    expect(slots[2].time, isNull);
   });
 
   test('lastDateOfWeekday walks back within the last 7 days', () {

@@ -161,7 +161,13 @@ class _GenresRankingPageState extends ConsumerState<GenresRankingPage> {
                     ? const PfTag.up()
                     : null,
                 meta: [if (s.author.isNotEmpty) s.author, if (s.genres.isNotEmpty) s.genres.first].join(' · '),
-                detail: _ViewsLine('${PfFormat.compact(s.views)} lượt xem · ${s.totalChapters} tập'),
+                detail: s.ratingCount > 0
+                    ? PfRatingText(
+                        rating: s.ratingAverage,
+                        suffix: '${PfFormat.compact(s.views)} lượt xem · ${s.totalChapters} tập',
+                        color: context.pf.onSurfaceSecondary,
+                      )
+                    : _ViewsLine('${PfFormat.compact(s.views)} lượt xem · ${s.totalChapters} tập'),
                 onTap: () => context.push('/series/${s.id}'),
               ),
           ],

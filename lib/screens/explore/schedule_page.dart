@@ -14,20 +14,45 @@ DateTime lastDateOfWeekday(DateTime now, int weekday) {
   return today.subtract(Duration(days: (now.weekday - weekday) % 7));
 }
 
-/// Bộ truyện có tập mới nhất phát hành trong ngày [day] (giờ máy), sớm trước.
-List<SeriesItem> releasedOn(List<SeriesItem> all, DateTime day) {
-  final list = all.where((s) {
-    final p = s.latestPublishedAt?.toLocal();
-    return p != null && p.year == day.year && p.month == day.month && p.day == day.day;
-  }).toList();
-  list.sort((a, b) => a.latestPublishedAt!.compareTo(b.latestPublishedAt!));
-  return list;
+bool _sameDate(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Một bộ truyện trên lịch của một ngày.
+class ScheduleSlot {
+  const ScheduleSlot(this.series, {this.time, required this.released});
+
+  final SeriesItem series;
+
+  /// Giờ máy: giờ phát hành thật nếu [released], không thì giờ hẹn; null = lịch hẹn không ghi giờ.
+  final DateTime? time;
+
+  /// Tập mới nhất đã phát hành đúng ngày này.
+  final bool released;
+}
+
+/// Lịch ngày [day] (giờ máy): bộ có lịch hẹn rơi vào thứ đó (TASK-41) và bộ có tập mới nhất phát hành đúng ngày đó
+/// (kể cả bộ chưa đặt lịch). Sắp theo giờ, bộ không ghi giờ xếp cuối.
+List<ScheduleSlot> slotsOn(List<SeriesItem> all, DateTime day) {
+  final slots = <ScheduleSlot>[];
+  for (final s in all) {
+    final published = s.latestPublishedAt?.toLocal();
+    if (published != null && _sameDate(published, day)) {
+      slots.add(ScheduleSlot(s, time: published, released: true));
+      continue;
+    }
+    final schedule = s.releaseSchedule;
+    if (schedule != null && schedule.days.contains(day.weekday)) {
+      slots.add(ScheduleSlot(s, time: schedule.timeOn(day), released: false));
+    }
+  }
+  int minutes(ScheduleSlot x) => x.time == null ? 24 * 60 : x.time!.hour * 60 + x.time!.minute;
+  slots.sort((a, b) => minutes(a).compareTo(minutes(b)));
+  return slots;
 }
 
 /// M17 — Lịch ra tập (`/schedule`).
 ///
-/// Backend chưa công khai lịch hẹn giờ của nhà phát hành (TASK-41), nên timeline dựng từ giờ phát hành thật của tập
-/// mới nhất trong 7 ngày qua. "Nhắc tôi" = theo dõi bộ truyện (nhận thông báo Tập mới).
+/// Lịch hẹn của nhà phát hành (thứ + giờ, TASK-41) cộng giờ phát hành thật của tập mới nhất trong 7 ngày qua
+/// (bộ chưa đặt lịch vẫn hiện vào đúng ngày đã ra tập). "Nhắc tôi" = theo dõi bộ truyện (nhận thông báo Tập mới).
 class SchedulePage extends ConsumerStatefulWidget {
   const SchedulePage({super.key, this.now});
 
@@ -56,7 +81,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
           selected: _weekday,
           hasReleases: {
             for (var d = 1; d <= 7; d++)
-              if (all != null && releasedOn(all, lastDateOfWeekday(_now, d)).isNotEmpty) d,
+              if (all != null && slotsOn(all, lastDateOfWeekday(_now, d)).isNotEmpty) d,
           },
           onSelected: (d) => setState(() => _weekday = d),
         ),
@@ -82,7 +107,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
             ..._timeline(context, async, all),
             const SizedBox(height: PfSpace.lg),
             Text(
-              'Giờ phát hành thật của tập mới nhất trong 7 ngày qua.',
+              'Theo lịch hẹn của nhà phát hành; bộ chưa đặt lịch hiện giờ phát hành thật trong 7 ngày qua.',
               textAlign: TextAlign.center,
               style: PfText.labelSm.copyWith(color: c.onSurfaceMeta),
             ),
@@ -102,7 +127,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     }
     final day = lastDateOfWeekday(_now, _weekday);
     final follows = PreferencesService.getFollows();
-    final items = releasedOn(all, day).where((s) => !_followingOnly || follows.contains(s.id)).toList();
+    final items = slotsOn(all, day).where((x) => !_followingOnly || follows.contains(x.series.id)).toList();
     if (items.isEmpty) {
       return [
         PfMessageCard(
@@ -114,44 +139,55 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
       ];
     }
     final sections = CatalogSections(all, now: _now);
-    final byHour = <int, List<SeriesItem>>{};
-    for (final s in items) {
-      byHour.putIfAbsent(s.latestPublishedAt!.toLocal().hour, () => []).add(s);
+    // Nhóm theo giờ + trạng thái: "20:00 · Đã phát hành", "21:00 · Sắp ra", "Trong ngày · Theo lịch".
+    final groups = <String, List<ScheduleSlot>>{};
+    for (final x in items) {
+      final hour = x.time == null ? 'Trong ngày' : '${x.time!.hour.toString().padLeft(2, '0')}:00';
+      final status = x.released
+          ? 'Đã phát hành'
+          : x.time != null && x.time!.isAfter(_now)
+          ? 'Sắp ra'
+          : 'Theo lịch';
+      groups.putIfAbsent('$hour · $status', () => []).add(x);
     }
     final c = context.pf;
     return [
-      for (final e in byHour.entries) ...[
+      for (final e in groups.entries) ...[
         Padding(
           padding: const EdgeInsets.only(left: PfSpace.xs, bottom: PfSpace.sm),
           child: Text(
-            '${e.key.toString().padLeft(2, '0')}:00 · Đã phát hành',
+            e.key,
             style: PfText.labelMd.copyWith(color: c.onSurfaceSecondary, fontFeatures: PfText.tabular),
           ),
         ),
         PfDividedCard(
           children: [
-            for (final s in e.value)
+            for (final x in e.value)
               PfSeriesRow(
-                key: ValueKey('schedule-${s.id}'),
-                title: s.title,
-                imageUrl: s.coverUrl,
+                key: ValueKey('schedule-${x.series.id}'),
+                title: x.series.title,
+                imageUrl: x.series.coverUrl,
                 coverWidth: 56,
                 coverHeight: 72,
-                tag: sections.isNew(s) ? const PfTag.newTag() : const PfTag.up(),
+                tag: !x.released
+                    ? null
+                    : sections.isNew(x.series)
+                    ? const PfTag.newTag()
+                    : const PfTag.up(),
                 meta: [
-                  PfFormat.episode(s.totalChapters),
-                  PfFormat.time(s.latestPublishedAt!.toLocal()),
-                  if (s.genres.isNotEmpty) s.genres.first,
+                  PfFormat.episode(x.series.totalChapters),
+                  if (x.time != null) PfFormat.time(x.time!),
+                  if (x.series.genres.isNotEmpty) x.series.genres.first,
                 ].join(' · '),
                 trailing: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    PfLinkButton(label: 'Đọc ngay ›', onPressed: () => context.push('/series/${s.id}')),
-                    _ReminderButton(seriesId: s.id, following: follows.contains(s.id)),
+                    PfLinkButton(label: 'Đọc ngay ›', onPressed: () => context.push('/series/${x.series.id}')),
+                    _ReminderButton(seriesId: x.series.id, following: follows.contains(x.series.id)),
                   ],
                 ),
-                onTap: () => context.push('/series/${s.id}'),
+                onTap: () => context.push('/series/${x.series.id}'),
               ),
           ],
         ),

@@ -186,10 +186,16 @@ class _SearchPageState extends State<SearchPage> {
               imageUrl: s.coverUrl,
               tag: _tagFor(sections, s),
               meta: [if (s.author.isNotEmpty) s.author, if (s.genres.isNotEmpty) s.genres.first].join(' · '),
-              detail: Text(
-                '${PfFormat.compact(s.views)} lượt xem · ${s.totalChapters} tập',
-                style: PfText.labelMd.copyWith(color: c.onSurfaceSecondary, fontFeatures: PfText.tabular),
-              ),
+              detail: s.ratingCount > 0
+                  ? PfRatingText(
+                      rating: s.ratingAverage,
+                      suffix: '${PfFormat.compact(s.views)} lượt xem · ${s.totalChapters} tập',
+                      color: c.onSurfaceSecondary,
+                    )
+                  : Text(
+                      '${PfFormat.compact(s.views)} lượt xem · ${s.totalChapters} tập',
+                      style: PfText.labelMd.copyWith(color: c.onSurfaceSecondary, fontFeatures: PfText.tabular),
+                    ),
               onTap: () => _open(s),
             ),
         ],

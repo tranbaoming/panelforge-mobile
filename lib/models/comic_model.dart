@@ -326,6 +326,13 @@ class SeriesItem {
   final bool isCompleted;
   final DateTime? createdAt;
 
+  /// Sao trung bình / số lượt đánh giá (TASK-41); ratingCount 0 = chưa có đánh giá.
+  final double ratingAverage;
+  final int ratingCount;
+
+  /// Lịch ra tập nhà phát hành đặt; null = chưa đặt (lịch dựa vào giờ phát hành thật).
+  final ReleaseScheduleDto? releaseSchedule;
+
   const SeriesItem({
     required this.id,
     required this.title,
@@ -355,6 +362,9 @@ class SeriesItem {
     this.coverUrl,
     this.isCompleted = false,
     this.createdAt,
+    this.ratingAverage = 0,
+    this.ratingCount = 0,
+    this.releaseSchedule,
   });
 
   factory SeriesItem.fromPublicDto(PublicSeriesDto dto) {
@@ -402,6 +412,9 @@ class SeriesItem {
       coverUrl: dto.fullCoverUrl,
       isCompleted: dto.isCompleted,
       createdAt: dto.createdAt,
+      ratingAverage: dto.ratingAverage,
+      ratingCount: dto.ratingCount,
+      releaseSchedule: dto.releaseSchedule,
     );
   }
 
@@ -446,6 +459,9 @@ class SeriesItem {
       coverUrl: dto.fullCoverUrl,
       isCompleted: dto.isCompleted,
       createdAt: dto.createdAt,
+      ratingAverage: dto.ratingAverage,
+      ratingCount: dto.ratingCount,
+      releaseSchedule: dto.releaseSchedule,
     );
   }
 
@@ -488,6 +504,9 @@ class SeriesItem {
       coverUrl: coverUrl,
       isCompleted: isCompleted,
       createdAt: createdAt,
+      ratingAverage: ratingAverage,
+      ratingCount: ratingCount,
+      releaseSchedule: releaseSchedule,
     );
   }
 }

@@ -12,6 +12,7 @@ import '../../providers/catalog_providers.dart';
 import '../../providers/library_sync_provider.dart';
 import '../../providers/notification_providers.dart';
 import '../../services/preferences_service.dart';
+import 'schedule_page.dart';
 
 /// M1 — Trang chủ "Truyện": hero charcoal (truyện nổi bật tuần), thẻ "Đọc tiếp" chồng lên hero,
 /// thẻ tab Mới cập nhật / Dành cho bạn / Xếp hạng, thẻ Thể loại, Phổ biến hôm nay và Lịch ra tập.
@@ -637,19 +638,22 @@ class _PopularTodayCard extends StatelessWidget {
               titleMaxLines: 1,
               bottomShade: false,
               onTap: () => onOpenSeries(s),
-              subtitleWidget: Row(
-                children: [
-                  Icon(Icons.visibility_outlined, size: 15, color: c.onSurfaceMeta),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      PfFormat.compact(views),
-                      maxLines: 1,
-                      style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+              // Có đánh giá thì hiện sao như mockup; chưa ai chấm thì hiện lượt đọc.
+              subtitleWidget: s.ratingCount > 0
+                  ? PfRatingText(rating: s.ratingAverage)
+                  : Row(
+                      children: [
+                        Icon(Icons.visibility_outlined, size: 15, color: c.onSurfaceMeta),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            PfFormat.compact(views),
+                            maxLines: 1,
+                            style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             );
           },
         ),
@@ -658,8 +662,7 @@ class _PopularTodayCard extends StatelessWidget {
   }
 }
 
-/// Lịch ra tập theo thứ: các bộ có tập phát hành vào thứ đó trong 7 ngày qua, kèm giờ phát hành thật.
-/// (Lịch hẹn của nhà phát hành chưa có trong API catalog — TASK-41.)
+/// Lịch ra tập theo thứ: lịch hẹn của nhà phát hành + bộ có tập phát hành vào thứ đó trong 7 ngày qua ([slotsOn]).
 class _ScheduleCard extends StatelessWidget {
   const _ScheduleCard({
     required this.sections,
@@ -677,16 +680,7 @@ class _ScheduleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final weekAgo = now.subtract(const Duration(days: 7));
-    final list =
-        sections.all.where((s) {
-          final p = s.latestPublishedAt?.toLocal();
-          return p != null && p.isAfter(weekAgo) && p.weekday == weekday;
-        }).toList()..sort((a, b) {
-          final ta = a.latestPublishedAt!.toLocal();
-          final tb = b.latestPublishedAt!.toLocal();
-          return (ta.hour * 60 + ta.minute).compareTo(tb.hour * 60 + tb.minute);
-        });
+    final list = slotsOn(sections.all, lastDateOfWeekday(now, weekday));
     const days = [
       DateTime.monday,
       DateTime.tuesday,
@@ -733,17 +727,17 @@ class _ScheduleCard extends StatelessWidget {
               columns: 4,
               columnSpacing: PfSpace.sm,
               children: [
-                for (final s in list.take(4))
+                for (final x in list.take(4))
                   PfCoverTile(
-                    title: s.title,
-                    imageUrl: s.coverUrl,
+                    title: x.series.title,
+                    imageUrl: x.series.coverUrl,
                     bottomShade: false,
                     subtitleMaxLines: 2,
                     subtitle: [
-                      if (s.totalChapters > 0) PfFormat.episode(s.totalChapters),
-                      PfFormat.time(s.latestPublishedAt!.toLocal()),
+                      if (x.series.totalChapters > 0) PfFormat.episode(x.series.totalChapters),
+                      if (x.time != null) PfFormat.time(x.time!),
                     ].join(' · '),
-                    onTap: () => onOpenSeries(s),
+                    onTap: () => onOpenSeries(x.series),
                   ),
               ],
             ),
