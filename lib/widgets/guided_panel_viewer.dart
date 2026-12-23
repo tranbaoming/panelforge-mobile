@@ -245,8 +245,8 @@ class _GuidedPanelViewerState extends State<GuidedPanelViewer>
                           widget.currentPanelIndex >= 0
                               ? 'Khung ${widget.currentPanelIndex + 1} / ${widget.panels.length}'
                               : 'Toàn cảnh trang',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                           ),

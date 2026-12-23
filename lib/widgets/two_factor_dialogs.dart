@@ -161,7 +161,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
                 Expanded(
                   child: Text(
                     'Cài đặt 2FA Authenticator',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: ForgeColors.text,
@@ -183,7 +183,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
               Text(
                 'Đang khởi tạo mã bảo mật 2FA...',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.muted),
+                style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.muted),
               ),
               const SizedBox(height: 28),
             ] else if (_loadError != null) ...[
@@ -211,7 +211,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
             ] else if (_setup != null) ...[
               Text(
                 'Bước 1: Quét mã QR bằng Google Authenticator, Authy hoặc ứng dụng TOTP tương thích.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft, height: 1.4),
+                style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.textSoft, height: 1.4),
               ),
               const SizedBox(height: 14),
               if (_setup!.authenticatorUri.isNotEmpty)
@@ -234,7 +234,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
               const SizedBox(height: 14),
               Text(
                 'Hoặc nhập khóa thủ công:',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: ForgeColors.muted),
+                style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: ForgeColors.muted),
               ),
               const SizedBox(height: 6),
               Container(
@@ -261,7 +261,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
                       ),
                       label: Text(
                         _copied ? 'Đã chép' : 'Sao chép',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: _copied ? ForgeColors.green : ForgeColors.accent,
@@ -284,14 +284,14 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
                   icon: const Icon(Icons.open_in_new_rounded, size: 17),
                   label: Text(
                     'Mở ứng dụng Authenticator trên máy này',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600),
+                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
               const SizedBox(height: 18),
               Text(
                 'Bước 2: Nhập mã 6 chữ số từ ứng dụng Authenticator để kích hoạt.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft, height: 1.4),
+                style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.textSoft, height: 1.4),
               ),
               const SizedBox(height: 10),
               if (_submitError != null) ...[
@@ -347,7 +347,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
                       )
                     : Text(
                         'Xác nhận & Bật 2FA',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 14.5, fontWeight: FontWeight.w700),
+                        style: GoogleFonts.inter(fontSize: 14.5, fontWeight: FontWeight.w700),
                       ),
               ),
             ],
@@ -440,7 +440,7 @@ class _DisableTwoFactorDialogState extends ConsumerState<_DisableTwoFactorDialog
           Expanded(
             child: Text(
               'Tắt xác thực 2 bước (2FA)',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.inter(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
                 color: ForgeColors.text,
@@ -456,7 +456,7 @@ class _DisableTwoFactorDialogState extends ConsumerState<_DisableTwoFactorDialog
           children: [
             Text(
               'Nhập mã 6 chữ số từ ứng dụng Authenticator và mật khẩu hiện tại để tắt 2FA. Tài khoản đăng nhập Google không có mật khẩu có thể để trống ô mật khẩu.',
-              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.muted, height: 1.45),
+              style: GoogleFonts.inter(fontSize: 12.5, color: ForgeColors.muted, height: 1.45),
             ),
             const SizedBox(height: 14),
             if (_error != null) ...[
@@ -487,7 +487,7 @@ class _DisableTwoFactorDialogState extends ConsumerState<_DisableTwoFactorDialog
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submit(),
-              style: GoogleFonts.plusJakartaSans(fontSize: 13.5, color: ForgeColors.text),
+              style: GoogleFonts.inter(fontSize: 13.5, color: ForgeColors.text),
               decoration: InputDecoration(
                 hintText: 'Mật khẩu hiện tại',
                 isDense: true,
@@ -548,7 +548,7 @@ class _ErrorBanner extends StatelessWidget {
       ),
       child: Text(
         message,
-        style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.danger, height: 1.35),
+        style: GoogleFonts.inter(fontSize: 12.5, color: ForgeColors.danger, height: 1.35),
       ),
     );
   }

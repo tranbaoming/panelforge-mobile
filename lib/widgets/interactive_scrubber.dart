@@ -72,7 +72,7 @@ class InteractiveScrubber extends StatelessWidget {
                   children: [
                     Text(
                       'Trang ',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: textColor.withValues(alpha: 0.8),
@@ -80,7 +80,7 @@ class InteractiveScrubber extends StatelessWidget {
                     ),
                     Text(
                       '$currentPage',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: primaryColor,
@@ -88,7 +88,7 @@ class InteractiveScrubber extends StatelessWidget {
                     ),
                     Text(
                       ' / $totalPages',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: textColor.withValues(alpha: 0.6),

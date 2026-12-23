@@ -85,7 +85,7 @@ class _WalletHistoryListState extends State<WalletHistoryList> {
         selectedColor: AppColors.primary,
         backgroundColor: AppColors.darkCard,
         side: BorderSide(color: selected ? AppColors.primary : AppColors.darkBorder),
-        labelStyle: GoogleFonts.plusJakartaSans(
+        labelStyle: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w700,
           color: selected ? Colors.white : AppColors.darkTextSecondary,
@@ -101,7 +101,7 @@ class _WalletHistoryListState extends State<WalletHistoryList> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.darkTextSecondary)),
+        Text(label, style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary)),
         Text(
           formatVnd(amount),
           style: ForgeText.tabular(fontSize: 14, fontWeight: FontWeight.w800, color: color),
@@ -146,12 +146,12 @@ class _TxRow extends StatelessWidget {
                     tx.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${formatTxTime(tx.createdAt)} • Sau GD: ${formatVnd(tx.balanceAfter)}',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.darkTextSecondary),
+                    style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary),
                   ),
                 ],
               ),
@@ -191,7 +191,7 @@ Future<void> showTransactionReceipt(BuildContext context, WalletTransactionDto t
           children: [
             SizedBox(
               width: 120,
-              child: Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary)),
+              child: Text(label, style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary)),
             ),
             Expanded(
               child: Text(
@@ -212,7 +212,7 @@ Future<void> showTransactionReceipt(BuildContext context, WalletTransactionDto t
             children: [
               Text(
                 'Biên lai giao dịch',
-                style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
               ),
               const SizedBox(height: 4),
               Text(
@@ -281,7 +281,7 @@ Future<void> showTransactionDisputeDialog(BuildContext context, String orderCode
         ),
         title: Text(
           'Báo lỗi giao dịch',
-          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: Colors.white),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -289,7 +289,7 @@ Future<void> showTransactionDisputeDialog(BuildContext context, String orderCode
           children: [
             Text(
               'Mã đơn: $orderCode',
-              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.primary, fontWeight: FontWeight.w700),
+              style: GoogleFonts.inter(fontSize: 12.5, color: AppColors.primary, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
             TextField(

@@ -151,7 +151,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
             const SizedBox(height: 8),
             Text(
             'Không thể tải ảnh trang truyện',
-              style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12),
+              style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
             ),
           ],
         ),
@@ -238,7 +238,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
                         child: Center(
                           child: Text(
                             'Trang ${page.pageNumber} chưa có ảnh',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.inter(
                               color: textColor.withValues(alpha: 0.6),
                             ),
                           ),

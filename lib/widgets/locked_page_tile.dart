@@ -73,13 +73,13 @@ class LockedPageTile extends StatelessWidget {
                   Text(
                     'Trang ${page.pageNumber} • Hết phần xem trước',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white),
+                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Mở khóa ấn bản này để đọc toàn bộ trang',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: Colors.white70),
+                    style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
                   ),
                   const SizedBox(height: 14),
                   ElevatedButton.icon(
@@ -88,7 +88,7 @@ class LockedPageTile extends StatelessWidget {
                     icon: const Icon(Icons.lock_open_rounded, size: 18),
                     label: Text(
                       'Mở khóa chương',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(fontSize: 13.5, fontWeight: FontWeight.w700),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,

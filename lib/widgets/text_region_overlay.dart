@@ -81,8 +81,8 @@ class TextRegionOverlay extends StatelessWidget {
         child: Center(
           child: Text(
             text,
-            style: GoogleFonts.newsreader(
-              fontSize: 11,
+            style: GoogleFonts.inter(
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               fontStyle: FontStyle.italic,
               color: Colors.black87,
@@ -115,8 +115,8 @@ class TextRegionOverlay extends StatelessWidget {
         child: Center(
           child: Text(
             text,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 10,
+            style: GoogleFonts.inter(
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: Colors.black87,
               height: 1.2,
@@ -141,7 +141,7 @@ class TextRegionOverlay extends StatelessWidget {
         child: Center(
           child: Text(
             text,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w900,
               color: Colors.white,
@@ -175,8 +175,8 @@ class TextRegionOverlay extends StatelessWidget {
       child: Center(
         child: Text(
           text,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 11,
+          style: GoogleFonts.inter(
+            fontSize: 12,
             fontWeight: FontWeight.w700,
             color: Colors.black87,
             height: 1.25,

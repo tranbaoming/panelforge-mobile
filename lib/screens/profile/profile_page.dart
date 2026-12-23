@@ -56,7 +56,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           titleSpacing: 16,
           title: Text(
             'Cá nhân',
-            style: GoogleFonts.plusJakartaSans(fontSize: 26, fontWeight: FontWeight.w700, color: ForgeColors.text),
+            style: GoogleFonts.inter(fontSize: 26, fontWeight: FontWeight.w700, color: ForgeColors.text),
           ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
@@ -129,7 +129,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   dividerColor: Colors.transparent,
                   labelColor: ForgeColors.text,
                   unselectedLabelColor: ForgeColors.muted,
-                  labelStyle: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800),
+                  labelStyle: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w800),
                   tabs: const [
                     Tab(text: 'Lịch sử'),
                     Tab(text: 'Yêu thích'),
@@ -169,12 +169,12 @@ class _CreateAccountCard extends StatelessWidget {
         children: [
           Text(
             'Tạo tài khoản',
-            style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: ForgeColors.text),
+            style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w800, color: ForgeColors.text),
           ),
           const SizedBox(height: 6),
           Text(
             'Tài khoản giúp bạn đọc trọn chương, nạp Ví và giữ các ấn bản đã mua khi đổi máy hay cài lại ứng dụng.',
-            style: GoogleFonts.plusJakartaSans(fontSize: 14.5, color: ForgeColors.textSoft, height: 1.45),
+            style: GoogleFonts.inter(fontSize: 14.5, color: ForgeColors.textSoft, height: 1.45),
           ),
           const SizedBox(height: 16),
           Center(
@@ -185,7 +185,7 @@ class _CreateAccountCard extends StatelessWidget {
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-                textStyle: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800),
+                textStyle: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800),
               ),
               child: const Text('Đăng nhập / Đăng ký'),
             ),
@@ -227,7 +227,7 @@ class _AccountCard extends StatelessWidget {
                     ? null
                     : Text(
                         name.isEmpty ? 'R' : name.characters.first.toUpperCase(),
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontWeight: FontWeight.w800,
                           color: ForgeColors.text,
                           fontSize: 20,
@@ -243,7 +243,7 @@ class _AccountCard extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: ForgeColors.text,
@@ -253,7 +253,7 @@ class _AccountCard extends StatelessWidget {
                       user.email,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.muted),
+                      style: GoogleFonts.inter(fontSize: 12.5, color: ForgeColors.muted),
                     ),
                   ],
                 ),
@@ -323,7 +323,7 @@ class _ListChip extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: ForgeColors.text,
@@ -331,7 +331,7 @@ class _ListChip extends StatelessWidget {
                     ),
                     Text(
                       count,
-                      style: ForgeText.tabular(fontSize: 11.5, fontWeight: FontWeight.w500, color: ForgeColors.muted),
+                      style: ForgeText.tabular(fontSize: 12, fontWeight: FontWeight.w500, color: ForgeColors.muted),
                     ),
                   ],
                 ),
@@ -458,14 +458,14 @@ class _SeriesListRow extends StatelessWidget {
                     series.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: ForgeColors.text,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(line, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.muted)),
+                  Text(line, style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.muted)),
                   if (date != null) ...[
                     const SizedBox(height: 6),
                     Text(date!, style: ForgeText.tabular(fontSize: 13.5, color: ForgeColors.textSoft)),

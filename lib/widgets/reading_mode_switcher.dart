@@ -233,7 +233,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
               const SizedBox(height: 12),
               Text(
                 'Chương truyện này chưa có trang nào.',
-                style: GoogleFonts.plusJakartaSans(color: Colors.white70),
+                style: GoogleFonts.inter(color: Colors.white70),
               ),
             ],
           ),
@@ -390,8 +390,8 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
                     '${widget.chapter.title.toUpperCase()} • ${page.title.toUpperCase()}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: textColor.withValues(alpha: 0.5),
                       letterSpacing: 1.2,
@@ -407,8 +407,8 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
                     ),
                     child: Text(
                       'RTL MANGA',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 9,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primary,
                       ),
@@ -505,7 +505,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
                                   ),
                                   child: Text(
                                     panel.dialogue,
-                                    style: GoogleFonts.newsreader(
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: Colors.black87,
@@ -521,7 +521,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
                                   angle: -0.12,
                                   child: Text(
                                     panel.soundEffect,
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w900,
                                       color: AppColors.primary,
@@ -603,7 +603,7 @@ class ReadingModeSwitcherState extends State<ReadingModeSwitcher> {
             const SizedBox(height: 8),
             Text(
               'Không thể tải ảnh trang truyện',
-              style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12),
+              style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
             ),
           ],
         ),

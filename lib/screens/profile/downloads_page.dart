@@ -49,7 +49,7 @@ class DownloadsPage extends ConsumerWidget {
         surfaceTintColor: Colors.transparent,
         title: Text(
           'Truyện đã tải',
-          style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: ForgeColors.text),
+          style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: ForgeColors.text),
         ),
         actions: [
           if (ids.isNotEmpty)
@@ -57,7 +57,7 @@ class DownloadsPage extends ConsumerWidget {
               onPressed: () => _confirmDeleteAll(context, ref, ids.length),
               child: Text(
                 'Xoá hết',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.danger),
+                style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: ForgeColors.danger),
               ),
             ),
         ],
@@ -82,7 +82,7 @@ class DownloadsPage extends ConsumerWidget {
                       Expanded(
                         child: Text(
                           '${ids.length} chương',
-                          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.text),
+                          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: ForgeColors.text),
                         ),
                       ),
                       Text(
@@ -153,14 +153,14 @@ class _DownloadTile extends ConsumerWidget {
         title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.text),
+        style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: ForgeColors.text),
       ),
       subtitle: Text(
         [
           if (bytes != null) CbzPackageService.formatBytes(bytes!),
           if (info != null) 'Tải ${timeAgo(info!.downloadedAt)}',
         ].join(' • '),
-        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
+        style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
       ),
       trailing: IconButton(
         tooltip: 'Xoá chương đã tải',

@@ -72,10 +72,10 @@ class _SeriesRatingBarState extends ConsumerState<SeriesRatingBar> {
           const SizedBox(width: 4),
           Text(
             _count > 0 ? _average.toStringAsFixed(1) : '—',
-            style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: ForgeColors.text),
+            style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w800, color: ForgeColors.text),
           ),
           const SizedBox(width: 4),
-          Text('($_count đánh giá)', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.textSoft)),
+          Text('($_count đánh giá)', style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.textSoft)),
           const Spacer(),
           Semantics(
             label: 'Đánh giá của bạn',

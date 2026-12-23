@@ -158,12 +158,12 @@ class _SearchPageState extends State<SearchPage> {
         focusNode: _focusNode,
         textInputAction: TextInputAction.search,
         cursorColor: ForgeColors.accent,
-        style: GoogleFonts.plusJakartaSans(fontSize: 16, color: ForgeColors.text),
+        style: GoogleFonts.inter(fontSize: 16, color: ForgeColors.text),
         onChanged: (v) => setState(() => _query = v),
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           hintText: 'Tìm theo tên truyện, tác giả...',
-          hintStyle: GoogleFonts.plusJakartaSans(fontSize: 16, color: ForgeColors.muted),
+          hintStyle: GoogleFonts.inter(fontSize: 16, color: ForgeColors.muted),
           filled: true,
           fillColor: ForgeColors.surface,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -234,7 +234,7 @@ class _SearchPageState extends State<SearchPage> {
                 _genre = null;
                 _status = SeriesStatusFilter.all;
               }),
-              child: Text('Bỏ lọc', style: GoogleFonts.plusJakartaSans(color: ForgeColors.accent)),
+              child: Text('Bỏ lọc', style: GoogleFonts.inter(color: ForgeColors.accent)),
             ),
           ],
         ],
@@ -253,7 +253,7 @@ class _SearchPageState extends State<SearchPage> {
               Expanded(
                 child: Text(
                   'Tìm gần đây',
-                  style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.textSoft),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: ForgeColors.textSoft),
                 ),
               ),
               TextButton(
@@ -261,7 +261,7 @@ class _SearchPageState extends State<SearchPage> {
                   await PreferencesService.clearRecentSearches();
                   if (mounted) setState(() => _recent = const []);
                 },
-                child: Text('Xoá lịch sử', style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted)),
+                child: Text('Xoá lịch sử', style: GoogleFonts.inter(color: ForgeColors.muted)),
               ),
             ],
           ),
@@ -273,7 +273,7 @@ class _SearchPageState extends State<SearchPage> {
                 InputChip(
                   key: ValueKey('recent-$q'),
                   label: Text(q),
-                  labelStyle: GoogleFonts.plusJakartaSans(color: ForgeColors.text),
+                  labelStyle: GoogleFonts.inter(color: ForgeColors.text),
                   backgroundColor: ForgeColors.surface,
                   side: BorderSide(color: ForgeColors.divider),
                   onPressed: () => _useRecent(q),
@@ -328,7 +328,7 @@ class _SearchPageState extends State<SearchPage> {
                   : _sort == SearchSort.alphabetical
                   ? 'Truyện (A–Z)'
                   : 'Truyện • ${_sort.label}',
-              style: GoogleFonts.plusJakartaSans(fontSize: 21, fontWeight: FontWeight.w800, color: ForgeColors.text),
+              style: GoogleFonts.inter(fontSize: 21, fontWeight: FontWeight.w800, color: ForgeColors.text),
             ),
           ),
         ),
@@ -338,7 +338,7 @@ class _SearchPageState extends State<SearchPage> {
             child: Center(
               child: Text(
                 narrowed ? 'Không tìm thấy bộ truyện nào phù hợp' : 'Chưa có bộ truyện nào được phát hành.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.muted),
+                style: GoogleFonts.inter(fontSize: 14, color: ForgeColors.muted),
               ),
             ),
           )
@@ -422,7 +422,7 @@ class _SeriesRow extends StatelessWidget {
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: ForgeColors.text,
@@ -539,7 +539,7 @@ class _MenuChip<T> extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: color),
+              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: color),
             ),
             Icon(Icons.arrow_drop_down_rounded, size: 18, color: color),
           ],

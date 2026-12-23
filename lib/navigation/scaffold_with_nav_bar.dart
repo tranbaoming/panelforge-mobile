@@ -98,7 +98,7 @@ class _OfflineBanner extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Bạn đang ngoại tuyến',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: Colors.white,
@@ -115,7 +115,7 @@ class _OfflineBanner extends StatelessWidget {
                 onPressed: () => context.push('/downloads'),
                 child: Text(
                   'Truyện đã tải',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -145,7 +145,7 @@ class _NavItem extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: AnimatedDefaultTextStyle(
             duration: ForgeMotion.short,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: active ? FontWeight.w800 : FontWeight.w600,
               color: color,

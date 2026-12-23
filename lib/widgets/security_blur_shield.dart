@@ -58,7 +58,7 @@ class SecurityBlurShield extends StatelessWidget {
               Text(
                 title ?? '🔒 NỘI DUNG BẢN QUYỀN ĐANG ĐƯỢC BẢO VỆ',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
@@ -72,7 +72,7 @@ class SecurityBlurShield extends StatelessWidget {
                 message ??
                     'Màn hình tạm thời được che chắn bảo mật khi ứng dụng mất tiêu điểm hoặc khi phát hiện công cụ chụp màn hình theo chính sách bản quyền PanelForge Studio.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   color: AppColors.darkTextSecondary,
                   height: 1.5,

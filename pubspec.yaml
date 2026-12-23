@@ -85,10 +85,8 @@ flutter:
   # GoogleFonts dùng các tệp TTF trong asset bundle, kể cả khi mất mạng.
   assets:
     - assets/catalog/ban-co-trang-den-hero.jpg
-    - assets/fonts/plusjakartasans/
-    - assets/fonts/newsreader/
+    - assets/fonts/inter/
     - assets/fonts/jetbrainsmono/
-    - assets/fonts/bebasneue/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

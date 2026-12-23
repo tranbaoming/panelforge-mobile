@@ -289,7 +289,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             children: [
               Text(
                 'Phím tắt',
-                style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
               ),
               const SizedBox(height: 12),
               for (final (keys, label) in rows)
@@ -308,12 +308,12 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                         child: Text(
                           keys,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: Colors.white70)),
+                        child: Text(label, style: GoogleFonts.inter(fontSize: 13, color: Colors.white70)),
                       ),
                     ],
                   ),
@@ -347,7 +347,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             Expanded(
               child: Text(
                 'Đã khóa màn hình: Chống bấm nhầm & cố định xoay. Nhấn giữ 2s nút khóa góc dưới để mở lại.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white),
               ),
             ),
           ],
@@ -378,7 +378,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
             Expanded(
               child: Text(
                 'Đã mở khóa thao tác màn hình.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white),
               ),
             ),
           ],
@@ -726,7 +726,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                       Expanded(
                         child: Text(
                           consumeResult.message!,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: Colors.white,
@@ -928,7 +928,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 Text(
                   _errorMessage ?? 'Không thể mở chương truyện này.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 14),
+                  style: GoogleFonts.inter(color: Colors.white70, fontSize: 14),
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton.icon(
@@ -1092,7 +1092,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.newsreader(
+                              style: GoogleFonts.inter(
                                 fontSize: 21, fontWeight: FontWeight.w700, color: hudTextColor,
                               ),
                             ),
@@ -1175,7 +1175,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                       const SizedBox(width: 8),
                       Text(
                         '🔒 Đang khóa • Giữ 2s để mở',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
@@ -1239,7 +1239,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
               child: Text(
                 'Hết chương ${currentChapter.numberLabel}',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.newsreader(
+                style: GoogleFonts.inter(
                   color: ink,
                   fontWeight: FontWeight.w700,
                   fontSize: 30,
@@ -1412,7 +1412,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         ),
         title: Text(
           series.title,
-          style: GoogleFonts.newsreader(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+          style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
         ),
         actions: [
           if (_chapterLanguages.length > 1) _editionMenu(),
@@ -1449,14 +1449,14 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                   Text(
                     'Chương Này Đang Bị Khóa',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.newsreader(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
                   ),
                   const SizedBox(height: 8),
 
                   Text(
                     'Chương "${currentChapter.title}" yêu cầu mở khóa để đọc toàn bộ nội dung bản vẽ chất lượng cao và tính năng dịch thuật.',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.5, color: AppColors.darkTextSecondary),
+                    style: GoogleFonts.inter(fontSize: 13, height: 1.5, color: AppColors.darkTextSecondary),
                   ),
                   const SizedBox(height: 24),
 
@@ -1475,7 +1475,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                           children: [
                             Text(
                               'Giá mở khóa chương:',
-                              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary),
+                              style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary),
                             ),
                             Row(
                               children: [
@@ -1483,7 +1483,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                                 const SizedBox(width: 4),
                                 Text(
                                   formatVnd(priceVnd),
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.primary,
@@ -1502,11 +1502,11 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                           children: [
                             Text(
                               'Số dư ví của bạn:',
-                              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary),
+                              style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary),
                             ),
                             Text(
                               balanceVnd == null ? 'Đang tải...' : formatVnd(balanceVnd),
-                              style: GoogleFonts.plusJakartaSans(
+                              style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: balanceVnd == null
@@ -1541,7 +1541,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                       icon: const Icon(Icons.lock_open_rounded, size: 18),
                       label: Text(
                         'Mở Khóa Ngay (${formatVnd(priceVnd)})',
-                        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w800),
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
@@ -1563,7 +1563,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                       icon: const Icon(Icons.add_circle_outline_rounded, size: 18, color: AppColors.primary),
                       label: Text(
                         'Nạp Tiền Vào Ví',
-                        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: Colors.white),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: Colors.white),
                       ),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.darkBorder),
@@ -1582,7 +1582,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                     icon: const Icon(Icons.menu_book_rounded, size: 16, color: AppColors.darkTextSecondary),
                     label: Text(
                       'Chọn chương truyện khác',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary),
+                      style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary),
                     ),
                   ),
                 ],
@@ -1619,8 +1619,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                 children: [
                   Text(
                     'MỤC LỤC BỘ TRUYỆN',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: AppColors.primary,
                       letterSpacing: 1.2,
@@ -1629,7 +1629,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                   const SizedBox(height: 6),
                   Text(
                     series.title,
-                    style: GoogleFonts.newsreader(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
                   ),
                 ],
               ),
@@ -1657,7 +1657,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                       tileColor: isCurrent ? AppColors.primary.withValues(alpha: 0.12) : Colors.transparent,
                       title: Text(
                         ch.title,
-                        style: GoogleFonts.newsreader(
+                        style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
                           color: isCurrent ? AppColors.primary : Colors.white,
@@ -1665,7 +1665,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                       ),
                       subtitle: Text(
                         '${ch.pageCount > 0 ? '${ch.pageCount} trang' : 'Đang cập nhật'} • ${ch.releaseDate}',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.darkTextSecondary),
+                        style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary),
                       ),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1686,8 +1686,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                               ),
                               child: Text(
                                 'FREE',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 10,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.mint,
                                 ),
@@ -1709,8 +1709,8 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
                                   const SizedBox(width: 3),
                                   Text(
                                     formatVnd(ch.priceVnd),
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 10,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.primary,
                                     ),

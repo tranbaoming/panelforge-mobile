@@ -145,7 +145,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           const SizedBox(height: 8),
           for (final (value, label) in options)
             ListTile(
-              title: Text(label, style: GoogleFonts.plusJakartaSans(color: ForgeColors.text)),
+              title: Text(label, style: GoogleFonts.inter(color: ForgeColors.text)),
               trailing: value == current ? const Icon(Icons.check_rounded, color: ForgeColors.accent) : null,
               onTap: () => Navigator.of(ctx).pop(value),
             ),
@@ -192,14 +192,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
                 child: Text(
                   'Nhật ký lỗi',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: ForgeColors.text),
+                  style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: ForgeColors.text),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Text(
                   'Chỉ lưu trên máy này. Sao chép rồi gửi cho bộ phận hỗ trợ khi cần.',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.muted),
+                  style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.muted),
                 ),
               ),
               Flexible(
@@ -209,7 +209,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         child: Text(
                           'Chưa ghi nhận lỗi nào.',
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted),
+                          style: GoogleFonts.inter(color: ForgeColors.muted),
                         ),
                       )
                     : ListView(
@@ -223,7 +223,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 '${_formatTime(e.time)}\n${e.error}',
                                 maxLines: 4,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.textSoft),
+                                style: GoogleFonts.inter(fontSize: 12.5, color: ForgeColors.textSoft),
                               ),
                             ),
                         ],
@@ -278,7 +278,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         children: [
           const SizedBox(height: 8),
           ListTile(
-            title: Text(appLanguageLabel, style: GoogleFonts.plusJakartaSans(color: ForgeColors.text)),
+            title: Text(appLanguageLabel, style: GoogleFonts.inter(color: ForgeColors.text)),
             trailing: const Icon(Icons.check_rounded, color: ForgeColors.accent),
             onTap: () => Navigator.of(ctx).pop(),
           ),
@@ -286,7 +286,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Text(
               'Ứng dụng hiện chỉ có giao diện Tiếng Việt.',
-              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.muted),
+              style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.muted),
             ),
           ),
         ],
@@ -349,9 +349,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       backgroundColor: ForgeColors.surface,
       title: Text(
         title,
-        style: GoogleFonts.plusJakartaSans(color: ForgeColors.text, fontWeight: FontWeight.w800),
+        style: GoogleFonts.inter(color: ForgeColors.text, fontWeight: FontWeight.w800),
       ),
-      content: Text(message, style: GoogleFonts.plusJakartaSans(color: ForgeColors.textSoft, height: 1.45)),
+      content: Text(message, style: GoogleFonts.inter(color: ForgeColors.textSoft, height: 1.45)),
       actions: [
         TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Huỷ')),
         TextButton(
@@ -382,7 +382,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
         title: Text(
           'Cài đặt',
-          style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w700, color: ForgeColors.text),
+          style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w700, color: ForgeColors.text),
         ),
       ),
       body: ListView(
@@ -509,7 +509,7 @@ class _Header extends StatelessWidget {
       width: double.infinity,
       color: ForgeColors.bg,
       padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
-      child: Text(text, style: GoogleFonts.plusJakartaSans(fontSize: 15, color: ForgeColors.muted)),
+      child: Text(text, style: GoogleFonts.inter(fontSize: 15, color: ForgeColors.muted)),
     );
   }
 }
@@ -545,7 +545,7 @@ class _Item extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: danger ? ForgeColors.danger : ForgeColors.text,
@@ -553,7 +553,7 @@ class _Item extends StatelessWidget {
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 3),
-                      Text(subtitle!, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.muted)),
+                      Text(subtitle!, style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.muted)),
                     ],
                   ],
                 ),
@@ -608,7 +608,7 @@ class _TwoFactorSecurityCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Xác Thực 2 Bước (2FA)',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: ForgeColors.text,
@@ -626,8 +626,8 @@ class _TwoFactorSecurityCard extends StatelessWidget {
                 ),
                 child: Text(
                   enabled ? 'ĐÃ BẬT' : 'CHƯA BẬT',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 11,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.4,
                     color: badgeColor,
@@ -639,7 +639,7 @@ class _TwoFactorSecurityCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'Bảo vệ tài khoản bằng mã TOTP RFC 6238 từ ứng dụng Authenticator.',
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.inter(
               fontSize: 13,
               color: ForgeColors.muted,
               height: 1.45,
@@ -659,7 +659,7 @@ class _TwoFactorSecurityCard extends StatelessWidget {
               icon: const Icon(Icons.gpp_maybe_rounded, size: 18),
               label: Text(
                 'Tắt 2FA',
-                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700),
+                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
               ),
             )
           else
@@ -675,7 +675,7 @@ class _TwoFactorSecurityCard extends StatelessWidget {
               icon: const Icon(Icons.qr_code_2_rounded, size: 18),
               label: Text(
                 'Cài đặt 2FA Authenticator',
-                style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700),
+                style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
               ),
             ),
         ],

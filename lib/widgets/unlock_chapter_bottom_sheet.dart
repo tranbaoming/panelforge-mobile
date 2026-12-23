@@ -221,7 +221,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
             Expanded(
               child: Text(
                 message,
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
               ),
             ),
           ],
@@ -343,7 +343,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
               if (widget.series != null)
                 Text(
                   widget.series!.title,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primary,
@@ -353,14 +353,14 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
                 ),
               Text(
                 widget.chapter.title,
-                style: GoogleFonts.newsreader(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 2),
               Text(
                 'Ấn bản ${contentLanguageLabel(widget.language)} • Mở khóa vĩnh viễn ${formatVnd(_priceVnd)}',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.darkTextSecondary),
+                style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary),
               ),
             ],
           ),
@@ -393,7 +393,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
                     Expanded(
                       child: Text(
                         title,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: selected ? AppColors.primary : Colors.white,
@@ -408,7 +408,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(subtitle, style: GoogleFonts.plusJakartaSans(fontSize: 10.5, color: AppColors.darkTextSecondary)),
+                Text(subtitle, style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary)),
               ],
             ),
           ),
@@ -442,11 +442,11 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       children: [
         Text(
           label,
-          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: bold ? Colors.white70 : AppColors.darkTextSecondary),
+          style: GoogleFonts.inter(fontSize: 13, color: bold ? Colors.white70 : AppColors.darkTextSecondary),
         ),
         Text(
           value,
-          style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: color),
+          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: color),
         ),
       ],
     );
@@ -499,7 +499,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       child: Text(
         'Hệ thống tạo mã VietQR ${formatVnd(_priceVnd)} chuyển thẳng vào tài khoản của Studio. '
         'Chương được mở khóa ngay khi Studio xác nhận đã nhận tiền.',
-        style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: Colors.white70, height: 1.4),
+        style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white70, height: 1.4),
       ),
     );
   }
@@ -519,7 +519,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
             const Icon(Icons.error_outline_rounded, color: AppColors.rose, size: 18),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(message, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: Colors.white)),
+              child: Text(message, style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
             ),
           ],
         ),
@@ -544,7 +544,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
             Expanded(
               child: Text(
                 'Số dư Ví không đủ (thiếu ${formatVnd(missingVnd)}). Nạp thêm hoặc chọn chuyển khoản VietQR.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.rose),
+                style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.rose),
               ),
             ),
           ],
@@ -566,7 +566,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       padding: const EdgeInsets.symmetric(vertical: 14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
-    final labelStyle = GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700);
+    final labelStyle = GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700);
     const spinner = SizedBox(
       width: 20,
       height: 20,
@@ -682,7 +682,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
           alignment: Alignment.centerRight,
           child: Text(
             label,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.inter(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: color ?? ForgeColors.text,
@@ -703,7 +703,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
             children: [
               Text(
                 'Số dư hiện tại',
-                style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w600, color: ForgeColors.text),
+                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: ForgeColors.text),
               ),
               const SizedBox(height: 8),
               Row(
@@ -727,7 +727,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Text(
                           'Đang tải...',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: ForgeColors.textSoft,
@@ -738,7 +738,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
                   else
                     Text(
                       formatVnd(balance),
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: ForgeColors.text,
@@ -772,7 +772,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
                         children: [
                           Text(
                             'Chương ${chapter.numberLabel} (${language.toUpperCase()})',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.inter(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
                               color: ForgeColors.text,
@@ -783,7 +783,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
                               subtitle,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(fontSize: 14.5, color: ForgeColors.textSoft),
+                              style: GoogleFonts.inter(fontSize: 14.5, color: ForgeColors.textSoft),
                             ),
                           const SizedBox(height: 8),
                           Row(
@@ -792,7 +792,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
                               const SizedBox(width: 6),
                               Text(
                                 formatVnd(price),
-                                style: GoogleFonts.plusJakartaSans(
+                                style: GoogleFonts.inter(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
                                   color: ForgeColors.text,

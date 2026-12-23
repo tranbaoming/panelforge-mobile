@@ -609,7 +609,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         children: [
           Icon(icon, color: color, size: 18),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: color))),
+          Expanded(child: Text(text, style: GoogleFonts.inter(fontSize: 12.5, color: color))),
         ],
       ),
     );
@@ -675,15 +675,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             onChanged: (_) {
               if (_errorMessage != null) setState(() => _errorMessage = null);
             },
-            style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 16),
+            style: GoogleFonts.inter(color: Colors.white, fontSize: 16),
             decoration: InputDecoration(
               labelText: label,
               hintText: hint,
               floatingLabelBehavior: hint.isEmpty ? FloatingLabelBehavior.auto : FloatingLabelBehavior.always,
-              labelStyle: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 16),
+              labelStyle: GoogleFonts.inter(color: Colors.white70, fontSize: 16),
               floatingLabelStyle:
-                  GoogleFonts.plusJakartaSans(color: focused ? _accent : Colors.white70, fontSize: 15),
-              hintStyle: GoogleFonts.plusJakartaSans(color: Colors.white38, fontSize: 15),
+                  GoogleFonts.inter(color: focused ? _accent : Colors.white70, fontSize: 15),
+              hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 15),
               suffixIcon: onToggleObscure == null
                   ? null
                   : IconButton(
@@ -720,14 +720,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         child: _isLoading
             ? const SizedBox(
                 width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-            : Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800)),
+            : Text(label, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
       ),
     );
   }
 
   Widget _stepText(String text) => Text(
         text,
-        style: GoogleFonts.plusJakartaSans(fontSize: 14, height: 1.5, color: Colors.white.withValues(alpha: 0.85)),
+        style: GoogleFonts.inter(fontSize: 14, height: 1.5, color: Colors.white.withValues(alpha: 0.85)),
       );
 
   /// Email đang dùng + nút đổi email (quay lại bước 1).
@@ -748,12 +748,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             child: Text(
               _emailController.text.trim().toLowerCase(),
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
+              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
             ),
           ),
           TextButton(
             onPressed: _isLoading ? null : () => _goToStep(_LoginViewMode.emailInput),
-            child: Text('Đổi', style: GoogleFonts.plusJakartaSans(color: _accent, fontWeight: FontWeight.w700)),
+            child: Text('Đổi', style: GoogleFonts.inter(color: _accent, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -769,7 +769,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           child: Text.rich(
             TextSpan(
               text: '$prefix ',
-              style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary),
+              style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary),
               children: [
                 TextSpan(text: action, style: const TextStyle(color: _accent, fontWeight: FontWeight.w800)),
               ],
@@ -814,7 +814,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       children: [
         Text(
           'Nhập email của bạn để đăng nhập. Nếu bạn chưa có tài khoản, chúng tôi sẽ tạo một tài khoản mới cho bạn.',
-          style: GoogleFonts.plusJakartaSans(fontSize: 17, height: 1.6, color: Colors.white),
+          style: GoogleFonts.inter(fontSize: 17, height: 1.6, color: Colors.white),
         ),
         const SizedBox(height: 20),
         _field(
@@ -837,7 +837,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text('hoặc',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.darkTextSecondary)),
+                  style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary)),
             ),
             const Expanded(child: Divider(color: AppColors.darkBorder)),
           ],
@@ -854,7 +854,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           onPressed: _isLoading ? null : _handleGoogleSignIn,
           icon: const Icon(Icons.g_mobiledata_rounded, color: Colors.white, size: 22),
           label: Text('Tiếp tục với Google',
-              style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600)),
+              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
         ),
       ],
     );
@@ -867,7 +867,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       children: [
         Text('Chào mừng bạn quay lại.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(fontSize: 18, color: Colors.white)),
+            style: GoogleFonts.inter(fontSize: 18, color: Colors.white)),
         const SizedBox(height: 40),
         // Email đang đăng nhập — chạm để đổi email (về bước 1).
         Tooltip(
@@ -881,7 +881,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   _emailController.text.trim().toLowerCase(),
-                  style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+                  style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
                 ),
               ),
             ),
@@ -912,7 +912,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     _forgotEmailController.text = _emailController.text;
                     _goToStep(_LoginViewMode.forgotPassword);
                   },
-            child: Text('Quên mật khẩu?', style: GoogleFonts.plusJakartaSans(fontSize: 16)),
+            child: Text('Quên mật khẩu?', style: GoogleFonts.inter(fontSize: 16)),
           ),
         ),
       ],
@@ -972,7 +972,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             const SizedBox(width: 8),
             Text(
               'Xác Thực 2 Bước (2FA)',
-              style: GoogleFonts.newsreader(
+              style: GoogleFonts.inter(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
@@ -983,7 +983,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         const SizedBox(height: 4),
         Text(
           'Nhập mã 6 chữ số từ ứng dụng Authenticator của bạn:',
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.inter(
             fontSize: 12,
             color: AppColors.darkTextSecondary,
           ),
@@ -1025,7 +1025,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 onTap: () => setState(() => _rememberDevice = !_rememberDevice),
                 child: Text(
                   'Ghi nhớ thiết bị này trong 30 ngày',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 12,
                     color: Colors.white70,
                   ),
@@ -1077,7 +1077,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             const SizedBox(width: 8),
             Text(
               'Kích Hoạt Tài Khoản',
-              style: GoogleFonts.newsreader(
+              style: GoogleFonts.inter(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
@@ -1088,7 +1088,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         const SizedBox(height: 6),
         Text(
           'Nhập mã PIN xác thực đã gửi về email:',
-          style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.darkTextSecondary),
+          style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary),
         ),
         const SizedBox(height: 14),
 
@@ -1157,7 +1157,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             const SizedBox(width: 8),
             Text(
               'Quên Mật Khẩu',
-              style: GoogleFonts.newsreader(
+              style: GoogleFonts.inter(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
@@ -1168,7 +1168,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         const SizedBox(height: 4),
         Text(
           'Nhập email của bạn để nhận mã OTP đặt lại mật khẩu:',
-          style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.darkTextSecondary),
+          style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary),
         ),
         const SizedBox(height: 14),
 
@@ -1226,7 +1226,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             const SizedBox(width: 8),
             Text(
               'Đặt Lại Mật Khẩu Mới',
-              style: GoogleFonts.newsreader(
+              style: GoogleFonts.inter(
                 fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: Colors.white,
@@ -1237,7 +1237,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         const SizedBox(height: 4),
         Text(
           'Nhập mã OTP từ email và thiết lập mật khẩu mới:',
-          style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.darkTextSecondary),
+          style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary),
         ),
         const SizedBox(height: 14),
 
@@ -1317,7 +1317,7 @@ class _AuthBrand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = GoogleFonts.plusJakartaSans(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 0.5);
+    final style = GoogleFonts.inter(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 0.5);
     return Semantics(
       label: 'PANELFORGE',
       excludeSemantics: true,

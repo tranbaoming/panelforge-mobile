@@ -55,11 +55,11 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
         backgroundColor: ForgeColors.surface,
         title: Text(
           'Đăng xuất thiết bị này?',
-          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.text),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: ForgeColors.text),
         ),
         content: Text(
           'Thiết bị "${session.deviceName}" sẽ bị đăng xuất khỏi tài khoản PanelForge của bạn.',
-          style: GoogleFonts.plusJakartaSans(fontSize: 13.5, color: ForgeColors.muted),
+          style: GoogleFonts.inter(fontSize: 13.5, color: ForgeColors.muted),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
@@ -107,7 +107,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
         surfaceTintColor: Colors.transparent,
         title: Text(
           'Thiết bị đang đăng nhập',
-          style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w700, color: ForgeColors.text),
+          style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: ForgeColors.text),
         ),
         actions: [
           IconButton(
@@ -131,7 +131,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
                         Text(
                           _error!,
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted),
+                          style: GoogleFonts.inter(color: ForgeColors.muted),
                         ),
                         const SizedBox(height: 16),
                         FilledButton(
@@ -163,7 +163,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
                               child: Text(
                                 'Tài khoản cho phép tối đa ${_data?.maxConcurrentSessions ?? 3} thiết bị đăng nhập đồng thời. '
                                 'Khi đăng nhập thêm, thiết bị cũ nhất sẽ tự động đăng xuất.',
-                                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.textSoft),
+                                style: GoogleFonts.inter(fontSize: 12.5, color: ForgeColors.textSoft),
                               ),
                             ),
                           ],
@@ -176,7 +176,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
                           child: Text(
                             'Chưa ghi nhận thiết bị nào đang hoạt động.',
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted),
+                            style: GoogleFonts.inter(color: ForgeColors.muted),
                           ),
                         )
                       else
@@ -201,7 +201,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
                                     child: Text(
                                       session.deviceName,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: GoogleFonts.inter(
                                         fontWeight: FontWeight.w700,
                                         color: ForgeColors.text,
                                       ),
@@ -217,8 +217,8 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
                                       ),
                                       child: Text(
                                         'Thiết bị này',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 11,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
                                           fontWeight: FontWeight.w700,
                                           color: ForgeColors.accent,
                                         ),
@@ -230,7 +230,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
                               subtitle: Text(
                                 'Hoạt động: ${_formatTime(session.lastActiveAt)}'
                                 '${session.ipAddress != null && session.ipAddress!.isNotEmpty ? '\nIP: ${session.ipAddress}' : ''}',
-                                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
+                                style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
                               ),
                               isThreeLine: session.ipAddress != null && session.ipAddress!.isNotEmpty,
                               trailing: session.isCurrent
@@ -245,7 +245,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
                                           onPressed: () => _revoke(session),
                                           child: Text(
                                             'Đăng xuất',
-                                            style: GoogleFonts.plusJakartaSans(
+                                            style: GoogleFonts.inter(
                                               color: AppColors.rose,
                                               fontWeight: FontWeight.w700,
                                             ),

@@ -57,8 +57,8 @@ class AppTheme {
       ),
     ),
     labelTextStyle: WidgetStateProperty.resolveWith(
-      (s) => GoogleFonts.plusJakartaSans(
-        fontSize: 11,
+      (s) => GoogleFonts.inter(
+        fontSize: 12,
         fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600,
         color: s.contains(WidgetState.selected) ? AppColors.primary : AppColors.darkTextSecondary,
       ),
@@ -66,7 +66,7 @@ class AppTheme {
   );
 
   static ThemeData get lightTheme {
-    final textTheme = GoogleFonts.plusJakartaSansTextTheme(ThemeData.light().textTheme);
+    final textTheme = GoogleFonts.interTextTheme(ThemeData.light().textTheme);
 
     return ThemeData(
       useMaterial3: true,
@@ -83,50 +83,50 @@ class AppTheme {
         outline: AppColors.lightBorder,
       ),
       textTheme: textTheme.copyWith(
-        displayLarge: GoogleFonts.newsreader(
+        displayLarge: GoogleFonts.inter(
           fontSize: 32,
           fontWeight: FontWeight.w700,
           color: AppColors.lightTextPrimary,
           letterSpacing: -0.5,
         ),
-        displayMedium: GoogleFonts.newsreader(
+        displayMedium: GoogleFonts.inter(
           fontSize: 26,
           fontWeight: FontWeight.w700,
           color: AppColors.lightTextPrimary,
         ),
-        displaySmall: GoogleFonts.newsreader(
+        displaySmall: GoogleFonts.inter(
           fontSize: 22,
           fontWeight: FontWeight.w600,
           color: AppColors.lightTextPrimary,
         ),
-        headlineMedium: GoogleFonts.newsreader(
+        headlineMedium: GoogleFonts.inter(
           fontSize: 20,
           fontWeight: FontWeight.w600,
           color: AppColors.lightTextPrimary,
         ),
-        titleLarge: GoogleFonts.plusJakartaSans(
+        titleLarge: GoogleFonts.inter(
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: AppColors.lightTextPrimary,
         ),
-        titleMedium: GoogleFonts.plusJakartaSans(
+        titleMedium: GoogleFonts.inter(
           fontSize: 16,
           fontWeight: FontWeight.w600,
           color: AppColors.lightTextPrimary,
         ),
-        bodyLarge: GoogleFonts.plusJakartaSans(
+        bodyLarge: GoogleFonts.inter(
           fontSize: 15,
           fontWeight: FontWeight.w400,
           color: AppColors.lightTextPrimary,
           height: 1.5,
         ),
-        bodyMedium: GoogleFonts.plusJakartaSans(
+        bodyMedium: GoogleFonts.inter(
           fontSize: 13,
           fontWeight: FontWeight.w400,
           color: AppColors.lightTextSecondary,
           height: 1.4,
         ),
-        labelLarge: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.2),
+        labelLarge: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.2),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.lightBg.withValues(alpha: 0.95),
@@ -134,7 +134,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         iconTheme: const IconThemeData(color: AppColors.lightTextPrimary),
-        titleTextStyle: GoogleFonts.newsreader(
+        titleTextStyle: GoogleFonts.inter(
           fontSize: 22,
           fontWeight: FontWeight.w700,
           color: AppColors.lightTextPrimary,
@@ -155,7 +155,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700),
+          textStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -187,7 +187,7 @@ class AppTheme {
   }
 
   static ThemeData get darkTheme {
-    final textTheme = GoogleFonts.plusJakartaSansTextTheme(ThemeData.dark().textTheme);
+    final textTheme = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
 
     return ThemeData(
       useMaterial3: true,
@@ -207,50 +207,50 @@ class AppTheme {
         outline: AppColors.darkBorder,
       ),
       textTheme: textTheme.copyWith(
-        displayLarge: GoogleFonts.newsreader(
+        displayLarge: GoogleFonts.inter(
           fontSize: 32,
           fontWeight: FontWeight.w700,
           color: AppColors.darkTextPrimary,
           letterSpacing: -0.5,
         ),
-        displayMedium: GoogleFonts.newsreader(
+        displayMedium: GoogleFonts.inter(
           fontSize: 26,
           fontWeight: FontWeight.w700,
           color: AppColors.darkTextPrimary,
         ),
-        displaySmall: GoogleFonts.newsreader(
+        displaySmall: GoogleFonts.inter(
           fontSize: 22,
           fontWeight: FontWeight.w600,
           color: AppColors.darkTextPrimary,
         ),
-        headlineMedium: GoogleFonts.newsreader(
+        headlineMedium: GoogleFonts.inter(
           fontSize: 20,
           fontWeight: FontWeight.w600,
           color: AppColors.darkTextPrimary,
         ),
-        titleLarge: GoogleFonts.plusJakartaSans(
+        titleLarge: GoogleFonts.inter(
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: AppColors.darkTextPrimary,
         ),
-        titleMedium: GoogleFonts.plusJakartaSans(
+        titleMedium: GoogleFonts.inter(
           fontSize: 16,
           fontWeight: FontWeight.w600,
           color: AppColors.darkTextPrimary,
         ),
-        bodyLarge: GoogleFonts.plusJakartaSans(
+        bodyLarge: GoogleFonts.inter(
           fontSize: 15,
           fontWeight: FontWeight.w400,
           color: AppColors.darkTextPrimary,
           height: 1.5,
         ),
-        bodyMedium: GoogleFonts.plusJakartaSans(
+        bodyMedium: GoogleFonts.inter(
           fontSize: 13,
           fontWeight: FontWeight.w400,
           color: AppColors.darkTextSecondary,
           height: 1.4,
         ),
-        labelLarge: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.2),
+        labelLarge: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.2),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.darkBg.withValues(alpha: 0.95),
@@ -258,7 +258,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         iconTheme: const IconThemeData(color: AppColors.darkTextPrimary),
-        titleTextStyle: GoogleFonts.newsreader(
+        titleTextStyle: GoogleFonts.inter(
           fontSize: 22,
           fontWeight: FontWeight.w700,
           color: AppColors.darkTextPrimary,
@@ -279,7 +279,7 @@ class AppTheme {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700),
+          textStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -357,7 +357,7 @@ class ForgeText {
 
   /// Plus Jakarta Sans với chữ số canh cột.
   static TextStyle tabular({double fontSize = 14, FontWeight fontWeight = FontWeight.w800, Color? color}) =>
-      GoogleFonts.plusJakartaSans(
+      GoogleFonts.inter(
         fontSize: fontSize,
         fontWeight: fontWeight,
         color: color ?? ForgeColors.text,

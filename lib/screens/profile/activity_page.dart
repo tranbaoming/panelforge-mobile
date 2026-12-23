@@ -48,7 +48,7 @@ class ActivityPage extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       'Thông báo',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: ForgeColors.text,
@@ -60,7 +60,7 @@ class ActivityPage extends ConsumerWidget {
                       onPressed: () => _markAllRead(context, ref),
                       child: Text(
                         'Đánh dấu đã đọc',
-                        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.accent),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w700, color: ForgeColors.accent),
                       ),
                     ),
                 ],
@@ -83,11 +83,11 @@ class ActivityPage extends ConsumerWidget {
                           'Chương mới: ${s.title}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, color: ForgeColors.text),
+                          style: GoogleFonts.inter(fontWeight: FontWeight.w800, color: ForgeColors.text),
                         ),
                         subtitle: Text(
                           'Truyện bạn theo dõi vừa cập nhật • ${timeAgo(s.latestPublishedAt)}',
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
+                          style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
                         ),
                         trailing: const Icon(Icons.chevron_right_rounded, color: ForgeColors.muted),
                       ),
@@ -134,14 +134,14 @@ class ActivityPage extends ConsumerWidget {
                           tx.amountVnd >= 0 ? Icons.south_west_rounded : Icons.north_east_rounded,
                           color: tx.amountVnd >= 0 ? ForgeColors.green : ForgeColors.accent,
                         ),
-                        title: Text(tx.title, style: GoogleFonts.plusJakartaSans(color: ForgeColors.text)),
+                        title: Text(tx.title, style: GoogleFonts.inter(color: ForgeColors.text)),
                         subtitle: Text(
                           timeAgo(tx.createdAt),
-                          style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: ForgeColors.muted),
+                          style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
                         ),
                         trailing: Text(
                           formatVnd(tx.amountVnd, showSign: true),
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontWeight: FontWeight.w800,
                             color: tx.amountVnd >= 0 ? ForgeColors.green : ForgeColors.accent,
                           ),
@@ -168,11 +168,11 @@ class ActivityPage extends ConsumerWidget {
                           h.seriesTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.plusJakartaSans(color: ForgeColors.text),
+                          style: GoogleFonts.inter(color: ForgeColors.text),
                         ),
                         subtitle: Text(
                           'Chương ${h.chapterNumberLabel} • ${timeAgo(h.readAt)}',
-                          style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: ForgeColors.muted),
+                          style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
                         ),
                       ),
                     ],
@@ -213,7 +213,7 @@ class ActivityPage extends ConsumerWidget {
 
   Widget _empty(String text) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-    child: Text(text, style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted, fontSize: 13)),
+    child: Text(text, style: GoogleFonts.inter(color: ForgeColors.muted, fontSize: 13)),
   );
 }
 
@@ -251,7 +251,7 @@ class _NotificationTile extends StatelessWidget {
                 children: [
                   Text(
                     n.title,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.inter(
                       fontWeight: n.isRead ? FontWeight.w600 : FontWeight.w800,
                       color: ForgeColors.text,
                     ),
@@ -262,13 +262,13 @@ class _NotificationTile extends StatelessWidget {
                       n.message,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft),
+                      style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.textSoft),
                     ),
                   ],
                   const SizedBox(height: 4),
                   Text(
                     timeAgo(n.createdAt),
-                    style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: ForgeColors.muted),
+                    style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
                   ),
                 ],
               ),

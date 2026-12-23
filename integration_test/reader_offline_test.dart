@@ -40,30 +40,30 @@ void main() {
       configureBundledFonts();
       expect(GoogleFonts.config.allowRuntimeFetching, isFalse);
       final theme = AppTheme.lightTheme;
-      final downloadHeading = GoogleFonts.plusJakartaSans(
+      final downloadHeading = GoogleFonts.inter(
         fontWeight: FontWeight.w800,
       );
-      final readerHeading = GoogleFonts.newsreader(fontWeight: FontWeight.w700);
+      final readerHeading = GoogleFonts.inter(fontWeight: FontWeight.w700);
       await GoogleFonts.pendingFonts([
         theme.textTheme,
         downloadHeading,
         readerHeading,
-        GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
-        GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w900),
-        GoogleFonts.plusJakartaSans(
+        GoogleFonts.inter(fontWeight: FontWeight.w500),
+        GoogleFonts.inter(fontWeight: FontWeight.w900),
+        GoogleFonts.inter(
           fontWeight: FontWeight.w700,
           fontStyle: FontStyle.italic,
         ),
-        GoogleFonts.newsreader(),
-        GoogleFonts.newsreader(
+        GoogleFonts.inter(),
+        GoogleFonts.inter(
           fontWeight: FontWeight.w600,
           fontStyle: FontStyle.italic,
         ),
-        GoogleFonts.newsreader(
+        GoogleFonts.inter(
           fontWeight: FontWeight.w700,
           fontStyle: FontStyle.italic,
         ),
-        GoogleFonts.bebasNeue(),
+        GoogleFonts.inter(fontWeight: FontWeight.w800, ),
         GoogleFonts.jetBrainsMono(),
         GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700),
       ]);

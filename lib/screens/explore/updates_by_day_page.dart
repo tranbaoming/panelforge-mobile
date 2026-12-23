@@ -64,7 +64,7 @@ class UpdatesByDayPage extends ConsumerWidget {
         ),
         title: Text(
           'Mới cập nhật',
-          style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
+          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
         ),
       ),
       body: groups.isEmpty
@@ -90,7 +90,7 @@ class UpdatesByDayPage extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Text(
                             updateDayLabel(g),
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
                               color: ForgeColors.text,
@@ -99,7 +99,7 @@ class UpdatesByDayPage extends ConsumerWidget {
                           const SizedBox(width: 8),
                           Text(
                             '${g.items.length} truyện',
-                            style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
+                            style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
                           ),
                         ],
                       ),

@@ -197,7 +197,7 @@ class _VerticalPageScrubberState extends State<VerticalPageScrubber> {
                       ),
                       child: Text(
                         '$page / $_total',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,

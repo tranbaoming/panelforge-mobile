@@ -45,7 +45,7 @@ class ReadLoginPromptSheet extends StatelessWidget {
               Text(
                 'Đăng nhập để theo dõi truyện bạn yêu thích và lưu lại lịch sử đọc nhé!',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 18,
                   height: 1.5,
                   fontWeight: FontWeight.w700,
@@ -66,7 +66,7 @@ class ReadLoginPromptSheet extends StatelessWidget {
                   ),
                   onPressed: () => Navigator.of(context).pop(true),
                   child: Text('Tiếp Theo',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800)),
+                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
               ),
               const SizedBox(height: 12),
@@ -74,7 +74,7 @@ class ReadLoginPromptSheet extends StatelessWidget {
                 key: const ValueKey('read-login-later'),
                 style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(160, 48)),
                 onPressed: () => Navigator.of(context).pop(false),
-                child: Text('Để sau', style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w600)),
+                child: Text('Để sau', style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600)),
               ),
             ],
           ),

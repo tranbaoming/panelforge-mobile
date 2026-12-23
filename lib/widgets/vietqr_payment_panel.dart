@@ -28,7 +28,7 @@ SnackBar _paymentSnackBar(String message, {required IconData icon, required Colo
         Expanded(
           child: Text(
             message,
-            style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
+            style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
           ),
         ),
       ],
@@ -186,7 +186,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
       SnackBar(
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.darkSurface,
-        content: Text(message, style: GoogleFonts.plusJakartaSans(color: Colors.white, fontSize: 12.5)),
+        content: Text(message, style: GoogleFonts.inter(color: Colors.white, fontSize: 12.5)),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -221,7 +221,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
               Text(
                 widget.title,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: palette.ink),
+                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: palette.ink),
               ),
               const SizedBox(height: 12),
               Container(
@@ -255,7 +255,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
                     Expanded(
                       child: Text(
                         'Bắt buộc ghi đúng nội dung "${order.requiredTransferContent}" để Studio đối soát đơn của bạn.',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.ink),
+                        style: GoogleFonts.inter(fontSize: 12, color: palette.ink),
                       ),
                     ),
                   ],
@@ -296,7 +296,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
             ),
             child: Text(
               'Tôi đã chuyển khoản',
-              style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800),
+              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800),
             ),
           ),
         const SizedBox(height: 8),
@@ -305,7 +305,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
             onPressed: widget.onCancel,
             child: Text(
               rejected || expired ? 'Tạo đơn mới' : 'Huỷ / chọn lại',
-              style: GoogleFonts.plusJakartaSans(color: palette.muted, fontSize: 13),
+              style: GoogleFonts.inter(color: palette.muted, fontSize: 13),
             ),
           ),
       ],
@@ -341,7 +341,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
                   timedOut
                       ? 'Studio chưa xác nhận. Bạn có thể kiểm tra lại sau — đơn vẫn được lưu.'
                       : 'Đang chờ Studio xác nhận đã nhận tiền... (tự động kiểm tra mỗi 3 giây)',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
+                  style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
                 ),
               ),
             ],
@@ -350,7 +350,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
             const SizedBox(height: 6),
             Text(
               'Mất kết nối tới máy chủ, đang thử lại...',
-              style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppColors.rose),
+              style: GoogleFonts.inter(fontSize: 12, color: AppColors.rose),
             ),
           ],
           const SizedBox(height: 10),
@@ -395,10 +395,10 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: color),
+                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: color),
                 ),
                 const SizedBox(height: 2),
-                Text(message, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.ink)),
+                Text(message, style: GoogleFonts.inter(fontSize: 12, color: palette.ink)),
               ],
             ),
           ),
@@ -445,14 +445,14 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Text('$label:', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted)),
+          Text('$label:', style: GoogleFonts.inter(fontSize: 12, color: palette.muted)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.inter(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: highlight ? palette.action : palette.ink,

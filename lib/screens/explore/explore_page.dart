@@ -366,7 +366,7 @@ class _TopBar extends StatelessWidget {
               Expanded(
                 child: Text(
                   'PanelForge',
-                  style: GoogleFonts.newsreader(
+                  style: GoogleFonts.inter(
                     fontSize: 34,
                     fontWeight: FontWeight.w700,
                     color: WebCatalogColors.onNight,
@@ -460,7 +460,7 @@ class _HeroBanner extends StatelessWidget {
                     children: [
                       Text(
                         series.title,
-                        style: GoogleFonts.newsreader(
+                        style: GoogleFonts.inter(
                           color: WebCatalogColors.onNight,
                           fontSize: width >= 680 ? 48 : 37,
                           fontWeight: FontWeight.w700,
@@ -542,7 +542,7 @@ class _CatalogHeading extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: GoogleFonts.newsreader(
+            style: GoogleFonts.inter(
               color: WebCatalogColors.ink,
               fontSize: 27,
               fontWeight: FontWeight.w700,
@@ -614,7 +614,7 @@ class _ContinueReading extends StatelessWidget {
                             s.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.newsreader(
+                            style: GoogleFonts.inter(
                               color: WebCatalogColors.ink,
                               fontSize: 19,
                               fontWeight: FontWeight.w700,
@@ -687,7 +687,7 @@ class _SpotlightBlock extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     series.title,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: WebCatalogColors.ink,
@@ -698,7 +698,7 @@ class _SpotlightBlock extends StatelessWidget {
                     series.fullSynopsis,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: GoogleFonts.inter(
                       fontSize: 14.5,
                       color: WebCatalogColors.muted,
                       height: 1.5,
@@ -739,7 +739,8 @@ class _ForYouTeaser extends StatelessWidget {
                     children: [
                       Text(
                         'CHƯA BIẾT ĐỌC GÌ?',
-                        style: GoogleFonts.bebasNeue(
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w800,
                           fontSize: 26,
                           color: WebCatalogColors.ink,
                           letterSpacing: 1,
@@ -747,7 +748,7 @@ class _ForYouTeaser extends StatelessWidget {
                       ),
                       Text(
                         'Xem gợi ý dành riêng cho bạn',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: WebCatalogColors.primary,
@@ -817,7 +818,7 @@ class _NewSeriesPromoDialog extends StatelessWidget {
               Text(
                 'TRUYỆN MỚI 📣',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: WebCatalogColors.primary,
@@ -828,7 +829,7 @@ class _NewSeriesPromoDialog extends StatelessWidget {
               Text(
                 '“${series.title}”',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
                   color: WebCatalogColors.ink,
@@ -840,7 +841,7 @@ class _NewSeriesPromoDialog extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   color: WebCatalogColors.muted,
                   height: 1.45,
@@ -857,7 +858,7 @@ class _NewSeriesPromoDialog extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(25),
                     ),
-                    textStyle: GoogleFonts.plusJakartaSans(
+                    textStyle: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -894,7 +895,7 @@ class _OfflineBanner extends StatelessWidget {
           Expanded(
             child: Text(
               'Không có kết nối — đang hiển thị danh sách đã lưu. Kéo xuống để thử lại.',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.inter(
                 fontSize: 12.5,
                 color: ForgeColors.textSoft,
               ),

@@ -40,11 +40,11 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
         ),
         title: Text(
           'Xác nhận đăng xuất',
-          style: GoogleFonts.newsreader(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+          style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
         ),
         content: Text(
           'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản trên thiết bị này không?',
-          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary),
+          style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary),
         ),
         actions: [
           TextButton(
@@ -101,7 +101,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
               Expanded(
                 child: Text(
                   msg,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                 ),
               ),
             ],
@@ -198,7 +198,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                 child: Center(
                   child: Text(
                     user != null && user.fullName.isNotEmpty ? user.fullName.substring(0, 1).toUpperCase() : 'R',
-                    style: GoogleFonts.newsreader(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
                   ),
                 ),
               ),
@@ -212,7 +212,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                         Flexible(
                           child: Text(
                             user?.fullName ?? 'Độc Giả',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
@@ -237,8 +237,8 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                           ),
                           child: Text(
                             authState.isRestricted ? 'READER (WEB PRO)' : 'READER',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.5,
                               color: authState.isRestricted ? AppColors.amber : AppColors.primary,
@@ -250,7 +250,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                     const SizedBox(height: 2),
                     Text(
                       user?.email ?? 'Chưa xác định email',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.darkTextSecondary),
+                      style: GoogleFonts.inter(fontSize: 12.5, color: AppColors.darkTextSecondary),
                     ),
                   ],
                 ),
@@ -276,7 +276,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                   Expanded(
                     child: Text(
                       authState.restrictionNotice!,
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, color: Colors.white70, height: 1.35),
+                      style: GoogleFonts.inter(fontSize: 12, color: Colors.white70, height: 1.35),
                     ),
                   ),
                 ],
@@ -305,7 +305,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                         const SizedBox(width: 8),
                         Text(
                           'Số dư Ví:',
-                          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.darkTextSecondary),
+                          style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary),
                         ),
                       ],
                     ),
@@ -313,7 +313,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                       children: [
                         Text(
                           formatVnd(balanceVnd),
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
@@ -342,13 +342,13 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                         const SizedBox(width: 8),
                         Text(
                           'Thiết bị:',
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: AppColors.darkTextSecondary),
+                          style: GoogleFonts.inter(fontSize: 12.5, color: AppColors.darkTextSecondary),
                         ),
                       ],
                     ),
                     Text(
                       ApiClient.deviceDisplayName,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: Colors.white70,
@@ -418,7 +418,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
             Expanded(
               child: Text(
                 label,
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
               ),
             ),
             const Icon(Icons.chevron_right_rounded, color: AppColors.darkTextSecondary, size: 18),
@@ -456,7 +456,7 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
               const SizedBox(width: 10),
               Text(
                 'Đổi Mật Khẩu An Toàn',
-                style: GoogleFonts.newsreader(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
               ),
             ],
           ),
@@ -467,7 +467,7 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
               children: [
                 Text(
                   'Vì lý do bảo mật, bạn cần nhập mật khẩu hiện tại và mã OTP xác nhận gửi về email:',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.darkTextSecondary),
+                  style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary),
                 ),
                 const SizedBox(height: 14),
 

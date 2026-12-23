@@ -94,7 +94,7 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
         if (_count > 0) Text(
           'Chương này: ${_average.toStringAsFixed(1)} ★ ($_count)',
           textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.w700,
             color: widget.textColor,

@@ -191,7 +191,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
           behavior: SnackBarBehavior.floating,
           content: Text(
             'Gói thuê xem theo lượt không hỗ trợ tải offline. Vui lòng mua vĩnh viễn để tải file .CBZ.',
-            style: GoogleFonts.plusJakartaSans(color: ForgeColors.text, fontSize: 13),
+            style: GoogleFonts.inter(color: ForgeColors.text, fontSize: 13),
           ),
         ),
       );
@@ -348,7 +348,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
       series?.title ?? '',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w700, color: ForgeColors.text),
+      style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: ForgeColors.text),
     ),
     actions: [
       if (series != null) ...[
@@ -394,7 +394,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                   series.title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
                     color: ForgeColors.text,
@@ -406,7 +406,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                   '$studio • $status',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft),
+                  style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.textSoft),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -423,7 +423,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                         ),
                         child: Text(
                           ageRating,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             color: ForgeColors.accent,
@@ -436,7 +436,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                         decoration: BoxDecoration(color: ForgeColors.chip, borderRadius: BorderRadius.circular(14)),
                         child: Text(
                           g,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: ForgeColors.text,
@@ -488,7 +488,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
           const SizedBox(width: 4),
           Text(
             label,
-            style: GoogleFonts.plusJakartaSans(
+            style: GoogleFonts.inter(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
               color: active ? ForgeColors.accent : ForgeColors.text,
@@ -513,7 +513,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
             if (logline != null && logline.isNotEmpty && logline != bodyText) ...[
               Text(
                 logline,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   fontStyle: FontStyle.italic,
@@ -527,13 +527,13 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
               bodyText,
               maxLines: _synopsisExpanded ? null : 3,
               overflow: _synopsisExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-              style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.textSoft, height: 1.55),
+              style: GoogleFonts.inter(fontSize: 14, color: ForgeColors.textSoft, height: 1.55),
             ),
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 _synopsisExpanded ? 'Thu gọn' : 'Xem thêm',
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: ForgeColors.accent),
+                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: ForgeColors.accent),
               ),
             ),
           ],
@@ -583,7 +583,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                   children: [
                     Text(
                       'Danh sách chương',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
                         color: ForgeColors.text,
@@ -594,7 +594,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                       latest == null
                           ? 'Chưa có chương nào'
                           : '${ascending.length} chương • Mới nhất: Chương ${latest.numberLabel} (${latest.releaseDate})',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 13, color: ForgeColors.textSoft),
+                      style: GoogleFonts.inter(fontSize: 13, color: ForgeColors.textSoft),
                     ),
                   ],
                 ),
@@ -614,7 +614,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                 const SizedBox(width: 6),
                 Text(
                   'Ấn bản:',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: ForgeColors.textSoft,
@@ -639,7 +639,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                         ),
                         child: Text(
                           '${contentLanguageLabel(lang)} (${lang.toUpperCase()})',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             color: _selectedLanguage == lang ? Colors.white : ForgeColors.text,
@@ -743,7 +743,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                         Expanded(
                           child: Text(
                             'Chương ${chapter.numberLabel}',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.inter(
                               fontSize: 17,
                               fontWeight: FontWeight.w600,
                               color: isLastRead ? ForgeColors.accent : ForgeColors.text,
@@ -758,7 +758,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.plusJakartaSans(fontSize: 13.5, color: ForgeColors.textSoft),
+                        style: GoogleFonts.inter(fontSize: 13.5, color: ForgeColors.textSoft),
                       ),
                     const Spacer(),
                     Row(
@@ -770,7 +770,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                             history != null && history.lastPageNumber > 1
                                 ? 'Đang đọc (Tr.${history.lastPageNumber}) • '
                                 : 'Đang đọc • ',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: GoogleFonts.inter(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: ForgeColors.accent,
@@ -779,7 +779,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                         ],
                         Text(
                           chapter.releaseDate,
-                          style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.muted),
+                          style: GoogleFonts.inter(fontSize: 12.5, color: ForgeColors.muted),
                         ),
                         if (chapter.languages.length > 1) ...[
                           const SizedBox(width: 6),
@@ -796,8 +796,8 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                                 ),
                                 child: Text(
                                   opt.language.toUpperCase(),
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w800,
                                     color: opt.language == lang ? ForgeColors.accent : ForgeColors.muted,
                                   ),
@@ -832,7 +832,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
         if (icon != null) ...[Icon(icon, size: 12, color: color), const SizedBox(width: 3)],
         Text(
           text,
-          style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800, color: color),
+          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w800, color: color),
         ),
       ],
     ),
@@ -863,7 +863,7 @@ class _SeriesDetailPageState extends ConsumerState<SeriesDetailPage> {
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: ForgeColors.chip,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                textStyle: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800),
+                textStyle: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               child: Text(label, textAlign: TextAlign.center),
             ),

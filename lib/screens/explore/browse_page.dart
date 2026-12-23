@@ -168,7 +168,7 @@ class _GenreTile extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: ForgeColors.text),
+            style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: ForgeColors.text),
           ),
         ),
       ),

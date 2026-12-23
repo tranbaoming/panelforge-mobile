@@ -34,7 +34,7 @@ class ShopPage extends ConsumerWidget {
                         alignment: Alignment.centerLeft,
                         child: Text(
                           'Ví PanelForge',
-                          style: GoogleFonts.newsreader(
+                          style: GoogleFonts.inter(
                             color: WebCatalogColors.onNight,
                             fontSize: 32,
                             fontWeight: FontWeight.w700,
@@ -56,7 +56,7 @@ class ShopPage extends ConsumerWidget {
                         const SizedBox(height: 20),
                         Text(
                           'Nạp tiền vào Ví',
-                          style: GoogleFonts.newsreader(
+                          style: GoogleFonts.inter(
                             color: WebStudioColors.paper.ink,
                             fontSize: 26,
                             fontWeight: FontWeight.w700,
@@ -150,7 +150,7 @@ class _BalanceCard extends ConsumerWidget {
                       formatVnd(
                         wallet.balanceVnd,
                       ).replaceFirst(RegExp(r'đ$'), ' ₫'),
-                      style: GoogleFonts.newsreader(
+                      style: GoogleFonts.inter(
                         color: palette.ink,
                         fontSize: 38,
                         fontWeight: FontWeight.w700,
@@ -189,7 +189,7 @@ class _ShopLinks extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: palette.ink,
@@ -234,7 +234,7 @@ class _ShopLinks extends StatelessWidget {
           children: [
             Text(
               'Điều khoản thanh toán',
-              style: GoogleFonts.plusJakartaSans(
+              style: GoogleFonts.inter(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: palette.ink,
@@ -250,7 +250,7 @@ class _ShopLinks extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   '• $line',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     color: palette.muted,
                     height: 1.45,

@@ -63,7 +63,7 @@ class _RankingPageState extends ConsumerState<RankingPage> {
         ),
         title: Text(
           'Bảng xếp hạng',
-          style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
+          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
         ),
       ),
       body: Column(
@@ -133,7 +133,7 @@ class _RankRow extends StatelessWidget {
               child: Text(
                 '$rank',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: rank <= 3 ? 22 : 17, fontWeight: FontWeight.w900, color: medal),
+                style: GoogleFonts.inter(fontSize: rank <= 3 ? 22 : 17, fontWeight: FontWeight.w900, color: medal),
               ),
             ),
             const SizedBox(width: 8),
@@ -147,14 +147,14 @@ class _RankRow extends StatelessWidget {
                     series.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: ForgeColors.text),
+                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w800, color: ForgeColors.text),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     series.author,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
+                    style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
                   ),
                   const SizedBox(height: 3),
                   Row(
@@ -163,7 +163,7 @@ class _RankRow extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         '${formatViews(views)} lượt đọc',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
+                        style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
                       ),
                     ],
                   ),

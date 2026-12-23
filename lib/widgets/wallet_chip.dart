@@ -44,7 +44,7 @@ class WalletChip extends ConsumerWidget {
               behavior: SnackBarBehavior.floating,
               content: Text(
                 'Vui lòng đăng nhập tài khoản Độc giả để nạp và quản lý Ví tiền.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: Colors.white),
+                style: GoogleFonts.inter(fontSize: 12.5, color: Colors.white),
               ),
             ),
           );

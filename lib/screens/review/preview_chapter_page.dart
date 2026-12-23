@@ -534,7 +534,7 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
                       color: const Color(0xFFF97316),
                       child: Text(
                         'Khung ${panel.panelNumber}',
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
                       ),
                     )
                   : const SizedBox.shrink(),

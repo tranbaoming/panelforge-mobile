@@ -34,7 +34,7 @@ class EditionLanguageMenu extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               current.toUpperCase(),
-              style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.mint),
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.mint),
             ),
           ],
         ),
@@ -54,7 +54,7 @@ class EditionLanguageMenu extends StatelessWidget {
               Expanded(
                 child: Text(
                   contentLanguageLabel(o.language),
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
@@ -63,7 +63,7 @@ class EditionLanguageMenu extends StatelessWidget {
               if (!o.isUnlocked) ...[
                 const Icon(Icons.lock_rounded, size: 14, color: AppColors.primary),
                 const SizedBox(width: 4),
-                Text(formatVnd(o.priceVnd), style: GoogleFonts.plusJakartaSans(fontSize: 12)),
+                Text(formatVnd(o.priceVnd), style: GoogleFonts.inter(fontSize: 12)),
               ],
             ],
           ),

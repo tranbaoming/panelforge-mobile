@@ -65,7 +65,7 @@ class ForgeBrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = GoogleFonts.bebasNeue(fontSize: fontSize, letterSpacing: 1.2, height: 1);
+    final style = GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: fontSize, letterSpacing: 1.2, height: 1);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -88,7 +88,7 @@ class ForgeBrandLogo extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text('FORGE', style: style.copyWith(color: ForgeColors.accent)),
-                  CustomPaint(size: Size(fontSize * 2.6, fontSize * 0.28), painter: _SwooshPainter()),
+                  CustomPaint(size: Size(fontSize * 3.6, fontSize * 0.28), painter: _SwooshPainter()),
                 ],
               ),
             ],
@@ -176,7 +176,7 @@ class _GradientCover extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initials,
-        style: GoogleFonts.bebasNeue(fontSize: 48, color: ForgeColors.muted.withValues(alpha: 0.55)),
+        style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 48, color: ForgeColors.muted.withValues(alpha: 0.55)),
       ),
     );
   }
@@ -201,7 +201,7 @@ class ForgeSectionHeader extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: ForgeColors.text,
@@ -234,7 +234,7 @@ class _Badge extends StatelessWidget {
           if (icon != null) ...[Icon(icon, size: 11, color: Colors.white), const SizedBox(width: 3)],
           Text(
             text,
-            style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white),
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
           ),
         ],
       ),
@@ -306,7 +306,7 @@ class ComicCard extends StatelessWidget {
                 series.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: ForgeColors.text,
@@ -316,7 +316,7 @@ class ComicCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 'Chapter ${series.totalChapters}',
-                style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: ForgeColors.muted),
+                style: GoogleFonts.inter(fontSize: 12, color: ForgeColors.muted),
               ),
             ],
           ),
@@ -401,7 +401,7 @@ class ForgeEmptyState extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.muted),
+            style: GoogleFonts.inter(fontSize: 14, color: ForgeColors.muted),
           ),
           if (actionLabel != null) ...[
             const SizedBox(height: 14),
@@ -496,8 +496,8 @@ class SeriesBadge extends StatelessWidget {
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
       child: Text(
         text,
-        style: GoogleFonts.plusJakartaSans(
-          fontSize: 9.5,
+        style: GoogleFonts.inter(
+          fontSize: 12,
           fontWeight: FontWeight.w900,
           color: Colors.white,
           letterSpacing: 0.3,
@@ -511,7 +511,7 @@ class SeriesBadge extends StatelessWidget {
 class StudioStrip extends StatelessWidget {
   final String studio;
   final double fontSize;
-  const StudioStrip({super.key, required this.studio, this.fontSize = 10});
+  const StudioStrip({super.key, required this.studio, this.fontSize = 12});
 
   @override
   Widget build(BuildContext context) {
@@ -523,7 +523,7 @@ class StudioStrip extends StatelessWidget {
         (studio.isEmpty ? 'PanelForge Studio' : studio).toUpperCase(),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.plusJakartaSans(
+        style: GoogleFonts.inter(
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
@@ -611,7 +611,7 @@ class CoverTitleCard extends StatelessWidget {
                       aspectRatio: 3 / 4,
                       child: SeriesCover(series: series, radius: 0),
                     ),
-                    if (showStudio) StudioStrip(studio: series.author, fontSize: 9),
+                    if (showStudio) StudioStrip(studio: series.author, fontSize: 12),
                   ],
                 ),
               ),
@@ -625,7 +625,7 @@ class CoverTitleCard extends StatelessWidget {
                       series.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: GoogleFonts.inter(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         color: ForgeColors.text,
@@ -660,7 +660,7 @@ class ForgeBlockTitle extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: GoogleFonts.plusJakartaSans(fontSize: 21, fontWeight: FontWeight.w800, color: c),
+              style: GoogleFonts.inter(fontSize: 21, fontWeight: FontWeight.w800, color: c),
             ),
           ),
           if (onMore != null)
@@ -670,7 +670,7 @@ class ForgeBlockTitle extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Xem thêm', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700)),
+                  Text('Xem thêm', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700)),
                   const Icon(Icons.chevron_right_rounded, size: 22),
                 ],
               ),
@@ -722,7 +722,7 @@ class GenreAvatar extends StatelessWidget {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
+                style: GoogleFonts.inter(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
                   color: labelColor ?? ForgeColors.text,
@@ -770,7 +770,7 @@ class ChapterThumbnail extends StatelessWidget {
               bottom: 2,
               child: Text(
                 number,
-                style: GoogleFonts.bebasNeue(fontSize: height * 0.5, color: Colors.white, height: 1),
+                style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: height * 0.5, color: Colors.white, height: 1),
               ),
             ),
           ],

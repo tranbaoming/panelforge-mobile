@@ -259,7 +259,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                       children: [
                         Text(
                           'Ví Tiền PanelForge',
-                          style: GoogleFonts.newsreader(fontSize: 20, fontWeight: FontWeight.w700, color: palette.ink),
+                          style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: palette.ink),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -278,7 +278,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                                   const SizedBox(width: 5),
                                   Text(
                                     currentVnd == null ? 'Đang tải...' : formatVnd(currentVnd),
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: GoogleFonts.inter(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w800,
                                       color: palette.action,
@@ -316,7 +316,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                 indicator: BoxDecoration(color: palette.action, borderRadius: BorderRadius.circular(10)),
                 labelColor: palette.onAction,
                 unselectedLabelColor: palette.muted,
-                labelStyle: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700),
+                labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700),
                 tabs: const [
                   Tab(icon: Icon(Icons.qr_code_rounded, size: 16), text: 'Nạp Tiền Vào Ví'),
                   Tab(icon: Icon(Icons.history_rounded, size: 16), text: 'Lịch Sử Giao Dịch'),
@@ -389,7 +389,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
         children: [
           Text(
             'Chọn mệnh giá nạp vào Ví:',
-            style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: palette.ink),
+            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: palette.ink),
           ),
           const SizedBox(height: 12),
 
@@ -438,7 +438,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                   )
                 : Text(
                     _useGooglePlayBilling ? 'Thanh Toán Qua Google Play' : 'Tạo Mã VietQR Thanh Toán',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700),
+                    style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
           ),
           const SizedBox(height: 12),
@@ -447,7 +447,7 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
                 ? 'Thanh toán an toàn qua Google Play Billing. Số dư được cộng ngay khi xác thực.'
                 : 'Số dư được cộng ngay khi Studio xác nhận đã nhận tiền.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted),
+            style: GoogleFonts.inter(fontSize: 12, color: palette.muted),
           ),
         ],
       ),
@@ -478,13 +478,13 @@ class _WalletTopupDialogState extends ConsumerState<WalletTopupDialog> with Sing
               const SizedBox(height: 16),
               Text(
                 'Chưa có giao dịch nào',
-                style: GoogleFonts.newsreader(fontSize: 17, fontWeight: FontWeight.w600, color: palette.ink),
+                style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w600, color: palette.ink),
               ),
               const SizedBox(height: 6),
               Text(
                 'Lịch sử nạp tiền và thanh toán chapter sẽ hiển thị tại đây.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: palette.muted),
+                style: GoogleFonts.inter(fontSize: 12, color: palette.muted),
               ),
             ],
           ),

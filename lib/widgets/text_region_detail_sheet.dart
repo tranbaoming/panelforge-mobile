@@ -187,8 +187,8 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                     const SizedBox(width: 6),
                     Text(
                       _getRegionTypeLabel(widget.region.type),
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: AppColors.primary,
                         letterSpacing: 0.8,
@@ -239,8 +239,8 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                   children: [
                     Text(
                       'BẢN DỊCH HIỆN TẠI (${widget.activeLanguage.toUpperCase()})',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 10,
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.0,
                         color: AppColors.primaryLight,
@@ -270,8 +270,8 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                             const SizedBox(width: 4),
                             Text(
                               _isPlayingTts ? 'Đang phát...' : 'Nghe phát âm (TTS)',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primary,
                               ),
@@ -285,7 +285,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                 const SizedBox(height: 10),
                 Text(
                   displayText,
-                  style: GoogleFonts.newsreader(
+                  style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     height: 1.45,
@@ -318,8 +318,8 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                       children: [
                         Text(
                           'CHÚ GIẢI TỪ VỰNG & FURIGANA',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10,
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.0,
                             color: AppColors.primary,
@@ -328,7 +328,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                         const SizedBox(height: 4),
                         Text(
                           note,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             height: 1.4,
                             color: Colors.white.withValues(alpha: 0.9),
@@ -347,8 +347,8 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
             const SizedBox(height: 14),
             Text(
               'ĐỐI CHIẾU NGÔN NGỮ KHÁC',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 10,
+              style: GoogleFonts.inter(
+                fontSize: 12,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.2,
                 color: AppColors.darkTextSecondary,
@@ -375,8 +375,8 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                       ),
                       child: Text(
                         entry.key,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 9,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
                           color: Colors.white70,
                         ),
@@ -386,7 +386,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                     Expanded(
                       child: Text(
                         entry.value.text,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: GoogleFonts.inter(
                           fontSize: 13,
                           height: 1.35,
                           color: Colors.white.withValues(alpha: 0.85),

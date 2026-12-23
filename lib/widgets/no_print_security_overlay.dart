@@ -40,7 +40,7 @@ class NoPrintSecurityOverlay extends StatefulWidget {
         title: Text(
           'CẢNH BÁO BẢO MẬT BẢN THẢO',
           textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.inter(
             color: AppColors.rose,
             fontWeight: FontWeight.w800,
             fontSize: 16,
@@ -50,7 +50,7 @@ class NoPrintSecurityOverlay extends StatefulWidget {
           '⛔ NGHIÊM CẤM IN ẤN: Bản thảo đang trong quá trình kiểm duyệt nội bộ. '
           'Hệ thống đã vô hiệu hóa chức năng In ấn, Xuất PDF và Sao chép theo quy định bản quyền của Studio.',
           textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
+          style: GoogleFonts.inter(
             color: Colors.white,
             fontSize: 13.5,
             height: 1.5,
@@ -68,7 +68,7 @@ class NoPrintSecurityOverlay extends StatefulWidget {
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(
               'Tôi Đã Hiểu & Đồng Ý',
-              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+              style: GoogleFonts.inter(fontWeight: FontWeight.w700),
             ),
           ),
         ],

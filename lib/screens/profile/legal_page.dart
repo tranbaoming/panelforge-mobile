@@ -27,25 +27,25 @@ class LegalPage extends StatelessWidget {
         ),
         title: Text(
           doc?.title ?? 'Không tìm thấy',
-          style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w700, color: ForgeColors.text),
+          style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: ForgeColors.text),
         ),
       ),
       body: doc == null
           ? Center(
-              child: Text('Không tìm thấy văn bản.', style: GoogleFonts.plusJakartaSans(color: ForgeColors.muted)),
+              child: Text('Không tìm thấy văn bản.', style: GoogleFonts.inter(color: ForgeColors.muted)),
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 Text(
                   'Cập nhật: ${doc.updated}',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: ForgeColors.muted),
+                  style: GoogleFonts.inter(fontSize: 12.5, color: ForgeColors.muted),
                 ),
                 if (doc.intro != null) ...[
                   const SizedBox(height: 10),
                   Text(
                     doc.intro!,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 14.5, color: ForgeColors.textSoft, height: 1.55),
+                    style: GoogleFonts.inter(fontSize: 14.5, color: ForgeColors.textSoft, height: 1.55),
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -69,7 +69,7 @@ class _Section extends StatelessWidget {
         children: [
           Text(
             section.heading,
-            style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
+            style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
           ),
           const SizedBox(height: 6),
           for (final p in section.body)
@@ -77,7 +77,7 @@ class _Section extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 p,
-                style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.textSoft, height: 1.55),
+                style: GoogleFonts.inter(fontSize: 14, color: ForgeColors.textSoft, height: 1.55),
               ),
             ),
         ],
@@ -108,13 +108,13 @@ class _FaqTile extends StatelessWidget {
             collapsedIconColor: ForgeColors.muted,
             title: Text(
               section.heading,
-              style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: ForgeColors.text),
+              style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: ForgeColors.text),
             ),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             expandedAlignment: Alignment.centerLeft,
             children: [
               for (final p in section.body)
-                Text(p, style: GoogleFonts.plusJakartaSans(fontSize: 14, color: ForgeColors.textSoft, height: 1.55)),
+                Text(p, style: GoogleFonts.inter(fontSize: 14, color: ForgeColors.textSoft, height: 1.55)),
             ],
           ),
         ),

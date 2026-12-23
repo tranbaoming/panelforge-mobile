@@ -52,7 +52,7 @@ class SeriesGridPage extends StatelessWidget {
         ),
         title: Text(
           title,
-          style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
+          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
         ),
       ),
       body: series.isEmpty

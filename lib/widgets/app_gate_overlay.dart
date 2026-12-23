@@ -98,7 +98,7 @@ class _GateScreen extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -108,7 +108,7 @@ class _GateScreen extends StatelessWidget {
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     height: 1.5,
                     color: AppColors.darkTextSecondary,
@@ -127,7 +127,7 @@ class _GateScreen extends StatelessWidget {
                     onPressed: onPrimary,
                     child: Text(
                       primaryLabel,
-                      style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700),
+                      style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
