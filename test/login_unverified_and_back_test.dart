@@ -56,11 +56,11 @@ void main() {
     );
 
     await tester.enterText(find.byType(TextField).first, 'reader@example.com');
-    await tester.tap(find.text('Tiếp Theo'));
+    await tester.tap(find.text('Tiếp theo'));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'secret123');
-    await tester.tap(find.text('Đăng Nhập'));
+    await tester.tap(find.text('Đăng nhập'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Nhập mã PIN xác thực'), findsOneWidget);

@@ -43,12 +43,4 @@ void main() {
     expect(find.byIcon(Icons.favorite), findsOneWidget);
   });
 
-  testWidgets('skeleton loaders render without overflow', (tester) async {
-    for (final w in const [HomeSkeleton(), SeriesDetailSkeleton(), ListSkeleton()]) {
-      await tester.pumpWidget(_app(SingleChildScrollView(child: SizedBox(height: 1400, child: w))));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(tester.takeException(), isNull);
-    }
-    await tester.pumpWidget(const SizedBox());
-  });
 }

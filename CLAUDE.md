@@ -40,75 +40,66 @@ Backend API Base URL:
 
 ## Project Structure & Navigation Map
 
+Giao diện theo bản redesign "Mobile redesign" (M1–M18, TASK-40). Bottom nav 5 tab: **Truyện** `/` · **Thư viện** `/library` · **Ví** `/wallet` · **Thông báo** `/notifications` (số chưa đọc = `bellBadgeCountProvider`) · **Hồ sơ** `/profile`.
+Màn push (trên root navigator): `/search`, `/genres`, `/ranking`, `/schedule`, `/series/:id`, `/reader/:id`, `/wallet/history`, `/wallet/purchased`,
+`/notifications/settings`, `/settings`, `/settings/devices`, `/downloads`, `/legal/:id`, `/login`, `/review/invite/:token`; `/debug/components` (chỉ debug) là gallery design system.
+
 ```
 lib/
-├── main.dart                          # Application entry point
+├── main.dart                          # MaterialApp.router: PfTheme.light / PfTheme.dark theo appThemeModeProvider, cỡ chữ, AppGateOverlay
+├── design/                            # Design system (import một file: design/pf_ui.dart)
+│   ├── pf_tokens.dart                 # PfColors (context.pf: surface, surfaceContainer, onSurface*, outline*, stage*; successFg/Bg, warningFg/Bg, errorFg/Bg theo chế độ), PfSpace, PfRadius, PfText, PfMotion
+│   ├── pf_theme.dart                  # PfTheme.light / .dark (Inter, BebasNeue cho logo)
+│   ├── pf_format.dart                 # PfFormat: vnd, date, dayMonth, time, episode, ago, dayHeading
+│   ├── pf_gallery_page.dart           # /debug/components
+│   └── components/                    # pf_bars (PfRootTopBar, PfPushedTopBar, PfNavItem), pf_buttons (PfPrimaryButton, PfOutlineButton, PfLinkButton),
+│                                      # pf_controls (PfChipBar, PfUnderlineTabs, PfSettingsRow), pf_covers (PfCover, PfSeriesRow, PfCoverGrid, PfBrandLogo),
+│                                      # pf_surfaces (PfCard, PfDividedCard, PfStatusStrip, PfTone), pf_feedback (PfMessageCard, PfOfflineBanner, PfSkeleton,
+│                                      # PfCoverGridSkeleton, PfListSkeleton, showPfToast / pfToastSnackBar, showPfSheet)
 ├── navigation/
-│   ├── app_router.dart                # GoRouter route declarations & redirect logic
-│   └── scaffold_with_nav_bar.dart     # Bottom nav 5 tab biểu tượng + nhãn (tab đang mở có nền viên thuốc cam): Trang chủ / Dành cho bạn / Tìm kiếm / Cửa hàng / Cá nhân
-├── models/
-│   ├── api_dtos.dart                  # Shared request/response DTOs & ApiResponse<T>
-│   ├── auth_models.dart               # AuthState, UserToken, Session models
-│   ├── comic_model.dart               # Series, Chapter, Page metadata
-│   ├── comic_package_models.dart      # CBZ package models & reading positions
-│   └── review_model.dart              # Review token, feedback, pinpoint annotations
+│   ├── app_router.dart                # GoRouter (StatefulShellRoute 5 tab) + redirect /reader khi chưa đăng nhập (safeLoginRedirect)
+│   ├── scaffold_with_nav_bar.dart     # Bottom nav 5 tab, PfOfflineBanner khi mất mạng, bật autoDownloadProvider
+│   ├── read_guard.dart                # ensureLoggedInForReading / openReaderGuarded / readerPath
+│   └── back_navigation.dart
+├── models/                            # api_dtos, auth_models, comic_model, comic_package_models, notification_model (AppNotification, NotificationPrefs),
+│                                      # ranking_models, wallet_models (WalletOrder, PurchasedEpisode)
 ├── providers/
-│   ├── api_providers.dart             # Riverpod providers (ApiClient, Auth, Catalog, Review)
-│   ├── notification_providers.dart    # notificationsProvider (GET /api/notifications khi đã đăng nhập), unreadNotificationCountProvider, đánh dấu đã đọc
-│   ├── library_sync_provider.dart     # Đồng bộ Đọc sau / Theo dõi / Yêu thích / Lịch sử với /api/users/me/library: gộp khi đăng nhập & "Đồng bộ ngay", gửi từng thay đổi
-│   └── catalog_providers.dart         # catalogSeriesProvider (toàn bộ catalog) + CatalogSections (Phổ biến, Mới, Thể loại, Đề xuất, badge MỚI/UP)
-├── services/
-│   ├── api_client.dart                # Dio HTTP client wrapper with JWT interceptor
-│   ├── api_config.dart                # Base URL detection and runtime config
-│   ├── auth_service.dart              # Login, register, token refresh
-│   ├── catalog_service.dart           # Public catalog & chapter reader queries (BR-23)
-│   ├── preview_service.dart           # F-22: /api/preview/open|images|feedback cho người duyệt ngoài (AllowAnonymous, Dio riêng không Authorization)
-│   ├── cbz_package_service.dart       # Offline CBZ caching & package extraction
-│   ├── library_sync_service.dart      # /api/users/me/library: merge, {read-later|following|favorites}/{id}, history
-│   ├── notification_service.dart      # /api/notifications: danh sách, {id}/read, read-all
-│   ├── monetization_service.dart      # Wallet balance & chapter paywall unlocking
-│   ├── preferences_service.dart       # SharedPreferences: bookmarks (Đọc sau), theo dõi, lịch sử đọc, giao diện, giữ màn hình sáng
-│   ├── crash_reporter.dart            # Ghi lỗi chưa bắt được vào nhật ký trên máy (Cài đặt → Nhật ký lỗi)
-│   └── app_info.dart                  # Phiên bản & liên kết Liên hệ / Chính sách / Cửa hàng (điền khi có)
+│   ├── api_providers.dart             # ApiClient, Auth, theme mode, text scale, loginSuccessTick
+│   ├── catalog_providers.dart         # catalogSeriesProvider + CatalogSections, rankingFromCatalog
+│   ├── connectivity_provider.dart     # trạng thái mạng, isOnUnmeteredNetwork (Wi-Fi only)
+│   ├── library_sync_provider.dart     # Đồng bộ Đọc sau / Theo dõi / Yêu thích / Lịch sử với /api/users/me/library
+│   └── notification_providers.dart    # notificationsProvider, followUpdatesProvider, noticeFeedProvider (30 ngày), notificationPrefsProvider, bellBadgeCountProvider
+├── services/                          # api_client/api_config, auth_service, catalog_service, cbz_package_service, monetization_service (ví, đơn nạp, tập đã mua),
+│                                      # notification_service, library_sync_service, preferences_service, push_permission_service (kênh native
+│                                      # com.panelforge/notifications), auto_download_service, google_play_billing_service, preview_service, screen_security_service, ...
 ├── screens/
-│   ├── auth/login_page.dart           # User login modal/page
-│   ├── explore/
-│   │   ├── explore_page.dart          # Trang chủ: banner nổi bật full-bleed, popup truyện mới, hàng bìa lớn, Thể loại tròn, khối Đề xuất, Truyện mới
-│   │   ├── browse_page.dart           # /genres (push): lưới thể loại 2 cột → chạm mở lưới truyện của thể loại
-│   │   ├── search_page.dart           # Tab Tìm kiếm: ô tìm + danh sách A–Z; lọc realtime theo tên / Studio / thể loại
-│   │   ├── series_grid_page.dart      # Xem tất cả dạng lưới 2 cột
-│   │   └── series_detail_page.dart    # AppBar (← tên, Chia sẻ, Yêu thích), DS chương ngay trên trang (ảnh, giá/đã mở, sắp xếp), nút "Bắt đầu đọc" dính đáy
-│   ├── foryou/for_you_page.dart       # Tab Dành cho bạn: banner VIP, Phổ biến hôm nay, Đề xuất cho bạn, Đọc tất cả với VIP, Truyện mới
-│   ├── shop/shop_page.dart            # Tab Cửa hàng: thẻ Tài sản (Ví/VIP thật), NẠP VÍ (VietQR) / GÓI VIP, Lịch sử giao dịch, Điều khoản
-│   ├── profile/
-│   │   ├── profile_page.dart          # Tab Cá nhân: thẻ Tạo tài khoản / hồ sơ + Ví, lối tắt Đọc sau / Theo dõi / Đã mở khóa, thẻ Lịch sử / Yêu thích
-│   │   ├── settings_page.dart         # /settings (bánh răng): Tài khoản (hồ sơ, giao dịch), Bảo mật & phiên đăng nhập (thẻ 2FA bật/tắt, đổi MK, thiết bị đăng nhập, thiết bị tin cậy, đăng xuất, xoá TK), Cài đặt ứng dụng (ngôn ngữ giao diện, giao diện, ...), Trợ giúp, Khác
-│   │   ├── legal_page.dart            # /legal/:id — terms | privacy | copyright | faq (nội dung ở lib/content/legal_content.dart)
-│   │   ├── downloads_page.dart        # /downloads (từ Cài đặt): chương đã tải offline theo bộ, dung lượng, xoá từng chương / xoá hết
-│   │   └── activity_page.dart         # /activity (chuông có số chưa đọc ở tab Cá nhân): thông báo từ server, giao dịch Ví, đọc gần đây, lối vào Review (/review)
-│   ├── reader/
-│   │   └── comic_reader_page.dart     # Multi-mode manga/comic/webtoon reader
-│   └── review/
-│       └── preview_chapter_page.dart  # /review/invite/:token — xem thử chương cuộn dọc, watermark bắt buộc (BR-16), chạm chọn khung, góp ý Cả chương/Trang/Khung; 403 → màn link không hợp lệ
-├── widgets/
-│   ├── adaptive_webtoon_view.dart     # Continuous vertical scroll mode
-│   ├── guided_panel_viewer.dart       # Panel-by-panel guided reading
-│   ├── vertical_page_slider.dart      # Thanh trượt trang dọc mép phải reader: ẩn, chỉ hiện khi bấm đè mép phải (lướt vẫn bình thường)
-│   ├── sketch_drawing_dialog.dart     # Canvas drawing for pinpoint feedback
-│   ├── watermark_overlay.dart         # Security watermark overlay (BR-17)
-│   ├── two_factor_dialogs.dart        # 2FA TOTP: sheet cài đặt (enable-2fa → QR/khóa → verify-2fa) & hộp thoại tắt (disable-2fa: mã + mật khẩu)
-│   ├── vip_purchase_sheet.dart        # Mua VIP: trừ Ví hoặc VietQR (đơn VipSubscription)
-│   ├── forge_ui.dart                  # Thẻ truyện, logo, header section, lưới 2 cột (bảng màu ForgeColors)
-│   ├── wallet_chip.dart               # Header wallet balance indicator
-│   ├── wallet_history.dart            # Lịch sử giao dịch Ví: lọc theo tháng, tổng nạp/chi, biên lai từng giao dịch
-│   ├── wallet_topup_dialog.dart       # Wallet top-up (VietQR order) & server transaction history
-│   ├── unlock_chapter_bottom_sheet.dart # Mở khóa cả chương trả phí: Ví / VietQR / VIP (người chưa mua chỉ đọc trang xem trước); ChapterPurchaseOptionsSheet (Số dư hiện tại + Dùng Ví để đọc / Đọc thử / Hủy)
-│   ├── locked_page_tile.dart          # Ô trang ngoài phần xem trước: làm mờ + nút "Mở khóa chương"
-│   ├── vietqr_payment_panel.dart      # Shared VietQR order view + 3s polling until Producer approves
-│   └── qr_scanner_dialog.dart         # Camera QR code reader (`mobile_scanner`)
-├── core/theme/app_theme.dart         # Theme tập trung: AppColors (slate #13161F/#1E2330/#282E3E, cam #F97316, vàng #FBBF24), ForgeColors, NavigationBarTheme, ForgeText.tabular
-└── theme/app_theme.dart              # Re-export đường dẫn cũ → core/theme
+│   ├── explore/explore_page.dart      # M1 Trang chủ (tab Truyện)
+│   ├── explore/genres_ranking_page.dart # M2 Thể loại & Bảng xếp hạng (/genres, /ranking)
+│   ├── explore/search_page.dart       # M3 Tìm kiếm
+│   ├── explore/series_detail_page.dart # M4 Chi tiết truyện (ấn bản, danh sách tập, mua/tải)
+│   ├── explore/schedule_page.dart     # M17 Lịch ra tập
+│   ├── explore/series_grid_page.dart  # Xem tất cả dạng lưới
+│   ├── reader/comic_reader_page.dart  # M5 Trình đọc cuộn dọc (AdaptiveWebtoonView), thanh trên/dưới, sheet độ sáng & đọc ban đêm
+│   ├── library/library_page.dart      # M7 Thư viện: Đang đọc / Theo dõi / Đọc sau / Yêu thích / Đã mua / Đã tải
+│   ├── shop/shop_page.dart            # M8 Ví (nạp VietQR, giao dịch gần đây); M6 mở khóa tập ở widgets/unlock_chapter_bottom_sheet.dart
+│   ├── wallet/wallet_history_page.dart # M10 Lịch sử nạp (GET /api/wallet/orders)
+│   ├── wallet/purchased_page.dart     # M11 Truyện đã mua (GET /api/wallet/purchases)
+│   ├── notifications/notifications_page.dart          # M12 Thông báo (Tập mới / Giao dịch / Hệ thống)
+│   ├── notifications/notification_settings_page.dart  # M18 Cài đặt thông báo
+│   ├── profile/profile_page.dart      # M13 Hồ sơ (tài khoản, 2FA, đọc truyện, ứng dụng)
+│   ├── profile/settings_page.dart     # /settings "Cài đặt khác": dữ liệu, trợ giúp, công cụ tài khoản
+│   ├── profile/active_devices_page.dart, downloads_page.dart, legal_page.dart
+│   ├── auth/login_page.dart           # M14 Đăng nhập: stage charcoal + sheet; Email → Mật khẩu / Đăng ký → 2FA / kích hoạt / quên mật khẩu
+│   └── review/preview_chapter_page.dart # /review/invite/:token — xem thử có watermark (BR-16), góp ý
+├── widgets/                           # adaptive_webtoon_view, locked_page_tile, text_region_*, watermark_overlay, security_blur_shield, edition_language_menu,
+│                                      # unlock_chapter_bottom_sheet (M6), vietqr_payment_panel, wallet_topup_dialog, wallet_history (biên lai), two_factor_dialogs,
+│                                      # read_login_prompt_sheet, offline_download, chapter_rating_bar, logout_dialog, reader_profile_sheet, forge_ui (ComicCard/ComicGrid cũ)
+├── core/theme/app_theme.dart          # Bảng màu cũ (AppColors / ForgeColors) đã ánh xạ sang token redesign — chỉ còn cho widget chưa viết lại; màn mới dùng design/
+└── theme/app_theme.dart               # Re-export đường dẫn cũ → core/theme
 ```
+
+Quy ước UI: màn mới chỉ dùng `design/pf_ui.dart` (không `GoogleFonts`, `AppColors`, `ForgeColors`, màu hex trực tiếp); thông báo ngắn dùng `showPfToast`;
+tải dữ liệu dùng skeleton (`PfSkeleton` / `PfListSkeleton` / `PfCoverGridSkeleton`), lỗi dùng `PfMessageCard.loadError` (Thử lại). Mọi màn phải đúng ở cả chế độ sáng và tối.
 
 ## Architectural & Coding Rules
 
@@ -125,7 +116,7 @@ lib/
    - Mở app vào thẳng Trang chủ; Khám phá, Tìm kiếm, Chi tiết truyện, DS Chương mở tự do khi chưa đăng nhập.
    - Mọi lối mở chương (đọc / tải CBZ) đi qua `ensureLoggedInForReading` / `openReaderGuarded` (`navigation/read_guard.dart`):
      chưa đăng nhập → sheet `ReadLoginPromptSheet` (ảnh bìa, "Tiếp Theo" / "Để sau") → Tiếp Theo push `/login`
-     (Email → Mật khẩu nếu đã có tài khoản / Đăng ký nếu chưa), đăng nhập xong tự mở tiếp đúng chương.
+     (M14: Email → Mật khẩu nếu đã có tài khoản / Đăng ký nếu chưa; nút "Tiếp theo" / "Đăng nhập"), đăng nhập xong tự mở tiếp đúng chương.
    - Router chặn `/reader/...` khi chưa đăng nhập → `/login?redirect=<chương>` (chỉ nhận đường dẫn nội bộ, `safeLoginRedirect`).
 5. **Offline & Concurrency:**
    - Bookmarks and reading progress persist via `PreferencesService`.

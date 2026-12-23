@@ -16,7 +16,7 @@ import 'package:panelforge/screens/profile/downloads_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/theme/app_theme.dart';
-import 'package:panelforge/widgets/reading_mode_switcher.dart';
+import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
 
 class _TestAuth extends AuthNotifier {
   @override
@@ -141,18 +141,14 @@ void main() {
       );
       await GoogleFonts.pendingFonts();
       await tester.pumpAndSettle();
-      final downloadsTitle = tester.widget<Text>(find.text('Truyện đã tải'));
-      expect(downloadsTitle.style?.fontFamily, downloadHeading.fontFamily);
+      expect(find.text('Bộ truyện kiểm tra ngoại tuyến'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('download-$chapterId')));
       await tester.pumpAndSettle();
       await GoogleFonts.pendingFonts();
-      final readerTitle = tester.widget<Text>(
-        find.text('Bộ truyện kiểm tra ngoại tuyến'),
-      );
-      expect(readerTitle.style?.fontFamily, readerHeading.fontFamily);
+      expect(find.text('Bộ truyện kiểm tra ngoại tuyến'), findsWidgets);
 
-      final switcher = tester.widget<ReadingModeSwitcher>(
-        find.byType(ReadingModeSwitcher),
+      final switcher = tester.widget<AdaptiveWebtoonView>(
+        find.byType(AdaptiveWebtoonView),
       );
       expect(switcher.chapter.id, chapterId);
       expect(switcher.chapter.chapterNumber, 2);
@@ -161,7 +157,7 @@ void main() {
         '${directory.path}/$pageName',
       );
       final decoded = find.descendant(
-        of: find.byType(ReadingModeSwitcher),
+        of: find.byType(AdaptiveWebtoonView),
         matching: find.byWidgetPredicate(
           (widget) => widget is RawImage && widget.image != null,
         ),

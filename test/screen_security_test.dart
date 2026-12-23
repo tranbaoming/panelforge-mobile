@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/services/screen_security_service.dart';
-import 'package:panelforge/widgets/no_print_security_overlay.dart';
 import 'package:panelforge/widgets/security_blur_shield.dart';
 
 void main() {
@@ -118,49 +117,6 @@ void main() {
     });
   });
 
-  group('NoPrintSecurityOverlay Widget Tests', () {
-    testWidgets('Renders child content and can display No-Print alert dialog', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: NoPrintSecurityOverlay(
-                token: 'tok-test-12345',
-                child: Center(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      NoPrintSecurityOverlay.showNoPrintAlert(context);
-                    },
-                    child: const Text('MỞ BẢN THẢO'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      expect(find.text('MỞ BẢN THẢO'), findsOneWidget);
-
-      // Tap button to trigger alert dialog
-      await tester.tap(find.text('MỞ BẢN THẢO'));
-      await tester.pumpAndSettle();
-
-      // Verify the strict security warning message appears
-      expect(find.text('CẢNH BÁO BẢO MẬT BẢN THẢO'), findsOneWidget);
-      expect(
-        find.textContaining('NGHIÊM CẤM IN ẤN: Bản thảo đang trong quá trình kiểm duyệt nội bộ'),
-        findsOneWidget,
-      );
-      expect(find.text('Tôi Đã Hiểu & Đồng Ý'), findsOneWidget);
-
-      // Dismiss dialog
-      await tester.tap(find.text('Tôi Đã Hiểu & Đồng Ý'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('CẢNH BÁO BẢO MẬT BẢN THẢO'), findsNothing);
-    });
-  });
 
   group('SecurityBlurShield Widget Tests', () {
     testWidgets('Renders privacy blur shield and triggers dismiss callback', (tester) async {

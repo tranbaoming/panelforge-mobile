@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:panelforge/navigation/app_router.dart';
 import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/auth/login_page.dart';
+import 'package:panelforge/screens/explore/series_detail_page.dart';
 import 'package:panelforge/services/preferences_service.dart';
 
 const _reader = AuthState(
@@ -83,5 +84,19 @@ void main() {
 
     expect(find.byType(LoginPage, skipOffstage: false), findsNothing);
     expect(router.routerDelegate.currentConfiguration.last.matchedLocation, '/genres');
+  });
+
+  testWidgets('real router: opening another /series/:id rebuilds the detail page for that series', (tester) async {
+    final (_, router) = await _pumpApp(tester);
+    router.go('/series/a');
+    await _settle(tester);
+    final first = tester.state(find.byType(SeriesDetailPage));
+    expect((first.widget as SeriesDetailPage).seriesId, 'a');
+
+    router.go('/series/b');
+    await _settle(tester);
+    final second = tester.state(find.byType(SeriesDetailPage));
+    expect((second.widget as SeriesDetailPage).seriesId, 'b');
+    expect(identical(first, second), isFalse, reason: 'state of series a must not be reused for series b');
   });
 }

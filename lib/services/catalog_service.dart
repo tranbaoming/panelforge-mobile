@@ -1,4 +1,5 @@
 import '../models/api_dtos.dart';
+import '../models/ranking_models.dart';
 import 'api_client.dart';
 import 'preferences_service.dart';
 import 'read_heartbeat_tracker.dart';
@@ -45,6 +46,20 @@ class CatalogService {
       lastSeriesFromCache = true;
       return PagedCatalogResult.fromJson(cached);
     }
+  }
+
+  /// Bảng xếp hạng bộ truyện theo lượt đọc trong kỳ (TASK-35). GET /api/catalog/rankings
+  Future<RankingResult> getSeriesRanking(RankingPeriod period, {String? genre, int pageSize = 50}) async {
+    final response = await _client.get(
+      '/api/catalog/rankings',
+      queryParameters: {
+        'rankingType': 'series',
+        'period': period.apiValue,
+        'pageSize': pageSize,
+        if (genre != null && genre.isNotEmpty) 'genre': genre,
+      },
+    );
+    return RankingResult.fromJson(response.data as Map<String, dynamic>);
   }
 
   /// Danh mục ngôn ngữ nội dung (vi gốc, en, ja). GET /api/languages

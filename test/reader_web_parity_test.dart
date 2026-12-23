@@ -8,21 +8,24 @@ import 'package:panelforge/models/comic_model.dart';
 import 'package:panelforge/navigation/app_router.dart';
 import 'package:panelforge/navigation/read_guard.dart';
 import 'package:panelforge/providers/api_providers.dart';
-import 'package:panelforge/screens/explore/ranking_page.dart';
-import 'package:panelforge/screens/explore/updates_by_day_page.dart';
+import 'package:panelforge/models/ranking_models.dart';
+import 'package:panelforge/providers/catalog_providers.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/services/read_heartbeat_tracker.dart';
 import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
-import 'package:panelforge/widgets/interactive_scrubber.dart';
-import 'package:panelforge/widgets/vertical_page_slider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Bộ 2 chương, mỗi chương 3 trang, miễn phí.
 class _FakeCatalog extends CatalogService {
-  _FakeCatalog({this.tallManga = false, this.paidSecondChapter = false, this.hasPaidPreview = false, this.editionError});
+  _FakeCatalog({
+    this.tallManga = false,
+    this.paidSecondChapter = false,
+    this.hasPaidPreview = false,
+    this.editionError,
+  });
 
   /// Bộ manga RTL có ảnh trang thật (ảnh dọc) — dùng cho test tràn khung.
   final bool tallManga;
@@ -43,7 +46,11 @@ class _FakeCatalog extends CatalogService {
     'isUnlocked': !paidSecondChapter || n != 2,
     'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0,
     'languages': [
-      {'language': 'vi', 'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0, 'isUnlocked': !paidSecondChapter || n != 2},
+      {
+        'language': 'vi',
+        'priceVnd': paidSecondChapter && n == 2 ? 5000 : 0,
+        'isUnlocked': !paidSecondChapter || n != 2,
+      },
       if (!paidSecondChapter) {'language': 'ja'},
     ],
   };
@@ -103,12 +110,18 @@ class _FakeCatalog extends CatalogService {
       (average: 0.0, count: 0, mine: null);
 }
 
-Future<_FakeCatalog> _openReader(WidgetTester tester, {bool paidSecondChapter = false, bool hasPaidPreview = false}) async {
+Future<_FakeCatalog> _openReader(
+  WidgetTester tester, {
+  bool paidSecondChapter = false,
+  bool hasPaidPreview = false,
+}) async {
   final catalog = _FakeCatalog(paidSecondChapter: paidSecondChapter, hasPaidPreview: hasPaidPreview);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [catalogServiceProvider.overrideWithValue(catalog)],
-      child: const MaterialApp(home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1')),
+      child: const MaterialApp(
+        home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1'),
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -158,10 +171,10 @@ void main() {
     await PreferencesService.setAutoNextChapter(true);
     await _openReader(tester);
     expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
-    expect(find.byType(InteractiveScrubber), findsNothing);
-    expect(find.byType(VerticalPageScrubber), findsNothing);
-    expect(find.byType(Slider), findsNothing);
-    expect(find.text('Hết chương 1').hitTestable(), findsNothing);
+    // Thanh dưới M5 chỉ có thanh tiến độ trang, không có bộ lật trang.
+    expect(find.byType(Slider), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-page-slider')), findsOneWidget);
+    expect(find.text('Hết tập 1').hitTestable(), findsNothing);
 
     await tester.drag(find.byType(AdaptiveWebtoonView), const Offset(0, -450));
     await tester.pumpAndSettle();
@@ -169,9 +182,9 @@ void main() {
     await _scrollPastLastPage(tester);
     expect(_page(tester), 3);
     await tester.pump(const Duration(seconds: 4));
-    expect(find.text('Hết chương 1').hitTestable(), findsOneWidget);
+    expect(find.text('Hết tập 1').hitTestable(), findsOneWidget);
     expect(find.byTooltip('1 sao').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Đọc lại'));
+    await tester.fling(find.byType(AdaptiveWebtoonView), const Offset(0, 6000), 4000);
     await tester.pumpAndSettle();
     expect(_page(tester), 1);
   });
@@ -202,7 +215,8 @@ void main() {
     expect(_page(tester), 1);
 
     await _scrollPastLastPage(tester);
-    await tester.tap(find.text('Đọc tiếp Chương 2'));
+    expect(find.textContaining('Mở khóa tập 2'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('end-card-next')));
     await tester.pumpAndSettle();
 
     expect(catalog.readRequests, ['ch-1', 'ch-2']);
@@ -219,7 +233,10 @@ void main() {
     final router = container.read(appRouterProvider);
     router.go(readerPath('s1', 'ch-1'));
     await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: MaterialApp.router(routerConfig: router)),
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.byType(AdaptiveWebtoonView), findsOneWidget);
@@ -290,7 +307,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [catalogServiceProvider.overrideWithValue(catalog)],
-          child: const MaterialApp(home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1', language: 'ja')),
+          child: const MaterialApp(
+            home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1', language: 'ja'),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -320,16 +339,49 @@ void main() {
     expect(_page(tester), 1);
   });
 
+  group('M5 bars and brightness sheet', () {
+    testWidgets('bottom bar shows page progress and opens the brightness sheet, which saves its choices', (
+      tester,
+    ) async {
+      await _openReader(tester);
+      expect(find.text('1 / 3'), findsOneWidget);
+      expect(find.text('Danh sách'), findsOneWidget);
+      expect(find.text('Chế độ đọc'), findsOneWidget);
+      expect(find.text('Tải về'), findsOneWidget);
+      expect(find.byKey(const ValueKey('reader-prev-episode')), findsOneWidget);
+      expect(find.text('Tập 2 ›'), findsOneWidget);
+
+      await tester.tap(find.text('Độ sáng'));
+      await tester.pumpAndSettle();
+      expect(find.text('Độ sáng & Đọc ban đêm'), findsOneWidget);
+      expect(find.byKey(const ValueKey('reader-warm-overlay')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('reader-night-mode')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Xám đậm'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('reader-keep-awake')));
+      await tester.pumpAndSettle();
+
+      final saved = PreferencesService.getReaderSeriesSettings('s1');
+      expect(saved.nightMode, isTrue);
+      expect(saved.theme, ReaderThemeMode.dim.name);
+      expect(PreferencesService.getKeepScreenOn(), isTrue);
+      expect(find.byKey(const ValueKey('reader-warm-overlay')), findsOneWidget);
+    });
+  });
+
   group('End-of-chapter card', () {
     testWidgets('last page shows "Hết chương" with a CTA to the next chapter', (tester) async {
       final catalog = await _openReader(tester);
       expect(find.byKey(const ValueKey('end-of-chapter-card')).hitTestable(), findsNothing);
 
       await _scrollPastLastPage(tester);
-      expect(find.text('Hết chương 1'), findsOneWidget);
-      expect(find.text('Danh sách chương'), findsOneWidget);
+      expect(find.text('Hết tập 1'), findsOneWidget);
+      expect(find.text('Về danh sách tập'), findsOneWidget);
+      expect(find.text('Chia sẻ'), findsOneWidget);
 
-      await tester.tap(find.text('Đọc lại'));
+      await tester.fling(find.byType(AdaptiveWebtoonView), const Offset(0, 6000), 4000);
       await tester.pumpAndSettle();
       expect(_page(tester), 1);
       expect(find.byKey(const ValueKey('end-of-chapter-card')).hitTestable(), findsNothing);
@@ -340,8 +392,8 @@ void main() {
       expect(catalog.readRequests.last, 'ch-2');
 
       await _scrollPastLastPage(tester);
-      expect(find.text('Hết chương 2'), findsOneWidget);
-      expect(find.textContaining('Bạn đã đọc tới chương mới nhất'), findsOneWidget);
+      expect(find.text('Hết tập 2'), findsOneWidget);
+      expect(find.textContaining('Bạn đã đọc tới tập mới nhất'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('end-card-follow')));
       await tester.pumpAndSettle();
@@ -358,20 +410,6 @@ void main() {
       expect(rankByViews([a, b, c], RankingPeriod.day).map((s) => s.id), ['c', 'a', 'b']);
       expect(rankByViews([a, b, c], RankingPeriod.week).map((s) => s.id), ['b', 'a', 'c']);
       expect(rankByViews([a, b, c], RankingPeriod.month).map((s) => s.id), ['c', 'b', 'a']);
-    });
-
-    test('groupByUpdateDay groups by local day, newest first', () {
-      final now = DateTime(2026, 12, 8, 15);
-      final groups = groupByUpdateDay([
-        _series('today', updated: DateTime(2026, 12, 8, 9)),
-        _series('yesterday', updated: DateTime(2026, 12, 7, 23)),
-        _series('today2', updated: DateTime(2026, 12, 8, 11)),
-        _series('never'),
-      ], now: now);
-      expect(groups.map((g) => g.daysAgo), [0, 1]);
-      expect(groups.first.items.map((s) => s.id), ['today2', 'today']);
-      expect(updateDayLabel(groups[0]), 'Hôm nay');
-      expect(updateDayLabel(groups[1]), 'Hôm qua');
     });
   });
 
@@ -393,7 +431,9 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [catalogServiceProvider.overrideWithValue(_FakeCatalog(tallManga: true))],
-            child: const MaterialApp(home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1')),
+            child: const MaterialApp(
+              home: ComicReaderPage(seriesId: 's1', chapterId: 'ch-1'),
+            ),
           ),
         );
         // Ảnh mạng không bao giờ "settle" trong test → pump cố định.
@@ -406,3 +446,6 @@ void main() {
     }
   });
 }
+
+/// Catalog giả cho ảnh chụp M5 cục bộ (test/_shots).
+CatalogService m5CatalogForShots() => _FakeCatalog();

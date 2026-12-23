@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/notification_model.dart';
 import '../models/api_dtos.dart';
 import 'secure_storage_service.dart';
 
@@ -16,6 +18,11 @@ class PreferencesService {
   static const String _keyAppThemeMode = 'panelforge_app_theme_mode';
   static const String _keyFollows = 'panelforge_follows';
   static const String _keyFollowSeenAt = 'panelforge_follow_seen_at';
+  static const String _keyNotificationPrefs = 'panelforge_notification_prefs';
+  static const String _keyDefaultNightMode = 'panelforge_default_night_mode';
+  static const String _keyDownloadWifiOnly = 'panelforge_download_wifi_only';
+  static const String _keyAutoDownloadFollowed = 'panelforge_auto_download_followed';
+  static const String _keySeenWalletNotices = 'panelforge_seen_wallet_notices';
   static const String _keyKeepScreenOn = 'panelforge_keep_screen_on';
   static const String _keyLastSyncAt = 'panelforge_last_sync_at';
   static const String _keyPromoSeenSeries = 'panelforge_promo_seen_series';
@@ -127,7 +134,7 @@ class PreferencesService {
 
   // ─── Chế độ Sáng / Tối của ứng dụng ─────────────────────────────────────
   /// 'dark' (mặc định) | 'light' | 'system'.
-  static String getAppThemeMode() => _prefs?.getString(_keyAppThemeMode) ?? 'dark';
+  static String getAppThemeMode() => _prefs?.getString(_keyAppThemeMode) ?? 'light';
 
   static Future<void> setAppThemeMode(String mode) async => _prefs?.setString(_keyAppThemeMode, mode);
 
@@ -176,6 +183,29 @@ class PreferencesService {
   static Future<void> _writeFollowSeenAt(String seriesId, DateTime at) async {
     final map = getFollowSeenAt()..[seriesId] = at;
     await _prefs?.setString(_keyFollowSeenAt, jsonEncode(map.map((k, v) => MapEntry(k, v.toIso8601String()))));
+  }
+
+  // ─── Thông báo (M12 / M18) ──────────────────────────────────────────────
+  static NotificationPrefs getNotificationPrefs() {
+    final raw = _prefs?.getString(_keyNotificationPrefs);
+    if (raw == null || raw.isEmpty) return const NotificationPrefs();
+    try {
+      return NotificationPrefs.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return const NotificationPrefs();
+    }
+  }
+
+  static Future<void> setNotificationPrefs(NotificationPrefs prefs) async =>
+      _prefs?.setString(_keyNotificationPrefs, jsonEncode(prefs.toJson()));
+
+  /// Thông báo Ví (mã đơn + trạng thái) độc giả đã đọc; máy chủ chưa lưu trạng thái đọc cho loại này.
+  static Set<String> getSeenWalletNotices() => (_prefs?.getStringList(_keySeenWalletNotices) ?? const []).toSet();
+
+  static Future<void> addSeenWalletNotices(Iterable<String> keys) async {
+    final next = {...getSeenWalletNotices(), ...keys};
+    // Giữ gọn: chỉ 200 mục gần nhất.
+    await _prefs?.setStringList(_keySeenWalletNotices, next.toList().reversed.take(200).toList().reversed.toList());
   }
 
   // ─── Cài đặt màn Cá nhân ────────────────────────────────────────────────
@@ -315,14 +345,16 @@ class PreferencesService {
 
   /// Cài đặt đọc riêng của từng bộ truyện (chế độ đọc, nền, độ sáng).
   static ReaderSeriesSettings getReaderSeriesSettings(String seriesId) {
+    // Bộ chưa có cài đặt riêng → theo mặc định ở Hồ sơ (M13).
+    final fallback = ReaderSeriesSettings(nightMode: getDefaultNightMode());
     final raw = _prefs?.getString(_keyReaderSeriesSettings);
-    if (raw == null || raw.isEmpty) return const ReaderSeriesSettings();
+    if (raw == null || raw.isEmpty) return fallback;
     try {
       final all = jsonDecode(raw) as Map<String, dynamic>;
       final one = all[seriesId];
-      return one is Map<String, dynamic> ? ReaderSeriesSettings.fromJson(one) : const ReaderSeriesSettings();
+      return one is Map<String, dynamic> ? ReaderSeriesSettings.fromJson(one) : fallback;
     } catch (_) {
-      return const ReaderSeriesSettings();
+      return fallback;
     }
   }
 
@@ -334,6 +366,21 @@ class PreferencesService {
     all[seriesId] = settings.toJson();
     await _prefs?.setString(_keyReaderSeriesSettings, jsonEncode(all));
   }
+
+  /// Đọc ban đêm mặc định cho bộ truyện chưa chỉnh riêng (M13).
+  static bool getDefaultNightMode() => _prefs?.getBool(_keyDefaultNightMode) ?? false;
+
+  static Future<void> setDefaultNightMode(bool value) async => _prefs?.setBool(_keyDefaultNightMode, value);
+
+  /// Chỉ tải gói offline khi máy đang dùng Wi-Fi / mạng có dây (M13).
+  static bool getDownloadWifiOnly() => _prefs?.getBool(_keyDownloadWifiOnly) ?? false;
+
+  static Future<void> setDownloadWifiOnly(bool value) async => _prefs?.setBool(_keyDownloadWifiOnly, value);
+
+  /// Tự tải tập mới của truyện đang theo dõi (chỉ qua Wi-Fi, tập đã được đọc) (M13).
+  static bool getAutoDownloadFollowed() => _prefs?.getBool(_keyAutoDownloadFollowed) ?? false;
+
+  static Future<void> setAutoDownloadFollowed(bool value) async => _prefs?.setBool(_keyAutoDownloadFollowed, value);
 
   /// Tự sang chương sau khi độc giả bật tùy chọn này.
   static bool getAutoNextChapter() => _prefs?.getBool(_keyAutoNextChapter) ?? false;
@@ -750,21 +797,17 @@ class ReadingHistoryEntry {
     'readAt': readAt.toIso8601String(),
   };
 
-  ReadingHistoryEntry copyWith({
-    int? lastPageNumber,
-    int? totalPages,
-    String? language,
-    DateTime? readAt,
-  }) => ReadingHistoryEntry(
-    seriesId: seriesId,
-    seriesTitle: seriesTitle,
-    chapterId: chapterId,
-    chapterNumber: chapterNumber,
-    lastPageNumber: lastPageNumber ?? this.lastPageNumber,
-    totalPages: totalPages ?? this.totalPages,
-    language: language ?? this.language,
-    readAt: readAt ?? this.readAt,
-  );
+  ReadingHistoryEntry copyWith({int? lastPageNumber, int? totalPages, String? language, DateTime? readAt}) =>
+      ReadingHistoryEntry(
+        seriesId: seriesId,
+        seriesTitle: seriesTitle,
+        chapterId: chapterId,
+        chapterNumber: chapterNumber,
+        lastPageNumber: lastPageNumber ?? this.lastPageNumber,
+        totalPages: totalPages ?? this.totalPages,
+        language: language ?? this.language,
+        readAt: readAt ?? this.readAt,
+      );
 }
 
 /// Chương đã tải offline: đủ để hiện trong màn "Đã tải" mà không cần mạng.
@@ -785,9 +828,8 @@ class OfflineChapterInfo {
     required this.downloadedAt,
   });
 
-  String get chapterNumberLabel => chapterNumber == chapterNumber.truncateToDouble()
-      ? chapterNumber.toInt().toString()
-      : chapterNumber.toString();
+  String get chapterNumberLabel =>
+      chapterNumber == chapterNumber.truncateToDouble() ? chapterNumber.toInt().toString() : chapterNumber.toString();
 
   factory OfflineChapterInfo.fromJson(Map<String, dynamic> json) => OfflineChapterInfo(
     chapterId: json['chapterId'] as String? ?? '',
@@ -814,21 +856,51 @@ class ReaderSeriesSettings {
   final String? theme;
   final double brightness;
 
-  const ReaderSeriesSettings({this.readingMode, this.theme, this.brightness = 1.0});
+  /// Đọc ban đêm: phủ lớp ánh sáng ấm lên trang (M5 · sheet Độ sáng).
+  final bool nightMode;
 
-  ReaderSeriesSettings copyWith({String? readingMode, String? theme, double? brightness}) => ReaderSeriesSettings(
+  /// Độ ấm 0–1 khi bật đọc ban đêm.
+  final double warmth;
+
+  static const double minBrightness = 0.1;
+
+  const ReaderSeriesSettings({
+    this.readingMode,
+    this.theme,
+    this.brightness = 1.0,
+    this.nightMode = false,
+    this.warmth = 0.4,
+  });
+
+  ReaderSeriesSettings copyWith({
+    String? readingMode,
+    String? theme,
+    double? brightness,
+    bool? nightMode,
+    double? warmth,
+  }) => ReaderSeriesSettings(
     readingMode: readingMode ?? this.readingMode,
     theme: theme ?? this.theme,
     brightness: brightness ?? this.brightness,
+    nightMode: nightMode ?? this.nightMode,
+    warmth: warmth ?? this.warmth,
   );
 
   factory ReaderSeriesSettings.fromJson(Map<String, dynamic> json) => ReaderSeriesSettings(
     readingMode: json['readingMode'] as String?,
     theme: json['theme'] as String?,
-    brightness: ((json['brightness'] as num?)?.toDouble() ?? 1.0).clamp(0.2, 1.0),
+    brightness: ((json['brightness'] as num?)?.toDouble() ?? 1.0).clamp(minBrightness, 1.0),
+    nightMode: json['nightMode'] == true,
+    warmth: ((json['warmth'] as num?)?.toDouble() ?? 0.4).clamp(0.0, 1.0),
   );
 
-  Map<String, dynamic> toJson() => {'readingMode': readingMode, 'theme': theme, 'brightness': brightness};
+  Map<String, dynamic> toJson() => {
+    'readingMode': readingMode,
+    'theme': theme,
+    'brightness': brightness,
+    'nightMode': nightMode,
+    'warmth': warmth,
+  };
 }
 
 /// Một lỗi chưa bắt được trong app.

@@ -23,3 +23,15 @@ bool _isDisconnected(List<ConnectivityResult> results) {
   if (results.isEmpty) return true;
   return results.every((r) => r == ConnectivityResult.none);
 }
+
+/// Máy đang dùng Wi-Fi / mạng có dây (không tính dữ liệu di động). Không đọc được (test, web) → coi như có.
+Future<bool> isOnUnmeteredNetwork() async {
+  try {
+    final results = await Connectivity().checkConnectivity();
+    return results.any((r) => r == ConnectivityResult.wifi || r == ConnectivityResult.ethernet);
+  } on MissingPluginException {
+    return true;
+  } catch (_) {
+    return true;
+  }
+}

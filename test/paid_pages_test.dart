@@ -7,7 +7,7 @@ import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/cbz_package_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/locked_page_tile.dart';
-import 'package:panelforge/widgets/reading_mode_switcher.dart';
+import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
 
 /// CatalogService giả: trả sẵn một chương thay vì gọi mạng.
 class _FakeCatalog extends CatalogService {
@@ -83,15 +83,14 @@ void main() {
     expect(ComicPageData.fromPublicPage(bought.pages[1]).imageUrl, contains('/pages/p2/image'));
   });
 
-  for (final mode in [ReadingMode.ltr, ReadingMode.rtl, ReadingMode.webtoon]) {
-    testWidgets('Trang ngoài phần xem trước hiện ô làm mờ + một nút mở khóa chương ($mode)', (tester) async {
+  {
+    testWidgets('Trang ngoài phần xem trước hiện ô làm mờ + một nút mở khóa chương', (tester) async {
       ComicPageData? tapped;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: ReadingModeSwitcher(
+            body: AdaptiveWebtoonView(
               chapter: _previewChapter(),
-              mode: mode,
               themeMode: ReaderThemeMode.night,
               onPageChanged: (_) {},
               onTapScreen: () {},

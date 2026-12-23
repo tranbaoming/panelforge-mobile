@@ -2,18 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../navigation/read_guard.dart';
-import '../../providers/api_providers.dart';
 import '../../services/cbz_package_service.dart';
 import '../../services/preferences_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/forge_ui.dart';
 
 /// Dung lượng từng chương đã tải (chapterId → bytes), đọc từ thư mục offline trên máy.
-final downloadSizesProvider = FutureProvider.autoDispose<Map<String, int>>((ref) async {
-  final ids = ref.watch(downloadedChaptersProvider);
-  final service = ref.watch(cbzPackageServiceProvider);
-  return {for (final id in ids) id: await service.getDownloadedPackageSize(id)};
-});
 
 /// `/downloads` — chương đã tải để đọc offline: nhóm theo bộ truyện, dung lượng, xoá từng chương / xoá hết.
 class DownloadsPage extends ConsumerWidget {

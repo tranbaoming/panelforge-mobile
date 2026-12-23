@@ -82,7 +82,7 @@ enum ChapterAccessPolicy {
   }
 }
 
-  /// Trạng thái sở hữu của Reader cho từng chapter (hoặc từng ấn bản ngôn ngữ)
+/// Trạng thái sở hữu của Reader cho từng chapter (hoặc từng ấn bản ngôn ngữ)
 class ChapterEntitlement {
   final String chapterId;
   final String? language;
@@ -166,6 +166,55 @@ class ConsumeViewResult {
 // CATALOG MODELS (Reader)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Lịch ra tập nhà phát hành đặt cho bộ truyện (TASK-41). Null ở DTO = chưa đặt lịch (hoặc server cũ).
+class ReleaseScheduleDto {
+  /// Thứ trong tuần kiểu ISO / [DateTime.weekday]: 1 = Thứ Hai … 7 = Chủ nhật. Rỗng = server không đọc được thứ.
+  final List<int> days;
+
+  /// "HH:mm" theo [timeZone]; null = lịch không ghi giờ.
+  final String? time;
+
+  /// Múi giờ IANA của [time]; mặc định giờ Việt Nam.
+  final String timeZone;
+
+  /// Lịch nguyên văn nhà phát hành nhập.
+  final String? text;
+
+  const ReleaseScheduleDto({this.days = const [], this.time, this.timeZone = vietnamTimeZone, this.text});
+
+  static const String vietnamTimeZone = 'Asia/Ho_Chi_Minh';
+
+  static ReleaseScheduleDto? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final rawDays = json['days'];
+    return ReleaseScheduleDto(
+      days: rawDays is List
+          ? (rawDays.map((d) => (d as num?)?.toInt()).whereType<int>().where((d) => d >= 1 && d <= 7).toSet().toList()
+              ..sort())
+          : const [],
+      time: json['time']?.toString(),
+      timeZone: json['timeZone']?.toString() ?? vietnamTimeZone,
+      text: json['text']?.toString(),
+    );
+  }
+
+  bool get hasDays => days.isNotEmpty;
+
+  /// Giờ ra tập vào ngày [date] quy về giờ máy; null khi lịch không ghi giờ.
+  /// Giờ Việt Nam cố định UTC+7 (không đổi giờ mùa hè) nên đổi được mà không cần dữ liệu múi giờ;
+  /// múi giờ khác thì giữ nguyên giờ như ghi.
+  DateTime? timeOn(DateTime date) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})$').firstMatch(time ?? '');
+    if (m == null) return null;
+    final h = int.parse(m.group(1)!);
+    final min = int.parse(m.group(2)!);
+    if (timeZone == vietnamTimeZone || timeZone == 'Asia/Saigon') {
+      return DateTime.utc(date.year, date.month, date.day, h, min).subtract(const Duration(hours: 7)).toLocal();
+    }
+    return DateTime(date.year, date.month, date.day, h, min);
+  }
+}
+
 class PublicSeriesDto {
   final String id;
   final String title;
@@ -186,11 +235,17 @@ class PublicSeriesDto {
   final String? coverUrl;
   final bool isCompleted;
   final DateTime? createdAt;
+
   /// Lượt đọc thật (bảng chapter_views): tổng và trong 1 / 7 / 30 ngày gần nhất.
   final int viewCount;
   final int viewsLast1Day;
   final int viewsLast7Days;
   final int viewsLast30Days;
+
+  /// Sao trung bình và số lượt đánh giá (TASK-41; 0 khi chưa ai chấm hoặc server cũ).
+  final double ratingAverage;
+  final int ratingCount;
+  final ReleaseScheduleDto? releaseSchedule;
 
   PublicSeriesDto({
     required this.id,
@@ -214,6 +269,9 @@ class PublicSeriesDto {
     this.viewsLast1Day = 0,
     this.viewsLast7Days = 0,
     this.viewsLast30Days = 0,
+    this.ratingAverage = 0,
+    this.ratingCount = 0,
+    this.releaseSchedule,
   });
 
   String? get fullCoverUrl => coverUrl != null && coverUrl!.isNotEmpty ? ApiConfig.resolveUrl(coverUrl!) : null;
@@ -246,6 +304,9 @@ class PublicSeriesDto {
       viewsLast1Day: (json['viewsLast1Day'] as num?)?.toInt() ?? 0,
       viewsLast7Days: (json['viewsLast7Days'] as num?)?.toInt() ?? 0,
       viewsLast30Days: (json['viewsLast30Days'] as num?)?.toInt() ?? 0,
+      ratingAverage: (json['ratingAverage'] as num?)?.toDouble() ?? 0,
+      ratingCount: (json['ratingCount'] as num?)?.toInt() ?? 0,
+      releaseSchedule: ReleaseScheduleDto.fromJson(json['releaseSchedule']),
     );
   }
 }
@@ -323,8 +384,9 @@ class ChapterLanguageOption {
 
   Map<String, dynamic> toJson() => {'language': language, 'priceVnd': priceVnd, 'isUnlocked': isUnlocked};
 
-  static List<ChapterLanguageOption> listFromJson(dynamic raw) =>
-      (raw as List<dynamic>? ?? const []).map((e) => ChapterLanguageOption.fromJson(e as Map<String, dynamic>)).toList();
+  static List<ChapterLanguageOption> listFromJson(dynamic raw) => (raw as List<dynamic>? ?? const [])
+      .map((e) => ChapterLanguageOption.fromJson(e as Map<String, dynamic>))
+      .toList();
 }
 
 class PublicChapterSummaryDto {
@@ -452,6 +514,7 @@ class PublicSeriesDetailDto {
   final String? coverUrl;
   final bool isCompleted;
   final DateTime? createdAt;
+
   /// Lượt đọc thật (bảng chapter_views).
   final int viewCount;
 
@@ -461,6 +524,9 @@ class PublicSeriesDetailDto {
 
   /// Đánh giá của người đang đăng nhập (null nếu chưa đánh giá).
   final int? myRating;
+
+  /// Lịch ra tập nhà phát hành đặt (TASK-41); null = chưa đặt.
+  final ReleaseScheduleDto? releaseSchedule;
 
   /// Ngôn ngữ hiện tại dùng để tính giá và trạng thái mở khóa các chương.
   final String language;
@@ -489,6 +555,7 @@ class PublicSeriesDetailDto {
     this.ratingAverage = 0,
     this.ratingCount = 0,
     this.myRating,
+    this.releaseSchedule,
     this.language = 'vi',
     this.originalLanguage,
   });
@@ -520,6 +587,7 @@ class PublicSeriesDetailDto {
       ratingAverage: (json['ratingAverage'] as num?)?.toDouble() ?? 0,
       ratingCount: (json['ratingCount'] as num?)?.toInt() ?? 0,
       myRating: (json['myRating'] as num?)?.toInt(),
+      releaseSchedule: ReleaseScheduleDto.fromJson(json['releaseSchedule']),
       viewCount: (json['viewCount'] as num?)?.toInt() ?? 0,
       language: json['language']?.toString() ?? 'vi',
       originalLanguage: json['originalLanguage']?.toString(),
@@ -1038,11 +1106,7 @@ class UserWalletDto {
     );
   }
 
-  UserWalletDto copyWith({
-    int? balanceVnd,
-    List<WalletTransactionDto>? transactions,
-    Set<String>? unlockedChapterIds,
-  }) {
+  UserWalletDto copyWith({int? balanceVnd, List<WalletTransactionDto>? transactions, Set<String>? unlockedChapterIds}) {
     return UserWalletDto(
       balanceVnd: balanceVnd ?? this.balanceVnd,
       transactions: transactions ?? this.transactions,
@@ -1215,6 +1279,11 @@ class TopupResponse {
   final String purpose;
   final String status;
 
+  /// Lúc đơn được tạo (máy này ghi lại khi tạo đơn; server chưa trả). Đơn VietQR còn hiệu lực [validFor].
+  final DateTime? createdAt;
+
+  static const Duration validFor = Duration(minutes: 15);
+
   const TopupResponse({
     required this.orderId,
     required this.coins,
@@ -1227,7 +1296,26 @@ class TopupResponse {
     this.isCompleted = false,
     this.purpose = 'Topup',
     this.status = 'Pending',
+    this.createdAt,
   });
+
+  /// Hạn thanh toán (null nếu không biết lúc tạo đơn).
+  DateTime? get expiresAt => createdAt?.add(validFor);
+
+  TopupResponse stampedAt(DateTime time) => TopupResponse(
+    orderId: orderId,
+    coins: coins,
+    amountVnd: amountVnd,
+    qrCodeUrl: qrCodeUrl,
+    bankName: bankName,
+    accountNumber: accountNumber,
+    accountName: accountName,
+    transferContent: transferContent,
+    isCompleted: isCompleted,
+    purpose: purpose,
+    status: status,
+    createdAt: createdAt ?? time,
+  );
 
   String get orderCode => orderId;
 
@@ -1248,6 +1336,7 @@ class TopupResponse {
       isCompleted: json['isCompleted'] as bool? ?? false,
       purpose: json['purpose']?.toString() ?? 'Topup',
       status: json['status']?.toString() ?? 'Pending',
+      createdAt: json['createdAt'] == null ? null : DateTime.tryParse(json['createdAt'].toString()),
     );
   }
 
@@ -1263,6 +1352,7 @@ class TopupResponse {
     'isCompleted': isCompleted,
     'purpose': purpose,
     'status': status,
+    if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
   };
 }
 
@@ -1302,4 +1392,3 @@ class TransactionStatusDto {
     );
   }
 }
-

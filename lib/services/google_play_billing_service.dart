@@ -61,6 +61,10 @@ class GooglePlayBillingService {
   /// Thiết bị dùng Google Play Billing để nạp Ví (Android); nơi khác dùng VietQR.
   static bool get isSupportedPlatform => !kIsWeb && Platform.isAndroid;
 
+  /// Cho phép kiểm tra VietQR trên bản debug Android theo cấu hình build.
+  static bool get usesPlayForTopups =>
+      isSupportedPlatform && !(kDebugMode && const bool.fromEnvironment('ENABLE_DEBUG_VIETQR'));
+
   final Future<GooglePlayVerifyResult> Function(PurchaseDetails purchase) _verify;
   final Future<void> Function(PurchaseDetails purchase) _finish;
   final bool Function() _isLoggedIn;

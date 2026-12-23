@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/comic_model.dart';
+import '../models/ranking_models.dart';
 import '../services/catalog_service.dart';
 import '../services/preferences_service.dart';
 import 'api_providers.dart';
 
 /// Toàn bộ catalog công khai (mọi trang, tối đa 1000 bộ) — dùng chung cho Trang chủ, Dành cho bạn, Tìm kiếm.
 /// Backend chỉ tìm theo tên, nên app tải hết một lần rồi chia khối / lọc tại máy.
+/// Tắt retry tự động của Riverpod 3 để khi mất kết nối hiện lỗi + nút "Thử lại" ngay thay vì kẹt spinner >30s (TASK-437).
 final catalogSeriesProvider = FutureProvider<List<SeriesItem>>((ref) async {
   final service = ref.watch(catalogServiceProvider);
   final items = await loadWholeCatalog(service);
@@ -13,7 +15,7 @@ final catalogSeriesProvider = FutureProvider<List<SeriesItem>>((ref) async {
   ref.read(isServerConnectedProvider.notifier).setConnected(!fromCache);
   ref.read(catalogFromCacheProvider.notifier).set(fromCache);
   return items;
-});
+}, retry: (_, _) => null);
 
 /// true khi catalog đang hiển thị là bản đã lưu (không kết nối được máy chủ).
 final catalogFromCacheProvider = NotifierProvider<CatalogFromCacheNotifier, bool>(CatalogFromCacheNotifier.new);
@@ -129,3 +131,45 @@ class CatalogSections {
     return byViews.where((s) => s.id != series.id && s.genres.isNotEmpty && s.genres.first == g).toList();
   }
 }
+
+int viewsInPeriod(SeriesItem s, RankingPeriod period) => switch (period) {
+  RankingPeriod.day => s.viewsLast1Day,
+  RankingPeriod.week => s.viewsLast7Days,
+  RankingPeriod.month => s.viewsLast30Days,
+};
+
+/// Xếp theo lượt đọc trong kỳ; hòa thì truyện cập nhật gần hơn đứng trước.
+List<SeriesItem> rankByViews(List<SeriesItem> list, RankingPeriod period) {
+  int latest(SeriesItem s) => s.latestPublishedAt?.millisecondsSinceEpoch ?? 0;
+  return [...list]..sort((a, b) {
+    final byViews = viewsInPeriod(b, period).compareTo(viewsInPeriod(a, period));
+    return byViews != 0 ? byViews : latest(b).compareTo(latest(a));
+  });
+}
+
+/// Bảng xếp hạng tính từ catalog khi API xếp hạng không trả lời: chỉ bộ có lượt đọc trong kỳ, không có biến động.
+RankingResult rankingFromCatalog(List<SeriesItem> all, RankingPeriod period) {
+  final ranked = rankByViews(all, period).where((s) => viewsInPeriod(s, period) > 0).toList();
+  return RankingResult([
+    for (var i = 0; i < ranked.length; i++)
+      RankingEntry(
+        rank: i + 1,
+        seriesId: ranked[i].id,
+        seriesTitle: ranked[i].title,
+        readCount: viewsInPeriod(ranked[i], period),
+        coverUrl: ranked[i].coverUrl,
+        studioName: ranked[i].author,
+        genres: ranked[i].genres,
+      ),
+  ], fromCatalog: true);
+}
+
+/// Bảng xếp hạng bộ truyện theo kỳ (M2): API thật, lỗi thì tính từ catalog.
+final seriesRankingProvider = FutureProvider.family<RankingResult, RankingPeriod>((ref, period) async {
+  try {
+    return await ref.watch(catalogServiceProvider).getSeriesRanking(period);
+  } catch (_) {
+    final all = await ref.watch(catalogSeriesProvider.future);
+    return rankingFromCatalog(all, period);
+  }
+}, retry: (_, _) => null);

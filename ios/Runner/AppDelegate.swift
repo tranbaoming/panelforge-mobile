@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, FlutterStreamHandler {
@@ -28,6 +29,36 @@ import UIKit
         result(true)
       case "isScreenCaptured":
         result(UIScreen.main.isCaptured)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
+    // M18: đọc quyền thông báo của máy và mở Cài đặt của app.
+    let notificationsChannel = FlutterMethodChannel(
+      name: "com.panelforge/notifications",
+      binaryMessenger: messenger
+    )
+    notificationsChannel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "areNotificationsEnabled":
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+          let enabled = settings.authorizationStatus == .authorized
+            || settings.authorizationStatus == .provisional
+            || settings.authorizationStatus == .ephemeral
+          DispatchQueue.main.async { result(enabled) }
+        }
+      case "openNotificationSettings":
+        let target: String
+        if #available(iOS 16.0, *) {
+          target = UIApplication.openNotificationSettingsURLString
+        } else {
+          target = UIApplication.openSettingsURLString
+        }
+        if let url = URL(string: target) {
+          UIApplication.shared.open(url)
+        }
+        result(true)
       default:
         result(FlutterMethodNotImplemented)
       }
