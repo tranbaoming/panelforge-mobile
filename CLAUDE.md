@@ -48,12 +48,13 @@ Màn push (trên root navigator): `/search`, `/genres`, `/ranking`, `/schedule`,
 lib/
 ├── main.dart                          # MaterialApp.router: PfTheme.light / PfTheme.dark theo appThemeModeProvider, cỡ chữ, AppGateOverlay
 ├── design/                            # Design system (import một file: design/pf_ui.dart)
-│   ├── pf_tokens.dart                 # PfColors (context.pf: surface, surfaceContainer, onSurface*, outline*, stage*; successFg/Bg, warningFg/Bg, errorFg/Bg theo chế độ), PfSpace, PfRadius, PfText, PfMotion
-│   ├── pf_theme.dart                  # PfTheme.light / .dark (Inter, BebasNeue cho logo)
+│   ├── pf_tokens.dart                 # PfColors (context.pf: surface, surfaceContainer, onSurface*, outline*, stage*; successFg/Bg, warningFg/Bg, errorFg/Bg theo chế độ), PfSpace, PfRadius, PfStroke, PfShadow.hard, PfText, PfMotion
+│   ├── pf_theme.dart                  # PfTheme.light / .dark (Be Vietnam Pro; Bangers cho tiêu đề trang và tên truyện nổi bật)
 │   ├── pf_format.dart                 # PfFormat: vnd, date, dayMonth, time, episode, ago, dayHeading
 │   ├── pf_gallery_page.dart           # /debug/components
 │   └── components/                    # pf_bars (PfRootTopBar, PfPushedTopBar, PfNavItem), pf_buttons (PfPrimaryButton, PfOutlineButton, PfLinkButton),
-│                                      # pf_controls (PfChipBar, PfUnderlineTabs, PfSettingsRow), pf_covers (PfCover, PfSeriesRow, PfCoverGrid, PfBrandLogo),
+│                                      # pf_controls (PfChipBar, PfUnderlineTabs, PfSettingsRow), pf_covers (PfCover, PfSeriesRow, PfCoverGrid),
+│                                      # pf_comic (PfFeaturePanel, PfRays, PfLogoMark),
 │                                      # pf_surfaces (PfCard, PfDividedCard, PfStatusStrip, PfTone), pf_feedback (PfMessageCard, PfOfflineBanner, PfSkeleton,
 │                                      # PfCoverGridSkeleton, PfListSkeleton, showPfToast / pfToastSnackBar, showPfSheet)
 ├── navigation/

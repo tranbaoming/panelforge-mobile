@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'pf_ui.dart';
 
 /// Trang debug (`/debug/components`, chỉ bản debug) hiển thị toàn bộ component redesign
-/// để so trực tiếp với mockup M1–M18. Nút mặt trăng đổi sáng / tối ngay trong trang.
+/// để so trực tiếp với ảnh web trong bộ `mobile-ui-handoff`. Nút mặt trăng đổi sáng / tối ngay trong trang.
 class PfGalleryPage extends StatefulWidget {
   const PfGalleryPage({super.key});
 
@@ -82,24 +82,42 @@ class _PfGalleryPageState extends State<PfGalleryPage> {
             ],
           ),
           const PfOfflineBanner(),
-          PfStage(
-            height: 180,
-            padding: const EdgeInsets.all(PfSpace.screenMargin),
-            child: Column(
+          section(
+            'Chữ',
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text('Kỳ ảo · Lam Thu', style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
-                const SizedBox(height: PfSpace.xs),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text('Tiệm Sửa Ký Ức', style: PfText.displayMd.copyWith(color: PfColors.onStage)),
-                    ),
-                    PfPrimaryButton(label: 'Đọc ngay', compact: true, onPressed: () {}),
-                  ],
+                Text('Thư viện Ổ Ễ Ậ', style: PfText.pageTitle.copyWith(color: c.onSurface)),
+                Text('Bếp Đêm Sài Gòn', style: PfText.featureTitle.copyWith(color: c.onSurface)),
+                Text('Tiêu đề mục', style: PfText.headlineLg.copyWith(color: c.onSurface)),
+                Text(
+                  '50.000 ₫',
+                  style: PfText.displayLg.copyWith(color: c.onSurface, fontFeatures: PfText.tabular),
                 ),
+                Text(
+                  'Quán ăn chỉ mở từ nửa đêm, mỗi món ăn kể lại một ký ức.',
+                  style: PfText.bodyMd.copyWith(color: c.onSurfaceSecondary),
+                ),
+                Text('Chương 4 · 7 thg 12, 2026', style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
               ],
+            ),
+          ),
+          section(
+            'Khung nổi bật',
+            PfFeaturePanel(
+              cover: const PfCover(title: 'Bếp Đêm Sài Gòn', tilted: true),
+              tags: const [PfTag('Hoàn thành'), PfTag.ink('4 chương')],
+              title: 'Bếp Đêm Sài Gòn',
+              subtitle: 'Studio Bình Minh',
+              footer: Row(
+                children: [
+                  Expanded(
+                    child: PfPrimaryButton(label: 'Đọc chương 1', icon: Icons.play_arrow_outlined, onPressed: () {}),
+                  ),
+                  const SizedBox(width: PfSpace.md),
+                  PfOutlineButton(label: 'Lưu', onPressed: () {}),
+                ],
+              ),
             ),
           ),
           section(
@@ -138,7 +156,7 @@ class _PfGalleryPageState extends State<PfGalleryPage> {
               title: 'Phổ biến hôm nay',
               onAction: () {},
               child: SizedBox(
-                height: 210,
+                height: 250,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   children: [
@@ -196,6 +214,8 @@ class _PfGalleryPageState extends State<PfGalleryPage> {
                 ),
                 PfIconLabelButton(icon: Icons.bookmark_border_rounded, label: 'Đọc sau', onPressed: () {}),
                 const PfPrimaryButton(label: 'Đang xử lý', onPressed: null, loading: true),
+                const PfPrimaryButton(label: 'Tạo mã QR', onPressed: null),
+                PfLinkButton(label: 'Đọc chương mới nhất →', onPressed: () {}),
               ],
             ),
           ),
@@ -239,6 +259,22 @@ class _PfGalleryPageState extends State<PfGalleryPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const PfStatusStrip(icon: Icons.hourglass_top_rounded, message: 'Đang chờ thanh toán · còn 14:52'),
+                const SizedBox(height: PfSpace.sm),
+                const PfStatusStrip(
+                  tone: PfTone.success,
+                  icon: Icons.check_circle_outline,
+                  message: 'Đã mở khoá chương 5',
+                ),
+                const SizedBox(height: PfSpace.sm),
+                const PfStatusStrip(
+                  tone: PfTone.error,
+                  icon: Icons.error_outline,
+                  message: 'Thanh toán không thành công',
+                ),
+                const SizedBox(height: PfSpace.sm),
+                const PfStatusStrip(tone: PfTone.info, icon: Icons.info_outline, message: 'Chương mới ra thứ Bảy'),
+                const SizedBox(height: PfSpace.md),
+                const TextField(decoration: InputDecoration(hintText: 'Nhập số tiền')),
                 const SizedBox(height: PfSpace.md),
                 PfMessageCard.loadError(onAction: () {}),
                 const SizedBox(height: PfSpace.md),

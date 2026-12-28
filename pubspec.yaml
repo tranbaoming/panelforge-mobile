@@ -90,6 +90,8 @@ flutter:
     - assets/fonts/jetbrainsmono/
     - assets/fonts/bebasneue/
     - assets/fonts/inter/
+    - assets/fonts/bevietnampro/
+    - assets/fonts/bangers/
 
   fonts:
     - family: Inter
@@ -104,6 +106,21 @@ flutter:
           weight: 700
         - asset: assets/fonts/inter/Inter-ExtraBold.ttf
           weight: 800
+    - family: Be Vietnam Pro
+      fonts:
+        - asset: assets/fonts/bevietnampro/BeVietnamPro-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/bevietnampro/BeVietnamPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/bevietnampro/BeVietnamPro-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/bevietnampro/BeVietnamPro-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/bevietnampro/BeVietnamPro-ExtraBold.ttf
+          weight: 800
+    - family: Bangers
+      fonts:
+        - asset: assets/fonts/bangers/Bangers-Regular.ttf
     - family: BebasNeue
       fonts:
         - asset: assets/fonts/bebasneue/BebasNeue-Regular.ttf

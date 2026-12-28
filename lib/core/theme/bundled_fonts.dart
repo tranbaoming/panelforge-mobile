@@ -12,6 +12,8 @@ void configureBundledFonts() {
       'jetbrainsmono': 'JetBrains Mono',
       'bebasneue': 'Bebas Neue',
       'inter': 'Inter',
+      'bevietnampro': 'Be Vietnam Pro',
+      'bangers': 'Bangers',
     };
     for (final family in fontFamilies.entries) {
       final license = await rootBundle.loadString(

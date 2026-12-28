@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Design tokens của bộ mockup "Mobile redesign" (M1–M18).
+/// Design tokens của phong cách "khung truyện in mực", khớp khu độc giả trên web.
 ///
-/// Nguồn: khối `tailwind-config` trong mỗi `code.html` của
-/// `Mobile redesign/Mobile 1|2/stitch_panelforge_reader_mobile_prompts/*`.
-/// Màn hình mới chỉ dùng token ở đây (qua `context.pf`, `PfText`, `PfRadius`,
+/// Nguồn: `HUONG_DAN_UI_MOBILE.md` (28/12/2026), lấy từ `catalog-theme.css` và `v2.css` của web.
+/// Màn hình mới chỉ dùng token ở đây (qua `context.pf`, `PfText`, `PfRadius`, `PfStroke`,
 /// `PfSpace`, `PfMotion`), không dùng `AppColors` / `ForgeColors` cũ.
+/// Bảng tối [PfColors.dark] vẫn là bảng cũ, chờ nhóm chốt.
 
 /// Bảng màu theo chế độ sáng / tối, gắn vào [ThemeData] như một [ThemeExtension].
 @immutable
@@ -25,6 +25,7 @@ class PfColors extends ThemeExtension<PfColors> {
     required this.onSurfaceInactive,
     required this.outline,
     required this.outlineStrong,
+    required this.pen,
     required this.stageStart,
     required this.stageEnd,
   });
@@ -35,10 +36,10 @@ class PfColors extends ThemeExtension<PfColors> {
   final Color primaryContainer;
   final Color onPrimaryContainer;
 
-  /// Nền "giấy" của màn hình.
+  /// Nền của màn hình.
   final Color surface;
 
-  /// Thẻ trắng (sáng) / thẻ xám than (tối).
+  /// Nền khung.
   final Color surfaceContainer;
   final Color surfaceContainerLow;
   final Color onSurface;
@@ -50,20 +51,24 @@ class PfColors extends ThemeExtension<PfColors> {
   final Color outline;
   final Color outlineStrong;
 
+  /// Mực: viền khung, viền nút, bóng cứng.
+  final Color pen;
+
   /// Gradient "charcoal stage" (hero, header chi tiết, thẻ số dư…).
   final Color stageStart;
   final Color stageEnd;
 
   // ── Màu không đổi theo chế độ ──────────────────────────────────────────
-  static const Color accent = Color(0xFF2F6BFF);
-  static const Color tagNew = Color(0xFFFF4D5E);
+  /// Vạch tab và thanh tiến độ. Không đặt chữ trắng lên màu này (tương phản 2,8:1).
+  static const Color accent = Color(0xFFF97316);
+  static const Color tagNew = Color(0xFFC64709);
   static const Color star = Color(0xFFF59E0B);
   static const Color success = Color(0xFF15803D);
-  static const Color successContainer = Color(0xFFDCFCE7);
+  static const Color successContainer = Color(0xFFECFDF5);
   static const Color warning = Color(0xFF78350F);
-  static const Color warningContainer = Color(0xFFFEF3C7);
+  static const Color warningContainer = Color(0xFFFFFBEB);
   static const Color error = Color(0xFF9F1239);
-  static const Color errorContainer = Color(0xFFFFE4E6);
+  static const Color errorContainer = Color(0xFFFEF2F2);
   static const Color onStage = Color(0xFFFFFFFF);
   static const Color onStageMeta = Color(0xFFADAAA4);
 
@@ -77,24 +82,49 @@ class PfColors extends ThemeExtension<PfColors> {
   Color get errorFg => isDark ? const Color(0xFFFB7185) : error;
   Color get errorBg => isDark ? const Color(0xFF2E1219) : errorContainer;
 
+  // Biểu tượng và viền trạng thái. Chữ dùng *Fg ở trên vì màu chính của web chưa đủ tương phản cho chữ nhỏ.
+  Color get successIcon => isDark ? successFg : const Color(0xFF119C72);
+  Color get successBorder => isDark ? outline : const Color(0xFF6EE7B7);
+  Color get warningIcon => isDark ? warningFg : const Color(0xFFD6731E);
+  Color get warningBorder => isDark ? outline : const Color(0xFFFCD34D);
+  Color get errorIcon => isDark ? errorFg : const Color(0xFFD93A55);
+  Color get errorBorder => isDark ? outline : const Color(0xFFFDA4AF);
+  Color get infoFg => isDark ? onPrimaryContainer : const Color(0xFF2563EB);
+  Color get infoBg => isDark ? primaryContainer : const Color(0xFFEFF6FF);
+  Color get infoBorder => isDark ? outline : const Color(0xFF93C5FD);
+
+  // ── Vai trò suy ra; nhánh tối giữ màu cũ cho đến khi chốt bảng tối ──
+  /// Chữ mực đậm nhất: tab đang chọn, nút nền trắng.
+  Color get penText => isDark ? onSurface : pen;
+
+  /// Chữ và icon cam đang chọn, liên kết.
+  Color get accentText => isDark ? primary : onPrimaryContainer;
+  Color get primaryPressed => isDark ? primary : const Color(0xFFB23A0A);
+
+  /// Vạch tab đang chọn.
+  Color get marker => isDark ? const Color(0xFF2F6BFF) : accent;
+  Color get tagNewBg => isDark ? const Color(0xFFFF4D5E) : tagNew;
+  Color get onTagNew => isDark ? const Color(0xFF18181B) : Colors.white;
+
   LinearGradient get stageGradient =>
       LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [stageStart, stageEnd]);
 
   static const PfColors light = PfColors(
     brightness: Brightness.light,
-    primary: Color(0xFF255CEB),
+    primary: Color(0xFFC64709),
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFEEF3FF),
-    onPrimaryContainer: Color(0xFF00297A),
-    surface: Color(0xFFF2F1EE),
+    primaryContainer: Color(0xFFFFF4EC),
+    onPrimaryContainer: Color(0xFFB23A0A),
+    surface: Color(0xFFFFFFFF),
     surfaceContainer: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFF7F6F3),
-    onSurface: Color(0xFF18181B),
-    onSurfaceSecondary: Color(0xFF3B3A38),
-    onSurfaceMeta: Color(0xFF5E5C58),
-    onSurfaceInactive: Color(0xFF8C8984),
-    outline: Color(0xFFE6E3DE),
-    outlineStrong: Color(0xFFD6D3CD),
+    surfaceContainerLow: Color(0xFFFFF4EC),
+    onSurface: Color(0xFF20130A),
+    onSurfaceSecondary: Color(0xFF65493A),
+    onSurfaceMeta: Color(0xFF65493A),
+    onSurfaceInactive: Color(0xFF7F7871),
+    outline: Color(0xFFFBD5B8),
+    outlineStrong: Color(0xFFD6CEC5),
+    pen: Color(0xFF1A1A1A),
     stageStart: Color(0xFF141518),
     stageEnd: Color(0xFF24252A),
   );
@@ -114,6 +144,8 @@ class PfColors extends ThemeExtension<PfColors> {
     onSurfaceInactive: Color(0xFF7A7772),
     outline: Color(0xFF2A2B31),
     outlineStrong: Color(0xFF3A3B42),
+    // Tạm bằng outlineStrong, chờ chốt bảng tối.
+    pen: Color(0xFF3A3B42),
     // M16: stage tối hơn nền thẻ để vẫn tách lớp.
     stageStart: Color(0xFF0B0C0E),
     stageEnd: Color(0xFF1C1D22),
@@ -135,6 +167,7 @@ class PfColors extends ThemeExtension<PfColors> {
     onSurfaceInactive: onSurfaceInactive,
     outline: outline,
     outlineStrong: outlineStrong,
+    pen: pen,
     stageStart: stageStart,
     stageEnd: stageEnd,
   );
@@ -158,26 +191,39 @@ class PfColors extends ThemeExtension<PfColors> {
       onSurfaceInactive: l(onSurfaceInactive, other.onSurfaceInactive),
       outline: l(outline, other.outline),
       outlineStrong: l(outlineStrong, other.outlineStrong),
+      pen: l(pen, other.pen),
       stageStart: l(stageStart, other.stageStart),
       stageEnd: l(stageEnd, other.stageEnd),
     );
   }
 }
 
-/// Bo góc.
+/// Bo góc: khung, bìa, sheet đều vuông; chỉ nút và ô chọn bo 4.
 abstract final class PfRadius {
-  static const double logoTile = 8;
-  static const double cover = 10;
-  static const double tile = 14;
-  static const double card = 18;
-  static const double sheet = 24;
+  static const double cover = 0;
+  static const double tile = 0;
+  static const double card = 0;
+  static const double sheet = 0;
+  static const double control = 4;
+
+  /// Chỉ cho avatar, nút lưu tròn trên bìa và nhãn trạng thái nhỏ.
   static const double full = 9999;
 
   static const BorderRadius coverAll = BorderRadius.all(Radius.circular(cover));
   static const BorderRadius tileAll = BorderRadius.all(Radius.circular(tile));
   static const BorderRadius cardAll = BorderRadius.all(Radius.circular(card));
+  static const BorderRadius controlAll = BorderRadius.all(Radius.circular(control));
   static const BorderRadius pill = BorderRadius.all(Radius.circular(full));
   static const BorderRadius sheetTop = BorderRadius.vertical(top: Radius.circular(sheet));
+}
+
+/// Độ dày nét mực.
+abstract final class PfStroke {
+  /// Viền khung lớn, kẻ ngăn giữa các vùng trong khung.
+  static const double panel = 3;
+
+  /// Viền nút, bìa, ô nhập, hộp thoại.
+  static const double control = 2;
 }
 
 /// Khoảng cách.
@@ -200,7 +246,10 @@ abstract final class PfSpace {
 
 /// Thời lượng & đường cong chuyển động.
 abstract final class PfMotion {
-  static const Duration stateChange = Duration(milliseconds: 120);
+  static const Duration stateChange = Duration(milliseconds: 160);
+
+  /// Nút lún khi nhấn.
+  static const Duration press = Duration(milliseconds: 140);
   static const Duration sheetEnter = Duration(milliseconds: 260);
   static const Duration sheetExit = Duration(milliseconds: 180);
   static const Curve stateChangeCurve = Curves.easeOut;
@@ -208,90 +257,102 @@ abstract final class PfMotion {
   static const Curve sheetExitCurve = Cubic(0.3, 0, 1, 1);
 }
 
-/// Đổ bóng dùng trong mockup.
+/// Bóng cứng, không nhoè.
 abstract final class PfShadow {
-  /// Thẻ trắng trên nền giấy.
-  static const List<BoxShadow> card = [
-    BoxShadow(color: Color(0x0F141416), offset: Offset(0, 1), blurRadius: 2),
-    BoxShadow(color: Color(0x0F141416), offset: Offset(0, 8), blurRadius: 24),
+  /// Nút lệch 2; bìa nghiêng 4; gói nổi bật 6.
+  static List<BoxShadow> hard(PfColors c, [double offset = 2]) => [
+    BoxShadow(color: c.pen, offset: Offset(offset, offset)),
   ];
-
-  /// Ô bìa truyện.
-  static const List<BoxShadow> cover = [BoxShadow(color: Color(0x1A141416), offset: Offset(0, 2), blurRadius: 8)];
-
-  /// Nút xanh đặc chính.
-  static const List<BoxShadow> primaryButton = [
-    BoxShadow(color: Color(0x382F6BFF), offset: Offset(0, 6), blurRadius: 16),
-  ];
-
-  /// Bottom sheet.
-  static const List<BoxShadow> sheet = [BoxShadow(color: Color(0x59000000), offset: Offset(0, -8), blurRadius: 32)];
-
-  /// Ở chế độ tối bóng của thẻ gần như không thấy — bỏ để đỡ tốn vẽ.
-  static List<BoxShadow> cardFor(PfColors c) => c.isDark ? const [] : card;
 }
 
-/// Kiểu chữ: Inter cho mọi thứ, Bebas Neue cho logo.
+/// Kiểu chữ: Be Vietnam Pro cho mọi thứ, Bangers chỉ cho tiêu đề trang và tên truyện nổi bật.
 abstract final class PfText {
-  static const String inter = 'Inter';
-  static const String bebas = 'BebasNeue';
+  static const String beVietnam = 'Be Vietnam Pro';
+  static const String bangers = 'Bangers';
 
+  /// Chữ "PanelForge" cạnh logo.
   static const TextStyle brandLogo = TextStyle(
-    fontFamily: bebas,
+    fontFamily: beVietnam,
     fontSize: 22,
-    height: 24 / 22,
-    letterSpacing: 1.2,
+    height: 1.3,
+    letterSpacing: -0.66,
+    fontWeight: FontWeight.w800,
+  );
+
+  /// Tiêu đề trang ("Thư viện", "Ví"). Giãn dòng dưới 1,23 sẽ cắt dấu tiếng Việt.
+  static const TextStyle pageTitle = TextStyle(
+    fontFamily: bangers,
+    fontSize: 44,
+    height: 1.23,
     fontWeight: FontWeight.w400,
   );
-  static const TextStyle displayLg = TextStyle(
-    fontFamily: inter,
+
+  /// Tên truyện trong khung nổi bật.
+  static const TextStyle featureTitle = TextStyle(
+    fontFamily: bangers,
     fontSize: 28,
-    height: 34 / 28,
-    letterSpacing: -0.5,
+    height: 1.25,
+    fontWeight: FontWeight.w400,
+    fontStyle: FontStyle.italic,
+  );
+  static const TextStyle displayLg = TextStyle(
+    fontFamily: beVietnam,
+    fontSize: 28,
+    height: 1.3,
     fontWeight: FontWeight.w800,
   );
   static const TextStyle displayMd = TextStyle(
-    fontFamily: inter,
+    fontFamily: beVietnam,
     fontSize: 24,
-    height: 30 / 24,
-    letterSpacing: -0.3,
+    height: 1.3,
     fontWeight: FontWeight.w800,
   );
   static const TextStyle headlineLg = TextStyle(
-    fontFamily: inter,
+    fontFamily: beVietnam,
     fontSize: 20,
-    height: 26 / 20,
-    letterSpacing: -0.2,
+    height: 1.3,
+    fontWeight: FontWeight.w800,
+  );
+  static const TextStyle panelTitle = TextStyle(
+    fontFamily: beVietnam,
+    fontSize: 18,
+    height: 1.35,
     fontWeight: FontWeight.w800,
   );
   static const TextStyle titleMd = TextStyle(
-    fontFamily: inter,
+    fontFamily: beVietnam,
     fontSize: 16,
-    height: 22 / 16,
+    height: 1.4,
+    fontWeight: FontWeight.w800,
+  );
+  static const TextStyle button = TextStyle(
+    fontFamily: beVietnam,
+    fontSize: 16,
+    height: 1.35,
     fontWeight: FontWeight.w700,
   );
   static const TextStyle bodyMd = TextStyle(
-    fontFamily: inter,
+    fontFamily: beVietnam,
     fontSize: 15,
-    height: 22 / 15,
+    height: 1.55,
     fontWeight: FontWeight.w400,
   );
   static const TextStyle bodySm = TextStyle(
-    fontFamily: inter,
+    fontFamily: beVietnam,
     fontSize: 14,
-    height: 20 / 14,
+    height: 1.4,
     fontWeight: FontWeight.w700,
   );
   static const TextStyle labelMd = TextStyle(
-    fontFamily: inter,
+    fontFamily: beVietnam,
     fontSize: 13,
-    height: 18 / 13,
+    height: 1.4,
     fontWeight: FontWeight.w500,
   );
   static const TextStyle labelSm = TextStyle(
-    fontFamily: inter,
-    fontSize: 11,
-    height: 14 / 11,
+    fontFamily: beVietnam,
+    fontSize: 12,
+    height: 1.35,
     fontWeight: FontWeight.w600,
   );
 

@@ -30,7 +30,7 @@ void main() {
     expect(selected, 2);
     final xepHang = tester.widget<Text>(find.text('Xếp hạng'));
     final moi = tester.widget<Text>(find.text('Mới cập nhật'));
-    expect(xepHang.style!.color, PfColors.light.onSurface);
+    expect(xepHang.style!.color, PfColors.light.pen);
     expect(moi.style!.color, PfColors.light.onSurfaceMeta);
   });
 

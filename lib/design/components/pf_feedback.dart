@@ -5,7 +5,7 @@ import 'pf_buttons.dart';
 import 'pf_covers.dart';
 import 'pf_surfaces.dart';
 
-/// Mở bottom sheet theo mockup: nền thẻ, bo trên 24px, grab handle, tiêu đề + nút đóng.
+/// Mở bottom sheet theo mockup: nền trắng, góc vuông, kẻ mực trên, grab handle, tiêu đề + nút đóng.
 Future<T?> showPfSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -51,11 +51,7 @@ class PfSheetFrame extends StatelessWidget {
           children: [
             const SizedBox(height: PfSpace.sm),
             Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: c.outlineStrong, borderRadius: PfRadius.pill),
-              ),
+              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: c.outlineStrong)),
             ),
             if (title != null)
               Padding(
@@ -101,19 +97,23 @@ void showPfToast(BuildContext context, String message, {IconData? icon, String? 
     ..showSnackBar(pfToastSnackBar(message, icon: icon, actionLabel: actionLabel, onAction: onAction));
 }
 
-/// SnackBar kiểu toast M15-D, cho nơi đã giữ sẵn `ScaffoldMessenger` (vd. sau khi đóng sheet).
+/// SnackBar kiểu toast (nền, viền và màu chữ lấy từ `snackBarTheme`), cho nơi đã giữ sẵn `ScaffoldMessenger` (vd. sau khi đóng sheet).
 SnackBar pfToastSnackBar(String message, {IconData? icon, String? actionLabel, VoidCallback? onAction}) => SnackBar(
   duration: const Duration(seconds: 3),
   content: Row(
     children: [
-      Icon(icon ?? Icons.check_circle_rounded, size: 20, color: Colors.white),
+      Builder(
+        builder: (context) => Icon(
+          icon ?? Icons.check_circle_rounded,
+          size: 20,
+          color: context.pf.isDark ? Colors.white : context.pf.primary,
+        ),
+      ),
       const SizedBox(width: PfSpace.sm),
       Expanded(child: Text(message)),
     ],
   ),
-  action: actionLabel == null
-      ? null
-      : SnackBarAction(label: actionLabel, textColor: const Color(0xFFB5C4FF), onPressed: onAction ?? () {}),
+  action: actionLabel == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
 );
 
 /// Khối xương (skeleton) nhấp nháy nhẹ.
@@ -150,7 +150,7 @@ class _PfSkeletonState extends State<PfSkeleton> with SingleTickerProviderStateM
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: c.isDark ? c.outlineStrong : c.outline,
+            color: c.isDark ? c.outlineStrong : c.outline.withValues(alpha: 0.6),
             borderRadius: BorderRadius.circular(widget.radius),
           ),
         ),
@@ -176,7 +176,7 @@ class PfCoverGridSkeleton extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AspectRatio(
-                aspectRatio: 3 / 4,
+                aspectRatio: 2 / 3,
                 child: PfSkeleton(radius: PfRadius.cover),
               ),
               SizedBox(height: PfSpace.sm),
@@ -233,7 +233,7 @@ class PfListSkeleton extends StatelessWidget {
   }
 }
 
-/// Thẻ lỗi / trống: icon tròn, tiêu đề, mô tả, nút hành động (M15-C).
+/// Khung lỗi / trống: icon trong ô vuông, tiêu đề, mô tả, nút hành động (M15-C).
 class PfMessageCard extends StatelessWidget {
   const PfMessageCard({
     super.key,
@@ -266,10 +266,10 @@ class PfMessageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.pf;
     final (bg, fg) = switch (tone) {
-      PfTone.error => (context.pf.errorBg, context.pf.errorFg),
-      PfTone.warning => (context.pf.warningBg, context.pf.warningFg),
-      PfTone.success => (context.pf.successBg, context.pf.successFg),
-      PfTone.info => (c.primaryContainer, c.primary),
+      PfTone.error => (c.errorBg, c.errorIcon),
+      PfTone.warning => (c.warningBg, c.warningIcon),
+      PfTone.success => (c.successBg, c.successIcon),
+      PfTone.info => (c.primaryContainer, c.accentText),
     };
     return PfCard(
       padding: const EdgeInsets.all(PfSpace.xl),
@@ -279,7 +279,7 @@ class PfMessageCard extends StatelessWidget {
           Container(
             width: 56,
             height: 56,
-            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: bg, borderRadius: PfRadius.controlAll),
             child: Icon(icon, color: fg, size: 28),
           ),
           const SizedBox(height: PfSpace.lg),

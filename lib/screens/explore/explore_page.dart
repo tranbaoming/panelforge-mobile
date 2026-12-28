@@ -623,7 +623,7 @@ class _PopularTodayCard extends StatelessWidget {
       title: 'Phổ biến hôm nay',
       onAction: () => context.push('/ranking'),
       child: SizedBox(
-        height: 120 * 4 / 3 + 56,
+        height: 120 * 3 / 2 + 60,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: list.length,
