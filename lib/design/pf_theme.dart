@@ -141,7 +141,7 @@ abstract final class PfTheme {
         shape: const RoundedRectangleBorder(borderRadius: PfRadius.controlAll),
         side: WidgetStateBorderSide.resolveWith(
           (states) => BorderSide(
-            color: states.contains(WidgetState.selected) ? (c.isDark ? c.primary : c.pen) : c.outlineStrong,
+            color: states.contains(WidgetState.selected) ? c.pen : c.outlineStrong,
             width: PfStroke.control,
           ),
         ),
@@ -149,7 +149,7 @@ abstract final class PfTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: c.isDark ? c.surfaceContainerLow : c.surfaceContainer,
+        fillColor: c.surfaceContainer,
         hintStyle: t(PfText.bodyMd, c.onSurfaceInactive),
         contentPadding: const EdgeInsets.symmetric(horizontal: PfSpace.lg, vertical: 14),
         border: OutlineInputBorder(borderRadius: PfRadius.tileAll, borderSide: inkSide),
@@ -183,7 +183,7 @@ abstract final class PfTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         elevation: 0,
-        backgroundColor: c.isDark ? c.surfaceContainerLow : c.surfaceContainer,
+        backgroundColor: c.surfaceContainer,
         contentTextStyle: t(PfText.bodySm),
         actionTextColor: c.onPrimaryContainer,
         shape: RoundedRectangleBorder(side: inkSide),

@@ -4,7 +4,7 @@ import 'package:panelforge/design/pf_theme.dart';
 import 'package:panelforge/design/pf_tokens.dart';
 
 void main() {
-  test('light theme carries the web comic palette, dark palette is unchanged', () {
+  test('light theme carries the web comic palette, dark palette is option B', () {
     final light = PfTheme.light;
     final dark = PfTheme.dark;
 
@@ -19,10 +19,10 @@ void main() {
     expect(PfColors.tagNew, const Color(0xFFC64709));
 
     expect(dark.brightness, Brightness.dark);
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF111214));
-    expect(dark.extension<PfColors>()!.surfaceContainer, const Color(0xFF1C1D22));
-    expect(dark.colorScheme.primary, const Color(0xFF255CEB));
-    expect(dark.extension<PfColors>()!.stageStart, const Color(0xFF0B0C0E));
+    expect(dark.scaffoldBackgroundColor, const Color(0xFF0F0D0B));
+    expect(dark.extension<PfColors>()!.surfaceContainer, const Color(0xFF14110E));
+    expect(dark.colorScheme.primary, const Color(0xFFFB923C));
+    expect(dark.extension<PfColors>()!.stageStart, const Color(0xFF0C0A09));
   });
 
   test('typography uses Be Vietnam Pro, with Bangers for page and feature titles only', () {
@@ -52,6 +52,33 @@ void main() {
     expect(PfMotion.press, const Duration(milliseconds: 140));
     expect(PfMotion.sheetEnter, const Duration(milliseconds: 260));
     expect(PfMotion.sheetExit, const Duration(milliseconds: 180));
+  });
+
+  test('dark palette text stays readable (WCAG AA)', () {
+    const c = PfColors.dark;
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    for (final bg in [c.surfaceContainer, c.surfaceContainerLow]) {
+      for (final fg in [
+        c.onSurface,
+        c.onSurfaceSecondary,
+        c.onSurfaceMeta,
+        c.onSurfaceInactive,
+        c.accentText,
+        c.successFg,
+        c.warningFg,
+        c.errorFg,
+        c.infoFg,
+      ]) {
+        expect(contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$fg trên $bg');
+      }
+      expect(contrast(c.pen, bg), greaterThanOrEqualTo(3));
+    }
+    expect(contrast(c.onPrimary, c.primary), greaterThanOrEqualTo(4.5));
+    expect(contrast(c.onInkTag, c.inkTagBg), greaterThanOrEqualTo(4.5));
   });
 
   testWidgets('context.pf follows the active theme brightness', (tester) async {

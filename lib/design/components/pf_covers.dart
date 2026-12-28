@@ -26,9 +26,7 @@ class PfTag extends StatelessWidget {
     final (bg, fg) = switch (_kind) {
       _TagKind.main => (c.primary, c.onPrimary),
       _TagKind.fresh => (c.tagNewBg, c.onTagNew),
-      _TagKind.ink => (c.pen, Colors.white),
-      // Chế độ tối giữ nhãn UP màu cũ.
-      _TagKind.up => c.isDark ? (c.primary, c.onPrimary) : (c.pen, Colors.white),
+      _TagKind.ink || _TagKind.up => (c.inkTagBg, c.onInkTag),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm, vertical: 2),

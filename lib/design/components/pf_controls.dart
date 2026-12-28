@@ -122,10 +122,8 @@ class PfChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final bg = selected
-        ? (accentSelected ? c.primary : (c.isDark ? c.onSurface : c.surfaceContainerLow))
-        : (c.isDark ? c.surfaceContainerLow : c.surfaceContainer);
-    final fg = selected ? (accentSelected ? c.onPrimary : (c.isDark ? c.surface : c.accentText)) : c.onSurfaceSecondary;
+    final bg = selected ? (accentSelected ? c.primary : c.surfaceContainerLow) : c.surfaceContainer;
+    final fg = selected ? (accentSelected ? c.onPrimary : c.accentText) : c.onSurfaceSecondary;
     return Semantics(
       button: true,
       selected: selected,

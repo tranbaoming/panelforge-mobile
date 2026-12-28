@@ -1207,7 +1207,7 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
     );
   }
 
-  /// Cuối tập (M5): nền trắng, ba khung — tập sau, chấm sao tập theo ấn bản, các việc phụ.
+  /// Cuối tập (M5): ba khung — tập sau, chấm sao tập theo ấn bản, các việc phụ.
   /// Không bình luận / thích / lời tác giả.
   Widget _buildEndOfChapterCard(SeriesItem series, ChapterItem currentChapter) {
     final next = _nextChapterOf(series, currentChapter);
@@ -1224,118 +1224,115 @@ class _ComicReaderPageState extends ConsumerState<ComicReaderPage> with WidgetsB
         : 'Đọc tiếp ${PfFormat.episode(next.chapterNumber).toLowerCase()}';
     final currentLabel = PfFormat.episode(currentChapter.chapterNumber).toLowerCase();
     final nextSubtitle = next == null ? '' : chapterSubtitle(next.title);
-    // Luôn nền sáng như web, kể cả khi nền đọc tối.
-    return Theme(
-      data: PfTheme.light,
-      child: Builder(
-        builder: (context) {
-          final c = context.pf;
-          return Material(
-            key: const ValueKey('end-of-chapter-card'),
-            color: c.surface,
-            child: Center(
-              heightFactor: 1,
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 576),
-                padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin, vertical: PfSpace.xxl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PfFeaturePanel(
-                      cover: PfCover(title: series.title, imageUrl: next?.coverUrl ?? series.coverUrl, tilted: true),
-                      tags: [PfTag('Hết $currentLabel'), if (next != null) const PfTag.ink('Tập sau')],
-                      title: next == null
-                          ? series.title
-                          : nextSubtitle.isEmpty
-                          ? PfFormat.episode(next.chapterNumber)
-                          : nextSubtitle,
-                      titleMaxLines: 3,
-                      details: [
-                        Text(
-                          next == null
-                              ? 'Bạn đã đọc tới tập mới nhất. Theo dõi bộ truyện để nhận thông báo tập mới.'
-                              : '${series.title} · ${PfFormat.episode(next.chapterNumber)}',
-                          style: PfText.bodyMd.copyWith(color: c.onSurfaceMeta),
-                        ),
-                        if (nextLabel != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: PfSpace.sm),
-                            child: PfPrimaryButton(
-                              key: const ValueKey('end-card-next'),
-                              label: nextLabel,
-                              compact: true,
-                              expand: true,
-                              onPressed: () => _switchToChapter(next!),
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (!_isOfflinePackage) ...[
-                      const SizedBox(height: PfSpace.md),
-                      PfCard(
-                        child: ChapterRatingBar(
-                          series: series,
-                          chapterId: currentChapter.id,
-                          language: _activeLanguage,
-                          textColor: c.onSurface,
-                        ),
+    // Theo chế độ sáng / tối của app, không theo màu nền đọc.
+    return Builder(
+      builder: (context) {
+        final c = context.pf;
+        return Material(
+          key: const ValueKey('end-of-chapter-card'),
+          color: c.surface,
+          child: Center(
+            heightFactor: 1,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 576),
+              padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin, vertical: PfSpace.xxl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PfFeaturePanel(
+                    cover: PfCover(title: series.title, imageUrl: next?.coverUrl ?? series.coverUrl, tilted: true),
+                    tags: [PfTag('Hết $currentLabel'), if (next != null) const PfTag.ink('Tập sau')],
+                    title: next == null
+                        ? series.title
+                        : nextSubtitle.isEmpty
+                        ? PfFormat.episode(next.chapterNumber)
+                        : nextSubtitle,
+                    titleMaxLines: 3,
+                    details: [
+                      Text(
+                        next == null
+                            ? 'Bạn đã đọc tới tập mới nhất. Theo dõi bộ truyện để nhận thông báo tập mới.'
+                            : '${series.title} · ${PfFormat.episode(next.chapterNumber)}',
+                        style: PfText.bodyMd.copyWith(color: c.onSurfaceMeta),
                       ),
+                      if (nextLabel != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: PfSpace.sm),
+                          child: PfPrimaryButton(
+                            key: const ValueKey('end-card-next'),
+                            label: nextLabel,
+                            compact: true,
+                            expand: true,
+                            onPressed: () => _switchToChapter(next!),
+                          ),
+                        ),
                     ],
+                  ),
+                  if (!_isOfflinePackage) ...[
                     const SizedBox(height: PfSpace.md),
                     PfCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          PfCellGrid(
-                            children: [
-                              _EndAction(
-                                key: const ValueKey('end-card-list'),
-                                icon: Icons.format_list_bulleted_rounded,
-                                label: 'Danh sách tập',
-                                onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
-                              ),
-                              _EndAction(
-                                key: const ValueKey('end-card-again'),
-                                icon: Icons.replay_rounded,
-                                label: 'Đọc lại',
-                                onTap: () => _readerViewKey.currentState?.jumpToPage(1),
-                              ),
-                              if (!_isOfflinePackage)
-                                _EndAction(
-                                  key: const ValueKey('end-card-share'),
-                                  icon: Icons.share_outlined,
-                                  label: 'Chia sẻ',
-                                  onTap: () => _share(series),
-                                ),
-                              _EndAction(
-                                key: const ValueKey('end-card-episodes'),
-                                icon: Icons.arrow_back_rounded,
-                                label: 'Về trang truyện',
-                                onTap: () => context.go('/series/${series.id}'),
-                              ),
-                            ],
-                          ),
-                          if (!_isOfflinePackage) ...[
-                            Divider(height: 1, thickness: 1, color: c.outline),
-                            _EndAction(
-                              key: const ValueKey('end-card-follow'),
-                              icon: following ? Icons.notifications_active_rounded : Icons.notifications_outlined,
-                              label: following ? 'Đang theo dõi' : 'Theo dõi',
-                              onTap: _followBusy ? null : () => _toggleFollow(series),
-                            ),
-                          ],
-                        ],
+                      child: ChapterRatingBar(
+                        series: series,
+                        chapterId: currentChapter.id,
+                        language: _activeLanguage,
+                        textColor: c.onSurface,
                       ),
                     ),
                   ],
-                ),
+                  const SizedBox(height: PfSpace.md),
+                  PfCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        PfCellGrid(
+                          children: [
+                            _EndAction(
+                              key: const ValueKey('end-card-list'),
+                              icon: Icons.format_list_bulleted_rounded,
+                              label: 'Danh sách tập',
+                              onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
+                            ),
+                            _EndAction(
+                              key: const ValueKey('end-card-again'),
+                              icon: Icons.replay_rounded,
+                              label: 'Đọc lại',
+                              onTap: () => _readerViewKey.currentState?.jumpToPage(1),
+                            ),
+                            if (!_isOfflinePackage)
+                              _EndAction(
+                                key: const ValueKey('end-card-share'),
+                                icon: Icons.share_outlined,
+                                label: 'Chia sẻ',
+                                onTap: () => _share(series),
+                              ),
+                            _EndAction(
+                              key: const ValueKey('end-card-episodes'),
+                              icon: Icons.arrow_back_rounded,
+                              label: 'Về trang truyện',
+                              onTap: () => context.go('/series/${series.id}'),
+                            ),
+                          ],
+                        ),
+                        if (!_isOfflinePackage) ...[
+                          Divider(height: 1, thickness: 1, color: c.outline),
+                          _EndAction(
+                            key: const ValueKey('end-card-follow'),
+                            icon: following ? Icons.notifications_active_rounded : Icons.notifications_outlined,
+                            label: following ? 'Đang theo dõi' : 'Theo dõi',
+                            onTap: _followBusy ? null : () => _toggleFollow(series),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 

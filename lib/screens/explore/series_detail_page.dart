@@ -574,7 +574,7 @@ class _LibraryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final fg = active ? (c.isDark ? c.onPrimaryContainer : c.accentText) : c.onSurfaceSecondary;
+    final fg = active ? c.accentText : c.onSurfaceSecondary;
     return Semantics(
       button: true,
       toggled: active,

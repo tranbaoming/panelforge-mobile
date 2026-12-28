@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 /// Nguồn: `HUONG_DAN_UI_MOBILE.md` (28/12/2026), lấy từ `catalog-theme.css` và `v2.css` của web.
 /// Màn hình mới chỉ dùng token ở đây (qua `context.pf`, `PfText`, `PfRadius`, `PfStroke`,
 /// `PfSpace`, `PfMotion`).
-/// Bảng tối [PfColors.dark] vẫn là bảng cũ, chờ nhóm chốt.
+/// Bảng tối [PfColors.dark] chốt ngày 28/12/2026: nền nâu đen, nét mực đổi thành kem dịu, nút cam chữ mực.
 
 /// Bảng màu theo chế độ sáng / tối, gắn vào [ThemeData] như một [ThemeExtension].
 @immutable
@@ -79,36 +79,40 @@ class PfColors extends ThemeExtension<PfColors> {
   bool get isDark => brightness == Brightness.dark;
 
   // ── Màu trạng thái theo chế độ (M16): chữ/biểu tượng sáng hơn và nền trầm hơn ở chế độ tối ──
-  Color get successFg => isDark ? const Color(0xFF4ADE80) : success;
-  Color get successBg => isDark ? const Color(0xFF12291B) : successContainer;
-  Color get warningFg => isDark ? const Color(0xFFFBBF24) : warning;
-  Color get warningBg => isDark ? const Color(0xFF2E2410) : warningContainer;
-  Color get errorFg => isDark ? const Color(0xFFFB7185) : error;
-  Color get errorBg => isDark ? const Color(0xFF2E1219) : errorContainer;
+  Color get successFg => isDark ? const Color(0xFF7EE8C0) : success;
+  Color get successBg => isDark ? const Color(0xFF132D22) : successContainer;
+  Color get warningFg => isDark ? const Color(0xFFFFB26B) : warning;
+  Color get warningBg => isDark ? const Color(0xFF3B2511) : warningContainer;
+  Color get errorFg => isDark ? const Color(0xFFFF7D8C) : error;
+  Color get errorBg => isDark ? const Color(0xFF3B191C) : errorContainer;
 
   // Biểu tượng và viền trạng thái. Chữ dùng *Fg ở trên vì màu chính của web chưa đủ tương phản cho chữ nhỏ.
   Color get successIcon => isDark ? successFg : const Color(0xFF119C72);
-  Color get successBorder => isDark ? outline : const Color(0xFF6EE7B7);
+  Color get successBorder => isDark ? successFg.withValues(alpha: 0.45) : const Color(0xFF6EE7B7);
   Color get warningIcon => isDark ? warningFg : const Color(0xFFD6731E);
-  Color get warningBorder => isDark ? outline : const Color(0xFFFCD34D);
+  Color get warningBorder => isDark ? warningFg.withValues(alpha: 0.45) : const Color(0xFFFCD34D);
   Color get errorIcon => isDark ? errorFg : const Color(0xFFD93A55);
-  Color get errorBorder => isDark ? outline : const Color(0xFFFDA4AF);
-  Color get infoFg => isDark ? onPrimaryContainer : const Color(0xFF2563EB);
-  Color get infoBg => isDark ? primaryContainer : const Color(0xFFEFF6FF);
-  Color get infoBorder => isDark ? outline : const Color(0xFF93C5FD);
+  Color get errorBorder => isDark ? errorFg.withValues(alpha: 0.45) : const Color(0xFFFDA4AF);
+  Color get infoFg => isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+  Color get infoBg => isDark ? const Color(0xFF222C38) : const Color(0xFFEFF6FF);
+  Color get infoBorder => isDark ? infoFg.withValues(alpha: 0.45) : const Color(0xFF93C5FD);
 
-  // ── Vai trò suy ra; nhánh tối giữ màu cũ cho đến khi chốt bảng tối ──
+  // ── Vai trò suy ra ──
   /// Chữ mực đậm nhất: tab đang chọn, nút nền trắng.
   Color get penText => isDark ? onSurface : pen;
 
+  /// Nhãn đặc màu mực (UP, số tập): chế độ tối đảo thành nền kem chữ mực.
+  Color get inkTagBg => isDark ? onSurface : pen;
+  Color get onInkTag => isDark ? onPrimary : Colors.white;
+
   /// Chữ và icon cam đang chọn, liên kết.
-  Color get accentText => isDark ? primary : onPrimaryContainer;
-  Color get primaryPressed => isDark ? primary : const Color(0xFFB23A0A);
+  Color get accentText => onPrimaryContainer;
+  Color get primaryPressed => isDark ? accent : const Color(0xFFB23A0A);
 
   /// Vạch tab đang chọn.
-  Color get marker => isDark ? const Color(0xFF2F6BFF) : accent;
-  Color get tagNewBg => isDark ? const Color(0xFFFF4D5E) : tagNew;
-  Color get onTagNew => isDark ? const Color(0xFF18181B) : Colors.white;
+  Color get marker => accent;
+  Color get tagNewBg => isDark ? primary : tagNew;
+  Color get onTagNew => onPrimary;
 
   LinearGradient get stageGradient =>
       LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [stageStart, stageEnd]);
@@ -135,24 +139,23 @@ class PfColors extends ThemeExtension<PfColors> {
 
   static const PfColors dark = PfColors(
     brightness: Brightness.dark,
-    primary: Color(0xFF255CEB),
-    onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFF162447),
-    onPrimaryContainer: Color(0xFFB5C4FF),
-    surface: Color(0xFF111214),
-    surfaceContainer: Color(0xFF1C1D22),
-    surfaceContainerLow: Color(0xFF16171B),
-    onSurface: Color(0xFFF3F2EF),
-    onSurfaceSecondary: Color(0xFFD6D3CD),
-    onSurfaceMeta: Color(0xFFA09D97),
-    onSurfaceInactive: Color(0xFF7A7772),
-    outline: Color(0xFF2A2B31),
-    outlineStrong: Color(0xFF3A3B42),
-    // Tạm bằng outlineStrong, chờ chốt bảng tối.
-    pen: Color(0xFF3A3B42),
-    // M16: stage tối hơn nền thẻ để vẫn tách lớp.
-    stageStart: Color(0xFF0B0C0E),
-    stageEnd: Color(0xFF1C1D22),
+    primary: Color(0xFFFB923C),
+    onPrimary: Color(0xFF1C1917),
+    primaryContainer: Color(0xFF33220F),
+    onPrimaryContainer: Color(0xFFFDBA74),
+    surface: Color(0xFF0F0D0B),
+    surfaceContainer: Color(0xFF14110E),
+    surfaceContainerLow: Color(0xFF261C13),
+    onSurface: Color(0xFFF4F0E8),
+    onSurfaceSecondary: Color(0xFFB5B2AB),
+    onSurfaceMeta: Color(0xFF9F9B95),
+    onSurfaceInactive: Color(0xFF8F8A83),
+    outline: Color(0xFF33302D),
+    outlineStrong: Color(0xFF534F4B),
+    // Kem dịu hơn chữ: viền 3 px sáng như chữ sẽ chói khi đọc đêm.
+    pen: Color(0xFFA39A8D),
+    stageStart: Color(0xFF0C0A09),
+    stageEnd: Color(0xFF14110E),
   );
 
   @override
