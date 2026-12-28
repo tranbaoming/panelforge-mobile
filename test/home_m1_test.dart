@@ -133,8 +133,12 @@ void main() {
   testWidgets('Mới cập nhật filters by day and tags new / updated series', (tester) async {
     await _pumpHome(tester);
 
+    final discover = find.byKey(const ValueKey('home-discover'));
+    // Tất cả: mỗi ngày phát hành một khung.
+    expect(find.descendant(of: discover, matching: find.textContaining('tháng 12 năm 2026')), findsNWidgets(3));
+    await tester.tap(find.text('Hôm nay'));
+    await tester.pump(const Duration(milliseconds: 300));
     // Hôm nay: chỉ Tiệm Sửa Ký Ức, gắn UP.
-    final discover = find.ancestor(of: find.text('Mới cập nhật'), matching: find.byType(PfCard)).first;
     expect(find.descendant(of: discover, matching: find.text('Tiệm Sửa Ký Ức')), findsOneWidget);
     expect(find.descendant(of: discover, matching: find.text('Rồng Giấy')), findsNothing);
     expect(find.descendant(of: discover, matching: find.text('UP')), findsOneWidget);
@@ -162,6 +166,8 @@ void main() {
     final schedule = find.ancestor(of: find.text('Lịch ra tập'), matching: find.byType(PfCard)).first;
     expect(find.descendant(of: schedule, matching: find.text('Tập 36 · 20:00')), findsOneWidget);
 
+    await tester.ensureVisible(find.descendant(of: schedule, matching: find.text('T2')));
+    await tester.pump();
     await tester.tap(find.descendant(of: schedule, matching: find.text('T2')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.descendant(of: schedule, matching: find.text('Tập 82 · 21:00')), findsOneWidget);

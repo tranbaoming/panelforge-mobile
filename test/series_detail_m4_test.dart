@@ -132,7 +132,11 @@ void main() {
     await _pump(tester);
 
     expect(find.text('Tiệm Sửa Ký Ức'), findsOneWidget);
-    expect(find.text('Lam Thu · Siêu nhiên · Đang ra'), findsOneWidget);
+    expect(find.text('Lam Thu'), findsOneWidget);
+    expect(find.text('Đang ra'), findsOneWidget);
+    for (final info in ['Siêu nhiên', 'Webtoon', '17/12/2026']) {
+      expect(find.text(info), findsWidgets);
+    }
     expect(find.text('4,8 (12.430)'), findsOneWidget);
     expect(find.text('1,2 Tr lượt xem'), findsOneWidget);
     expect(find.text('Đọc từ tập 1'), findsOneWidget);
@@ -149,6 +153,7 @@ void main() {
     final ep1 = find.byKey(const ValueKey('episode-ch-1'));
     expect(find.descendant(of: ep1, matching: find.text('Đã mua')), findsNothing);
     expect(find.descendant(of: ep1, matching: find.textContaining('đ')), findsNothing);
+    expect(find.descendant(of: ep1, matching: find.text('Miễn phí')), findsOneWidget);
     // Mới nhất trước.
     expect(tester.getTopLeft(ep3).dy, lessThan(tester.getTopLeft(ep1).dy));
     await tester.tap(find.text('Mới nhất'));

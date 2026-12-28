@@ -117,7 +117,12 @@ class PfFeaturePanel extends StatelessWidget {
     required this.title,
     this.tags = const [],
     this.subtitle,
+    this.details = const [],
     this.footer,
+    this.footerPadding = const EdgeInsets.all(PfSpace.lg),
+    this.titleMaxLines,
+    this.titleSize,
+    this.onTap,
   });
 
   /// Thường là `PfCover(tilted: true)`.
@@ -125,63 +130,163 @@ class PfFeaturePanel extends StatelessWidget {
   final String title;
   final List<Widget> tags;
   final String? subtitle;
+
+  /// Các dòng dưới tên Studio (lượt xem, sao, nút…).
+  final List<Widget> details;
   final Widget? footer;
+  final EdgeInsetsGeometry footerPadding;
+  final int? titleMaxLines;
+
+  /// Cỡ tên truyện, mặc định 28.
+  final double? titleSize;
+
+  /// Chạm vào phần bìa và chữ (không gồm [footer]).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
     final side = BorderSide(color: c.pen, width: PfStroke.panel);
+    final top = IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 37,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(border: Border(right: side)),
+              child: PfRays(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(PfSpace.md, PfSpace.lg, PfSpace.lg, PfSpace.lg),
+                  child: Center(child: cover),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 63,
+            child: Padding(
+              padding: const EdgeInsets.all(PfSpace.lg),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (tags.isNotEmpty) Wrap(spacing: PfSpace.xs, runSpacing: PfSpace.xs, children: tags),
+                  const SizedBox(height: PfSpace.sm),
+                  Text(
+                    title,
+                    maxLines: titleMaxLines,
+                    overflow: titleMaxLines == null ? null : TextOverflow.ellipsis,
+                    style: PfText.featureTitle.copyWith(color: c.onSurface, fontSize: titleSize),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: PfSpace.xs),
+                    Text(subtitle!, style: PfText.bodySm.copyWith(color: c.onSurface)),
+                  ],
+                  for (final d in details) ...[const SizedBox(height: PfSpace.xs), d],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     return Container(
       decoration: BoxDecoration(color: c.surfaceContainer, border: Border.fromBorderSide(side)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  flex: 37,
-                  child: DecoratedBox(
-                    position: DecorationPosition.foreground,
-                    decoration: BoxDecoration(border: Border(right: side)),
-                    child: PfRays(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(PfSpace.md, PfSpace.lg, PfSpace.lg, PfSpace.lg),
-                        child: Center(child: cover),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 63,
-                  child: Padding(
-                    padding: const EdgeInsets.all(PfSpace.lg),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (tags.isNotEmpty) Wrap(spacing: PfSpace.xs, runSpacing: PfSpace.xs, children: tags),
-                        const SizedBox(height: PfSpace.sm),
-                        Text(title, style: PfText.featureTitle.copyWith(color: c.onSurface)),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: PfSpace.xs),
-                          Text(subtitle!, style: PfText.bodySm.copyWith(color: c.onSurface)),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          if (onTap == null)
+            top
+          else
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(onTap: onTap, child: top),
             ),
-          ),
           if (footer != null)
             Container(
-              padding: const EdgeInsets.all(PfSpace.lg),
+              padding: footerPadding,
               decoration: BoxDecoration(border: Border(top: side)),
               child: footer,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lưới ô ngăn bằng kẻ mảnh, đặt trong khung có `padding: EdgeInsets.zero`. Ô trong cùng hàng cao bằng nhau.
+class PfCellGrid extends StatelessWidget {
+  const PfCellGrid({super.key, required this.children, this.columns = 2, this.ruleColor, this.ruleWidth = 1});
+
+  final List<Widget> children;
+  final int columns;
+  final Color? ruleColor;
+  final double ruleWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final rule = BorderSide(color: ruleColor ?? context.pf.outline, width: ruleWidth);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var start = 0; start < children.length; start += columns)
+          DecoratedBox(
+            decoration: BoxDecoration(border: start == 0 ? null : Border(top: rule)),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = start; i < start + columns; i++)
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(border: i == start ? null : Border(left: rule)),
+                        child: i < children.length ? children[i] : const SizedBox.shrink(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Ô thông tin trong [PfCellGrid]: nhãn nhỏ trên, giá trị đậm dưới.
+class PfInfoCell extends StatelessWidget {
+  const PfInfoCell({super.key, required this.label, required this.value, this.center = true, this.valueStyle});
+
+  final String label;
+  final String value;
+  final bool center;
+  final TextStyle? valueStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    final align = center ? TextAlign.center : TextAlign.start;
+    final text = Text(
+      value,
+      textAlign: align,
+      style: (valueStyle ?? PfText.titleMd).copyWith(color: c.onSurface),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.md),
+      child: Column(
+        crossAxisAlignment: center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            textAlign: align,
+            style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
+          ),
+          const SizedBox(height: 2),
+          // Ngày, số tiền không có dấu cách: thu nhỏ thay vì gãy giữa chừng.
+          if (value.contains(' ')) text else FittedBox(fit: BoxFit.scaleDown, child: text),
         ],
       ),
     );

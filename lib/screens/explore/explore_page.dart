@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,8 +15,8 @@ import '../../providers/notification_providers.dart';
 import '../../services/preferences_service.dart';
 import 'schedule_page.dart';
 
-/// M1 — Trang chủ "Truyện": hero charcoal (truyện nổi bật tuần), thẻ "Đọc tiếp" chồng lên hero,
-/// thẻ tab Mới cập nhật / Dành cho bạn / Xếp hạng, thẻ Thể loại, Phổ biến hôm nay và Lịch ra tập.
+/// M1 — Trang chủ "Truyện": truyện nổi bật tuần (bìa nghiêng), khung "Đọc tiếp",
+/// tab Mới cập nhật / Dành cho bạn / Xếp hạng, khung Thể loại, Phổ biến hôm nay và Lịch ra tập.
 /// Mọi khối dùng số liệu thật của catalog (lượt đọc, ngày phát hành) — không có số liệu giả.
 class ExplorePage extends ConsumerStatefulWidget {
   const ExplorePage({super.key, this.now});
@@ -142,15 +143,21 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
             key: ValueKey('offline-banner'),
             message: 'Không có kết nối — đang hiển thị danh sách đã lưu. Kéo xuống để thử lại.',
           ),
-        _HeroWithContinue(
-          featured: featured,
-          continueEntry: continueEntry,
-          onOpenSeries: _openSeries,
-          onContinue: (s, e) => context.push(readerPath(s.id, e.chapterId, language: e.language)),
-        ),
-        const SizedBox(height: PfSpace.cardGap),
+        if (featured.isNotEmpty) _FeaturedCarousel(featured: featured, onOpenSeries: _openSeries),
+        if (continueEntry case (:final series, :final entry)) ...[
+          const SizedBox(height: PfSpace.cardGap),
+          pad(
+            _ContinueCard(
+              series: series,
+              entry: entry,
+              onTap: () => context.push(readerPath(series.id, entry.chapterId, language: entry.language)),
+            ),
+          ),
+        ],
+        const SizedBox(height: PfSpace.lg),
         pad(
-          _DiscoverCard(
+          _DiscoverSection(
+            key: const ValueKey('home-discover'),
             sections: sections,
             tab: _tab,
             dayChip: _dayChip,
@@ -161,7 +168,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
           ),
         ),
         if (sections.genres.isNotEmpty) ...[
-          const SizedBox(height: PfSpace.cardGap),
+          const SizedBox(height: PfSpace.xxl),
           pad(_GenresCard(genres: sections.genres.map((g) => g.genre).take(8).toList())),
         ],
         const SizedBox(height: PfSpace.cardGap),
@@ -225,25 +232,18 @@ class _EmptyBody extends StatelessWidget {
   }
 }
 
-/// Hero 260px (lướt ngang tối đa 3 bộ, chấm trang) + thẻ "Đọc tiếp" chồng lên hero 32px.
-class _HeroWithContinue extends StatefulWidget {
-  const _HeroWithContinue({
-    required this.featured,
-    required this.continueEntry,
-    required this.onOpenSeries,
-    required this.onContinue,
-  });
+/// Truyện nổi bật (lướt ngang tối đa 3 bộ, chấm trang): bìa nghiêng bên trái, tên Bangers, nút "Đọc ngay".
+class _FeaturedCarousel extends StatefulWidget {
+  const _FeaturedCarousel({required this.featured, required this.onOpenSeries});
 
   final List<SeriesItem> featured;
-  final ({SeriesItem series, ReadingHistoryEntry entry})? continueEntry;
   final ValueChanged<SeriesItem> onOpenSeries;
-  final void Function(SeriesItem, ReadingHistoryEntry) onContinue;
 
   @override
-  State<_HeroWithContinue> createState() => _HeroWithContinueState();
+  State<_FeaturedCarousel> createState() => _FeaturedCarouselState();
 }
 
-class _HeroWithContinueState extends State<_HeroWithContinue> {
+class _FeaturedCarouselState extends State<_FeaturedCarousel> {
   final _controller = PageController();
   int _page = 0;
   Timer? _autoplay;
@@ -253,7 +253,7 @@ class _HeroWithContinueState extends State<_HeroWithContinue> {
     super.initState();
     if (widget.featured.length > 1) {
       _autoplay = Timer.periodic(const Duration(seconds: 6), (_) {
-        if (!mounted || !_controller.hasClients) return;
+        if (!mounted || !_controller.hasClients || MediaQuery.disableAnimationsOf(context)) return;
         final next = (_page + 1) % widget.featured.length;
         _controller.animateToPage(next, duration: PfMotion.sheetEnter, curve: PfMotion.sheetEnterCurve);
       });
@@ -269,112 +269,133 @@ class _HeroWithContinueState extends State<_HeroWithContinue> {
 
   @override
   Widget build(BuildContext context) {
-    final hero = SizedBox(
-      height: PfSpace.heroHeight,
-      child: widget.featured.isEmpty
-          ? PfStage(child: const SizedBox.expand())
-          : Stack(
-              children: [
-                PageView.builder(
-                  controller: _controller,
-                  itemCount: widget.featured.length,
-                  onPageChanged: (i) => setState(() => _page = i),
-                  itemBuilder: (context, i) => _HeroSlide(
-                    series: widget.featured[i],
-                    bottomInset: widget.continueEntry == null ? PfSpace.lg : 48,
-                    onOpen: () => widget.onOpenSeries(widget.featured[i]),
-                  ),
-                ),
-                if (widget.featured.length > 1)
-                  Positioned(
-                    left: PfSpace.screenMargin,
-                    bottom: widget.continueEntry == null ? PfSpace.sm : 40,
-                    child: _Dots(count: widget.featured.length, index: _page),
-                  ),
-              ],
-            ),
-    );
-    final entry = widget.continueEntry;
-    if (entry == null) return hero;
-    return Stack(
+    final c = context.pf;
+    // PageView cần chiều cao cố định: phần chữ cao theo cỡ chữ hệ thống, không thấp hơn bìa.
+    final textHeight = MediaQuery.textScalerOf(context).scale(180);
+    final height = PfSpace.xl + math.max(_FeaturedSlide.coverHeight + PfSpace.md, textHeight) + PfSpace.lg + 60;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        hero,
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            PfSpace.screenMargin,
-            PfSpace.heroHeight - PfSpace.xxl,
-            PfSpace.screenMargin,
-            0,
+        SizedBox(
+          height: height,
+          child: PageView.builder(
+            controller: _controller,
+            itemCount: widget.featured.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) =>
+                _FeaturedSlide(series: widget.featured[i], onOpen: () => widget.onOpenSeries(widget.featured[i])),
           ),
-          child: _ContinueCard(
-            series: entry.series,
-            entry: entry.entry,
-            onTap: () => widget.onContinue(entry.series, entry.entry),
-          ),
+        ),
+        if (widget.featured.length > 1) ...[
+          const SizedBox(height: PfSpace.xs),
+          _Dots(count: widget.featured.length, index: _page),
+        ],
+        Container(
+          margin: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.md, PfSpace.screenMargin, 0),
+          height: PfStroke.control,
+          color: c.pen,
         ),
       ],
     );
   }
 }
 
-class _HeroSlide extends StatelessWidget {
-  const _HeroSlide({required this.series, required this.bottomInset, required this.onOpen});
+class _FeaturedSlide extends StatelessWidget {
+  const _FeaturedSlide({required this.series, required this.onOpen});
+
+  static const double coverWidth = 124;
+  static const double coverHeight = coverWidth * 3 / 2;
 
   final SeriesItem series;
-  final double bottomInset;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.pf;
     final meta = [if (series.genres.isNotEmpty) series.genres.first, series.author].join(' · ');
-    final url = series.coverUrl;
     return Semantics(
       label: 'Truyện nổi bật',
-      child: GestureDetector(
+      child: InkWell(
         onTap: onOpen,
-        child: PfStage(
-          background: url == null || url.isEmpty
-              ? null
-              : Opacity(
-                  opacity: 0.85,
-                  child: Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
-                ),
-          padding: EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.lg, PfSpace.screenMargin, bottomInset + 16),
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: PfText.labelMd.copyWith(color: PfColors.onStageMeta),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.xl, PfSpace.screenMargin, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    const SizedBox(width: PfSpace.sm),
+                    PfCover(title: series.title, imageUrl: series.coverUrl, width: coverWidth, tilted: true),
+                    const SizedBox(width: PfSpace.xl),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.local_fire_department_outlined, size: 18, color: c.accentText),
+                              const SizedBox(width: PfSpace.xs),
+                              Expanded(
+                                child: Text(
+                                  series.viewsLast7Days > 0 ? 'ĐỌC NHIỀU TUẦN NÀY' : 'ĐỌC NHIỀU NHẤT',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: PfText.labelSm.copyWith(color: c.accentText, fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: PfSpace.xs),
+                          Text(
+                            series.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: PfText.featureTitle.copyWith(color: c.onSurface),
+                          ),
+                          const SizedBox(height: PfSpace.xs),
+                          Text(
+                            meta,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: PfText.bodySm.copyWith(fontSize: 13, color: c.onSurface),
+                          ),
+                          const SizedBox(height: PfSpace.xs),
+                          _CountLine(series: series),
+                        ],
                       ),
-                      const SizedBox(height: PfSpace.xs),
-                      Text(
-                        series.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: PfText.displayMd.copyWith(color: PfColors.onStage),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: PfSpace.md),
-                PfPrimaryButton(label: 'Đọc ngay', compact: true, onPressed: onOpen),
-              ],
-            ),
+              ),
+              const SizedBox(height: PfSpace.lg),
+              PfPrimaryButton(label: 'Đọc ngay', icon: Icons.play_arrow_outlined, expand: true, onPressed: onOpen),
+              const SizedBox(height: PfSpace.xs),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+/// "36 tập · 1,2 Tr lượt xem".
+class _CountLine extends StatelessWidget {
+  const _CountLine({required this.series});
+
+  final SeriesItem series;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    [
+      if (series.totalChapters > 0) '${PfFormat.grouped(series.totalChapters)} tập',
+      '${PfFormat.compact(series.views)} lượt xem',
+    ].join(' · '),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: PfText.labelMd.copyWith(color: context.pf.onSurfaceMeta, fontFeatures: PfText.tabular),
+  );
 }
 
 class _Dots extends StatelessWidget {
@@ -385,20 +406,19 @@ class _Dots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.pf;
     return Semantics(
       label: 'Trang ${index + 1} trên $count',
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           for (var i = 0; i < count; i++)
             AnimatedContainer(
               duration: PfMotion.stateChange,
-              margin: const EdgeInsets.only(right: 6),
-              width: i == index ? 16 : 6,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == index ? 20 : 8,
               height: 6,
-              decoration: BoxDecoration(
-                color: i == index ? PfColors.accent : PfColors.onStage.withValues(alpha: 0.35),
-                borderRadius: PfRadius.pill,
-              ),
+              color: i == index ? c.marker : c.outlineStrong,
             ),
         ],
       ),
@@ -423,13 +443,13 @@ class _ContinueCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          PfCover(title: series.title, imageUrl: series.coverUrl, width: 64, aspectRatio: 1),
+          PfCover(title: series.title, imageUrl: series.coverUrl, width: 56),
           const SizedBox(width: PfSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('ĐỌC TIẾP', style: PfText.labelSm.copyWith(color: c.primary, letterSpacing: 0.6)),
+                Text('ĐỌC TIẾP', style: PfText.labelSm.copyWith(color: c.accentText, letterSpacing: 0.6)),
                 const SizedBox(height: 2),
                 Text(
                   series.title,
@@ -458,9 +478,10 @@ class _ContinueCard extends StatelessWidget {
   }
 }
 
-/// Thẻ tab Mới cập nhật / Dành cho bạn / Xếp hạng.
-class _DiscoverCard extends StatelessWidget {
-  const _DiscoverCard({
+/// Tab Mới cập nhật / Dành cho bạn / Xếp hạng.
+class _DiscoverSection extends StatelessWidget {
+  const _DiscoverSection({
+    super.key,
     required this.sections,
     required this.tab,
     required this.dayChip,
@@ -491,48 +512,103 @@ class _DiscoverCard extends StatelessWidget {
       ),
       _ => _rankingPanel(context),
     };
-    return PfCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PfUnderlineTabs(
-            labels: const ['Mới cập nhật', 'Dành cho bạn', 'Xếp hạng'],
-            selectedIndex: tab,
-            onChanged: onTab,
-          ),
-          const SizedBox(height: PfSpace.md),
-          AnimatedSwitcher(
-            duration: PfMotion.stateChange,
-            child: KeyedSubtree(key: ValueKey(tab), child: content),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PfUnderlineTabs(
+          labels: const ['Mới cập nhật', 'Dành cho bạn', 'Xếp hạng'],
+          selectedIndex: tab,
+          onChanged: onTab,
+        ),
+        const SizedBox(height: PfSpace.lg),
+        AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : PfMotion.stateChange,
+          child: KeyedSubtree(key: ValueKey(tab), child: content),
+        ),
+      ],
     );
   }
 
-  /// Chip ngày: Hôm nay, Hôm qua, rồi thứ của 5 ngày trước đó.
+  /// Ô lọc ngày: Tất cả, Hôm nay, Hôm qua, rồi thứ của 5 ngày trước đó.
   List<String> _dayLabels() => [
+    'Tất cả',
     'Hôm nay',
     'Hôm qua',
     for (var d = 2; d < 7; d++) PfFormat.weekdayShort(now.subtract(Duration(days: d)).weekday),
   ];
 
+  /// Mỗi ngày phát hành một khung, ngày mới trước.
   Widget _updatesPanel(BuildContext context) {
-    final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: dayChip));
-    final end = start.add(const Duration(days: 1));
-    final list = sections.recentlyUpdated.where((s) {
+    final today = DateUtils.dateOnly(now);
+    final only = dayChip == 0 ? null : DateUtils.addDaysToDate(today, 1 - dayChip);
+    final byDay = <DateTime, List<SeriesItem>>{};
+    for (final s in sections.recentlyUpdated) {
       final p = s.latestPublishedAt?.toLocal();
-      return p != null && !p.isBefore(start) && p.isBefore(end);
-    }).toList();
+      if (p == null) continue;
+      final day = DateUtils.dateOnly(p);
+      if (only == null || day == only) byDay.putIfAbsent(day, () => []).add(s);
+    }
+    var left = _maxTiles;
+    final panels = <Widget>[];
+    for (final MapEntry(key: day, value: list) in byDay.entries) {
+      if (left <= 0) break;
+      if (panels.isNotEmpty) panels.add(const SizedBox(height: PfSpace.cardGap));
+      panels.add(
+        _DayPanel(day: day, total: list.length, children: [for (final s in list.take(left)) _updateRow(context, s)]),
+      );
+      left -= list.length;
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PfChipBar(padding: EdgeInsets.zero, labels: _dayLabels(), selectedIndex: dayChip, onChanged: onDayChip),
-        const SizedBox(height: PfSpace.md),
-        _grid(context, list.take(_maxTiles).toList(), empty: 'Chưa có truyện cập nhật trong ngày này.'),
+        const SizedBox(height: PfSpace.lg),
+        if (panels.isEmpty) _empty(context, 'Chưa có truyện cập nhật trong ngày này.') else ...panels,
       ],
     );
   }
+
+  Widget _updateRow(BuildContext context, SeriesItem s) {
+    final c = context.pf;
+    final at = s.latestPublishedAt!.toLocal();
+    return PfSeriesRow(
+      title: s.title,
+      imageUrl: s.coverUrl,
+      tag: _tagFor(s),
+      meta: [if (s.author.isNotEmpty) s.author, if (s.genres.isNotEmpty) s.genres.first].join(' · '),
+      detail: Wrap(
+        spacing: PfSpace.md,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (s.totalChapters > 0)
+            Text(PfFormat.episode(s.totalChapters), style: PfText.bodySm.copyWith(color: c.accentText)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.schedule_outlined, size: 15, color: c.onSurfaceMeta),
+              const SizedBox(width: PfSpace.xs),
+              Text(
+                PfFormat.time(at),
+                style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+              ),
+            ],
+          ),
+        ],
+      ),
+      trailing: Icon(Icons.chevron_right_rounded, color: c.penText),
+      onTap: () => onOpenSeries(s),
+    );
+  }
+
+  Widget _empty(BuildContext context, String text) => PfCard(
+    padding: const EdgeInsets.symmetric(horizontal: PfSpace.lg, vertical: PfSpace.xxl),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: PfText.bodyMd.copyWith(color: context.pf.onSurfaceMeta),
+    ),
+  );
 
   Widget _rankingPanel(BuildContext context) {
     final week = sections.topBy((s) => s.viewsLast7Days);
@@ -550,17 +626,11 @@ class _DiscoverCard extends StatelessWidget {
   }
 
   Widget _grid(BuildContext context, List<SeriesItem> list, {required String empty, bool ranked = false}) {
-    if (list.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: PfSpace.xl),
-        child: Text(
-          empty,
-          textAlign: TextAlign.center,
-          style: PfText.bodyMd.copyWith(color: context.pf.onSurfaceMeta),
-        ),
-      );
-    }
+    if (list.isEmpty) return _empty(context, empty);
     return PfCoverGrid(
+      columns: 2,
+      columnSpacing: PfSpace.lg,
+      rowSpacing: PfSpace.xl,
       children: [
         for (var i = 0; i < list.length; i++)
           PfCoverTile(
@@ -578,6 +648,66 @@ class _DiscoverCard extends StatelessWidget {
     if (sections.isNew(s)) return const PfTag.newTag();
     if (sections.isUpdated(s)) return const PfTag.up();
     return null;
+  }
+}
+
+/// Khung của một ngày phát hành: dải đầu ghi số ngày cỡ 24 màu cam, tháng năm và số truyện.
+class _DayPanel extends StatelessWidget {
+  const _DayPanel({required this.day, required this.total, required this.children});
+
+  final DateTime day;
+  final int total;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    return PfCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: PfSpace.lg, vertical: PfSpace.sm),
+            decoration: BoxDecoration(
+              color: c.surfaceContainerLow,
+              border: Border(
+                bottom: BorderSide(color: c.pen, width: PfStroke.panel),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text.rich(
+                      TextSpan(
+                        text: '${day.day}'.padLeft(2, '0'),
+                        style: PfText.displayMd.copyWith(color: c.accentText, fontFeatures: PfText.tabular),
+                        children: [
+                          TextSpan(
+                            text: '  tháng ${day.month} năm ${day.year}',
+                            style: PfText.bodySm.copyWith(color: c.onSurface, fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Text('$total truyện', style: PfText.labelMd.copyWith(color: c.onSurface)),
+              ],
+            ),
+          ),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: PfSpace.lg),
+              child: children[i],
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -623,7 +753,8 @@ class _PopularTodayCard extends StatelessWidget {
       title: 'Phổ biến hôm nay',
       onAction: () => context.push('/ranking'),
       child: SizedBox(
-        height: 120 * 3 / 2 + 60,
+        // Phần chữ dưới bìa cao theo cỡ chữ hệ thống.
+        height: 120 * 3 / 2 + 18 + MediaQuery.textScalerOf(context).scale(42),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: list.length,
@@ -723,31 +854,30 @@ class _ScheduleCard extends StatelessWidget {
               ),
             )
           else
-            PfCoverGrid(
-              columns: 4,
-              columnSpacing: PfSpace.sm,
-              children: [
-                for (final x in list.take(4))
-                  PfCoverTile(
-                    title: x.series.title,
-                    imageUrl: x.series.coverUrl,
-                    bottomShade: false,
-                    subtitleMaxLines: 2,
-                    subtitle: [
-                      if (x.series.totalChapters > 0) PfFormat.episode(x.series.totalChapters),
-                      if (x.time != null) PfFormat.time(x.time!),
-                    ].join(' · '),
-                    onTap: () => onOpenSeries(x.series),
-                  ),
-              ],
-            ),
+            for (final (i, x) in list.take(4).indexed) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: context.pf.outline),
+              PfSeriesRow(
+                title: x.series.title,
+                imageUrl: x.series.coverUrl,
+                meta: x.series.genres.isEmpty ? null : x.series.genres.first,
+                detail: Text(
+                  [
+                    if (x.series.totalChapters > 0) PfFormat.episode(x.series.totalChapters),
+                    if (x.time != null) PfFormat.time(x.time!),
+                  ].join(' · '),
+                  style: PfText.bodySm.copyWith(color: context.pf.accentText, fontFeatures: PfText.tabular),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: context.pf.penText),
+                onTap: () => onOpenSeries(x.series),
+              ),
+            ],
         ],
       ),
     );
   }
 }
 
-/// Chip thứ vuông-tròn: đang chọn nền xanh đặc.
+/// Ô thứ: đang chọn nền cam đặc, viền mực.
 class _WeekdayChip extends StatelessWidget {
   const _WeekdayChip({required this.label, required this.selected, required this.onTap});
 
@@ -763,15 +893,15 @@ class _WeekdayChip extends StatelessWidget {
       selected: selected,
       child: InkWell(
         onTap: onTap,
-        borderRadius: PfRadius.tileAll,
+        borderRadius: PfRadius.controlAll,
         child: AnimatedContainer(
           duration: PfMotion.stateChange,
           height: 44,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? c.primary : c.surfaceContainerLow,
-            borderRadius: PfRadius.tileAll,
-            border: Border.all(color: selected ? c.primary : c.outline),
+            color: selected ? c.primary : c.surfaceContainer,
+            borderRadius: PfRadius.controlAll,
+            border: Border.all(color: selected ? c.pen : c.outlineStrong, width: PfStroke.control),
           ),
           child: Text(
             label,
@@ -804,20 +934,26 @@ class _NewSeriesDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PfStage(
+              Container(
                 padding: const EdgeInsets.all(PfSpace.xl),
+                decoration: BoxDecoration(
+                  color: c.surfaceContainerLow,
+                  border: Border(
+                    bottom: BorderSide(color: c.pen, width: PfStroke.panel),
+                  ),
+                ),
                 child: Row(
                   children: [
-                    PfCover(title: series.title, imageUrl: series.coverUrl, width: 72),
-                    const SizedBox(width: PfSpace.lg),
+                    PfCover(title: series.title, imageUrl: series.coverUrl, width: 88, tilted: true),
+                    const SizedBox(width: PfSpace.xl),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const PfTag.newTag(),
                           const SizedBox(height: PfSpace.sm),
-                          Text(series.title, style: PfText.headlineLg.copyWith(color: PfColors.onStage)),
-                          Text(series.author, style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
+                          Text(series.title, style: PfText.featureTitle.copyWith(color: c.onSurface)),
+                          Text(series.author, style: PfText.bodySm.copyWith(color: c.onSurface)),
                         ],
                       ),
                     ),
