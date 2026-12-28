@@ -1,12 +1,11 @@
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+import '../design/pf_ui.dart';
 import '../models/comic_model.dart';
 import '../models/comic_package_models.dart';
 import '../services/reader_image_auth.dart';
-import '../theme/app_theme.dart';
 import 'locked_page_tile.dart';
 import 'text_region_overlay.dart';
 
@@ -26,6 +25,9 @@ class AdaptiveWebtoonView extends StatefulWidget {
   /// Bấm "Mở khóa trang" trên trang trả phí lẻ chưa mua.
   final ValueChanged<ComicPageData>? onUnlockPage;
 
+  /// Giá mở khóa chương ghi trên ô trang khóa.
+  final int unlockPriceVnd;
+
   /// HTTP headers (gồm Cookie phiên từ DEC-04 helper) cho ảnh trang truyện.
   final Map<String, String>? imageHttpHeaders;
 
@@ -43,6 +45,7 @@ class AdaptiveWebtoonView extends StatefulWidget {
     this.chapterEnd,
     this.scrollPadding = const EdgeInsets.symmetric(vertical: 24),
     this.onUnlockPage,
+    this.unlockPriceVnd = 0,
     this.imageHttpHeaders,
   });
 
@@ -106,8 +109,8 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
         placeholder: (context, url) => Container(
           height: 450,
           color: Colors.black12,
-          child: const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
+          child: Center(
+            child: CircularProgressIndicator(color: context.pf.primary),
           ),
         ),
         errorWidget: (context, url, error) => _buildImageErrorWidget(),
@@ -151,7 +154,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
             const SizedBox(height: 8),
             Text(
             'Không thể tải ảnh trang truyện',
-              style: GoogleFonts.plusJakartaSans(color: Colors.white70, fontSize: 12),
+              style: PfText.labelSm.copyWith(color: Colors.white70),
             ),
           ],
         ),
@@ -179,16 +182,12 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
         itemCount: pages.length + (widget.chapterEnd == null ? 0 : 1),
         itemBuilder: (context, index) {
           if (index == pages.length) {
-            return Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 576),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: widget.chapterEnd,
-              ),
-            );
+            return widget.chapterEnd!;
           }
           final page = pages[index];
           final isLast = index == pages.length - 1;
+          // Cụm trang khóa liền nhau chỉ hiện một ô ở trang đầu; các trang sau giữ chỗ để số trang không lệch.
+          if (page.isPaywalled && index > 0 && pages[index - 1].isPaywalled) return const SizedBox(height: 1);
 
           return Container(
             margin: EdgeInsets.only(
@@ -203,6 +202,8 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
                     if (page.isPaywalled)
                       LockedPageTile(
                         page: page,
+                        lastPageNumber: pages.skip(index).takeWhile((p) => p.isPaywalled).last.pageNumber,
+                        priceVnd: widget.unlockPriceVnd,
                         onUnlock: widget.onUnlockPage == null ? null : () => widget.onUnlockPage!(page),
                       )
                     else if (page.imageUrl != null && page.imageUrl!.isNotEmpty)
@@ -232,13 +233,12 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
                         height: 380,
                         decoration: BoxDecoration(
                           color: surfaceColor,
-                          borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: textColor.withValues(alpha: 0.1)),
                         ),
                         child: Center(
                           child: Text(
                             'Trang ${page.pageNumber} chưa có ảnh',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: PfText.labelMd.copyWith(
                               color: textColor.withValues(alpha: 0.6),
                             ),
                           ),

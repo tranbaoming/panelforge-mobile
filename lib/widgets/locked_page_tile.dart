@@ -1,105 +1,44 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../design/pf_ui.dart';
 import '../models/comic_model.dart';
-import '../theme/app_theme.dart';
 
 /// Trang của chương trả phí nằm ngoài phần xem trước (Publisher chọn trang xem trước trên web).
 ///
-/// Server không trả ảnh thật cho trang này (ImageUrl = null, endpoint ảnh 403) nên ô chỉ vẽ một nền
-/// giả làm mờ + ổ khóa và một nút "Mở khóa chương" — mua ấn bản mở toàn bộ trang (Ví / VietQR).
-/// Giữ tỷ lệ trang truyện để bố cục đọc không nhảy.
+/// Server không trả ảnh thật cho trang này (ImageUrl = null, endpoint ảnh 403) nên ô chỉ hiện khung báo khóa
+/// và một nút "Mở khóa chương" — mua ấn bản mở toàn bộ trang (Ví / VietQR).
+/// Nhiều trang khóa liền nhau dùng chung một ô: truyền [lastPageNumber] là trang cuối của cụm.
 class LockedPageTile extends StatelessWidget {
   final ComicPageData page;
-  final VoidCallback? onUnlock;
-  final double aspectRatio;
+  final int? lastPageNumber;
 
-  const LockedPageTile({super.key, required this.page, this.onUnlock, this.aspectRatio = 1 / 1.45});
+  /// Giá mở khóa chương ghi trên nút; 0 = không ghi.
+  final int priceVnd;
+  final VoidCallback? onUnlock;
+
+  const LockedPageTile({super.key, required this.page, this.lastPageNumber, this.priceVnd = 0, this.onUnlock});
 
   @override
   Widget build(BuildContext context) {
-    // Chế độ lật trang đặt ô trong Column (chiều cao không giới hạn): giữ tỷ lệ trang nhưng không cao quá
-    // ~65% màn hình để không tràn khung đọc.
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.65;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.hasBoundedWidth ? constraints.maxWidth : maxHeight * aspectRatio;
-        var height = width / aspectRatio;
-        if (constraints.hasBoundedHeight && constraints.maxHeight < height) height = constraints.maxHeight;
-        if (height > maxHeight) height = maxHeight;
-        return SizedBox(width: width, height: height, child: _content());
-      },
-    );
-  }
-
-  Widget _content() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Stack(
-        fit: StackFit.expand,
+    final last = lastPageNumber ?? page.pageNumber;
+    return Container(
+      width: double.infinity,
+      constraints: BoxConstraints(minHeight: MediaQuery.sizeOf(context).height * 0.6),
+      color: context.pf.surfaceContainerLow,
+      padding: const EdgeInsets.symmetric(horizontal: PfSpace.xl, vertical: PfSpace.xxl),
+      alignment: Alignment.center,
+      child: PfLockPanel(
+        title: last > page.pageNumber
+            ? 'Trang ${page.pageNumber}–$last • Hết phần xem trước'
+            : 'Trang ${page.pageNumber} • Hết phần xem trước',
+        message: 'Mở khóa ấn bản này để đọc toàn bộ trang',
         children: [
-          // Nền giả lập nội dung đã bị làm mờ (không phải ảnh thật của trang).
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF3A2A22), Color(0xFF1C1C22), Color(0xFF2B2140)],
-              ),
-            ),
-          ),
-          const _PanelSilhouettes(),
-          BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(color: Colors.black.withValues(alpha: 0.35)),
-          ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
-                    ),
-                    child: const Icon(Icons.lock_rounded, color: AppColors.primary, size: 30),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Trang ${page.pageNumber} • Hết phần xem trước',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Mở khóa ấn bản này để đọc toàn bộ trang',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.plusJakartaSans(fontSize: 11.5, color: Colors.white70),
-                  ),
-                  const SizedBox(height: 14),
-                  ElevatedButton.icon(
-                    key: ValueKey('unlock-chapter-from-page-${page.pageNumber}'),
-                    onPressed: onUnlock,
-                    icon: const Icon(Icons.lock_open_rounded, size: 18),
-                    label: Text(
-                      'Mở khóa chương',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w700),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          PfPrimaryButton(
+            key: ValueKey('unlock-chapter-from-page-${page.pageNumber}'),
+            label: priceVnd > 0 ? 'Mở khóa chương · ${PfFormat.vnd(priceVnd)}' : 'Mở khóa chương',
+            icon: Icons.lock_open_rounded,
+            expand: true,
+            onPressed: onUnlock,
           ),
         ],
       ),
@@ -107,27 +46,55 @@ class LockedPageTile extends StatelessWidget {
   }
 }
 
-/// Vài khối khung tranh mờ để ô khóa trông giống một trang truyện bị che.
-class _PanelSilhouettes extends StatelessWidget {
-  const _PanelSilhouettes();
+/// Khung báo khóa: nền trắng, viền mực 3, bóng cứng; dùng cho trang khóa và chương khóa.
+class PfLockPanel extends StatelessWidget {
+  const PfLockPanel({super.key, required this.title, this.message, this.children = const []});
+
+  final String title;
+  final String? message;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    Widget block(int flex) => Expanded(
-      flex: flex,
-      child: Container(
-        margin: const EdgeInsets.all(6),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(6)),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        children: [
-          block(3),
-          Expanded(flex: 4, child: Row(children: [block(1), block(1)])),
-          block(3),
-        ],
+    final c = context.pf;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 420),
+      decoration: BoxDecoration(boxShadow: PfShadow.hard(c, 6)),
+      child: PfCard(
+        padding: const EdgeInsets.all(PfSpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: c.surfaceContainerLow,
+                  border: Border.all(color: c.pen, width: PfStroke.control),
+                ),
+                child: Icon(Icons.lock_outline_rounded, color: c.accentText, size: 28),
+              ),
+            ),
+            const SizedBox(height: PfSpace.lg),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: PfText.panelTitle.copyWith(color: c.onSurface),
+            ),
+            if (message != null) ...[
+              const SizedBox(height: PfSpace.xs),
+              Text(
+                message!,
+                textAlign: TextAlign.center,
+                style: PfText.bodyMd.copyWith(color: c.onSurfaceMeta),
+              ),
+            ],
+            const SizedBox(height: PfSpace.xl),
+            ...children,
+          ],
+        ),
       ),
     );
   }

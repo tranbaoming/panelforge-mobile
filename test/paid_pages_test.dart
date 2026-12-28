@@ -31,12 +31,7 @@ PublicChapterReadDto _chapterDto({required bool bought}) => PublicChapterReadDto
   'isUnlocked': bought,
   'isFree': false,
   'pages': [
-    {
-      'id': 'p1',
-      'pageNumber': 1,
-      'imageUrl': '/api/catalog/chapters/chap-1/pages/p1/image',
-      'isPreview': true,
-    },
+    {'id': 'p1', 'pageNumber': 1, 'imageUrl': '/api/catalog/chapters/chap-1/pages/p1/image', 'isPreview': true},
     {
       'id': 'p2',
       'pageNumber': 2,
@@ -109,6 +104,41 @@ void main() {
       expect(tapped?.pageId, 'p1');
     });
   }
+
+  testWidgets('Nhiều trang khóa liền nhau chỉ hiện một khung, nút ghi giá', (tester) async {
+    ComicPageData page(int n, {bool locked = true}) =>
+        ComicPageData(pageNumber: n, title: 'Trang $n', pageId: 'p$n', isLocked: locked, isUnlocked: !locked);
+    ComicPageData? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AdaptiveWebtoonView(
+            chapter: ChapterItem(
+              id: 'c',
+              number: 1,
+              title: '',
+              releaseDate: '',
+              pageCount: 4,
+              pages: [page(1, locked: false), page(2), page(3), page(4)],
+            ),
+            themeMode: ReaderThemeMode.night,
+            onPageChanged: (_) {},
+            onTapScreen: () {},
+            onUnlockPage: (p) => tapped = p,
+            unlockPriceVnd: 5000,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.drag(find.byType(AdaptiveWebtoonView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LockedPageTile), findsOneWidget);
+    expect(find.text('Trang 2–4 • Hết phần xem trước'), findsOneWidget);
+    await tester.tap(find.text('Mở khóa chương · 5.000đ'));
+    expect(tapped?.pageId, 'p2');
+  });
 
   test('Gói CBZ offline chỉ tải khi đọc được mọi trang (chưa mua chương thì chặn)', () async {
     final preview = CbzPackageService(catalogService: _FakeCatalog(_chapterDto(bought: false)));
