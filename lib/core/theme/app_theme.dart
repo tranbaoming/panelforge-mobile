@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../design/pf_tokens.dart';
 import '../../widgets/motion.dart';
 
 class AppColors {
   // Brand / Accent
-  static const Color primary = Color(0xFF255CEB); // = PfColors.accent (redesign)
-  static const Color primaryLight = Color(0xFF5B85F0);
-  static const Color primaryDark = Color(0xFF1B47BD);
-  static const Color primarySubtle = Color(0x26255CEB); // 15% opacity
+  static const Color primary = Color(0xFFC64709); // = PfColors.light.primary
+  static const Color primaryLight = Color(0xFFFB923C); // chữ cam trên nền tối
+  static const Color primaryDark = Color(0xFFB23A0A);
+  static const Color primarySubtle = Color(0x26C64709); // 15% opacity
 
-  // Light Theme (Paper Vellum)
-  static const Color lightBg = Color(0xFFFCF9F2);
+  // Nền sáng: khớp PfColors.light
+  static const Color lightBg = Color(0xFFFFFFFF);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightCard = Color(0xFFF7F4EC);
-  static const Color lightBorder = Color(0xFFE5E2DB);
-  static const Color lightTextPrimary = Color(0xFF1E2024);
-  static const Color lightTextSecondary = Color(0xFF6B7280);
-  static const Color lightVintagePaper = Color(0xFFF4EEDD);
+  static const Color lightCard = Color(0xFFFFF4EC);
+  static const Color lightBorder = Color(0xFFFBD5B8);
+  static const Color lightTextPrimary = Color(0xFF20130A);
+  static const Color lightTextSecondary = Color(0xFF65493A);
+  static const Color lightVintagePaper = Color(0xFFFFF4EC);
 
   // Dark Theme (Obsidian Glass)
   static const Color darkBg = Color(0xFF13161F); // Deep Obsidian Slate (dịu mắt hơn đen tuyền)
@@ -38,8 +39,8 @@ class AppColors {
   static const Color gold = Color(0xFFFBBF24);
 
   // Huy hiệu trạng thái
-  static const Color badgeNewText = Color(0xFF255CEB); // chữ trên nền cam trong suốt [primarySubtle]
-  static const Color badgeUp = Color(0xFF0EA5E9); // UP: xanh da trời
+  static const Color badgeNewText = Color(0xFFC64709); // chữ trên nền cam trong suốt [primarySubtle]
+  static const Color badgeUp = Color(0xFF1A1A1A); // UP: nền mực
   static const Color badgeSale = Color(0xFFF43F5E); // SALE: hồng đỏ
 }
 
@@ -319,36 +320,37 @@ class ForgeColors {
   static bool get isDark => _dark;
   static void apply(Brightness brightness) => _dark = brightness == Brightness.dark;
 
-  // Bảng màu cũ ánh xạ sang token của redesign (lib/design/pf_tokens.dart) để widget chưa viết lại
-  // vẫn đúng màu ở cả chế độ sáng và tối (TASK-40.18).
+  // Lấy thẳng từ PfColors để widget chưa viết lại tự đổi theo token (bảng tối chưa chốt, vẫn là bảng cũ).
+  static PfColors get _c => _dark ? PfColors.dark : PfColors.light;
+
   static const masthead = Color(0xFF141518);
   static const onMasthead = Color(0xFFFFFFFF);
-  static const action = Color(0xFF255CEB);
-  static Color get actionText => action;
-  static Color get bg => _dark ? const Color(0xFF111214) : const Color(0xFFF2F1EE);
-  static Color get surface => _dark ? const Color(0xFF1C1D22) : const Color(0xFFFFFFFF);
+  static Color get action => _c.primary;
+  static Color get actionText => _c.accentText;
+  static Color get bg => _c.surface;
+  static Color get surface => _c.surfaceContainer;
   static Color get card => surface;
   static Color get tile => surface;
   static Color get navBar => bg;
   static Color get bottomBar => bg;
-  static Color get chip => _dark ? const Color(0xFF16171B) : const Color(0xFFF7F6F3);
-  static Color get divider => _dark ? const Color(0xFF2A2B31) : const Color(0xFFE6E3DE);
+  static Color get chip => _c.surfaceContainerLow;
+  static Color get divider => _c.outline;
   static Color get border => divider;
-  static Color get searchBorder => _dark ? const Color(0xFF3A3B42) : const Color(0xFFD6D3CD);
-  static Color get text => _dark ? const Color(0xFFF3F2EF) : const Color(0xFF18181B);
-  static Color get textSoft => _dark ? const Color(0xFFD6D3CD) : const Color(0xFF3B3A38);
+  static Color get searchBorder => _c.outlineStrong;
+  static Color get text => _c.onSurface;
+  static Color get textSoft => _c.onSurfaceSecondary;
 
-  /// Màu nhấn (= PfColors.accent) — chỉ dùng cho hành động chính.
-  static const Color accent = Color(0xFF255CEB);
-  static const Color accentSoft = Color(0x26255CEB);
-  static const Color accentText = Color(0xFF5B85F0);
+  /// Màu nhấn, chỉ dùng cho hành động chính.
+  static Color get accent => _c.primary;
+  static Color get accentSoft => _dark ? const Color(0x26255CEB) : _c.primaryContainer;
+  static Color get accentText => _dark ? const Color(0xFF5B85F0) : _c.onPrimaryContainer;
 
   /// Vàng hổ phách — tiền tệ Ví, thanh số chương / giá mở khóa.
   static const Color gold = Color(0xFFF59E0B);
-  static const Color up = Color(0xFF0EA5E9);
+  static Color get up => _dark ? const Color(0xFF0EA5E9) : _c.pen;
   static const Color sale = Color(0xFFF43F5E);
   static const Color hot = Color(0xFFFF3D1F);
-  static const Color muted = Color(0xFF8C8984);
+  static Color get muted => _dark ? const Color(0xFF8C8984) : _c.onSurfaceMeta;
   static const Color blue = Color(0xFF2B95FF);
   static const Color green = Color(0xFF15803D);
   static const Color danger = Color(0xFFBE123C);

@@ -147,7 +147,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Icon(Icons.security_rounded, color: ForgeColors.accent, size: 22),
+                Icon(Icons.security_rounded, color: ForgeColors.accent, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -169,7 +169,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
             const SizedBox(height: 8),
             if (_loadingSetup) ...[
               const SizedBox(height: 28),
-              const Center(child: CircularProgressIndicator(color: ForgeColors.accent)),
+              Center(child: CircularProgressIndicator(color: ForgeColors.accent)),
               const SizedBox(height: 14),
               Text(
                 'Đang khởi tạo mã bảo mật 2FA...',
@@ -317,7 +317,7 @@ class _TwoFactorSetupSheetState extends ConsumerState<_TwoFactorSetupSheet> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: ForgeColors.accent, width: 1.8),
+                    borderSide: BorderSide(color: ForgeColors.accent, width: 1.8),
                   ),
                 ),
               ),

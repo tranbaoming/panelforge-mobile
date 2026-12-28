@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:panelforge/core/theme/app_theme.dart';
 import 'package:panelforge/design/pf_theme.dart';
 import 'package:panelforge/design/pf_tokens.dart';
 
@@ -52,6 +53,22 @@ void main() {
     expect(PfMotion.press, const Duration(milliseconds: 140));
     expect(PfMotion.sheetEnter, const Duration(milliseconds: 260));
     expect(PfMotion.sheetExit, const Duration(milliseconds: 180));
+  });
+
+  test('legacy AppColors and ForgeColors follow the new tokens', () {
+    addTearDown(() => ForgeColors.apply(Brightness.dark));
+
+    ForgeColors.apply(Brightness.light);
+    expect(ForgeColors.accent, PfColors.light.primary);
+    expect(ForgeColors.bg, PfColors.light.surface);
+    expect(ForgeColors.text, PfColors.light.onSurface);
+    expect(AppColors.primary, PfColors.light.primary);
+
+    // Bảng tối chưa chốt nên giữ màu cũ.
+    ForgeColors.apply(Brightness.dark);
+    expect(ForgeColors.accent, const Color(0xFF255CEB));
+    expect(ForgeColors.bg, const Color(0xFF111214));
+    expect(ForgeColors.muted, const Color(0xFF8C8984));
   });
 
   testWidgets('context.pf follows the active theme brightness', (tester) async {

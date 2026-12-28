@@ -602,7 +602,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 14,
                     backgroundColor: ForgeColors.accent,
                     child: Icon(Icons.account_balance_wallet_rounded, size: 15, color: Colors.white),
@@ -612,7 +612,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const SizedBox(
+                        SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2, color: ForgeColors.accent),
@@ -681,7 +681,7 @@ class ChapterPurchaseOptionsSheet extends ConsumerWidget {
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              const Icon(Icons.lock_rounded, size: 18, color: ForgeColors.accent),
+                              Icon(Icons.lock_rounded, size: 18, color: ForgeColors.accent),
                               const SizedBox(width: 6),
                               Text(
                                 formatVnd(price),

@@ -71,7 +71,7 @@ class DownloadsPage extends ConsumerWidget {
                   decoration: BoxDecoration(color: ForgeColors.card, borderRadius: BorderRadius.circular(12)),
                   child: Row(
                     children: [
-                      const Icon(Icons.sd_storage_rounded, color: ForgeColors.accent),
+                      Icon(Icons.sd_storage_rounded, color: ForgeColors.accent),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -158,7 +158,7 @@ class _DownloadTile extends ConsumerWidget {
       ),
       trailing: IconButton(
         tooltip: 'Xoá chương đã tải',
-        icon: const Icon(Icons.delete_outline_rounded, color: ForgeColors.muted),
+        icon: Icon(Icons.delete_outline_rounded, color: ForgeColors.muted),
         onPressed: () async {
           await ref.read(cbzPackageServiceProvider).deleteOfflinePackage(chapterId);
           ref.read(downloadedChaptersProvider.notifier).remove(chapterId);
