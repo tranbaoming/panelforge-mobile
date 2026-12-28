@@ -66,7 +66,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             key: ValueKey('choice-$label'),
             title: label,
             showChevron: false,
-            trailing: value == current ? const Icon(Icons.check_rounded, color: PfColors.accent) : null,
+            trailing: value == current ? Icon(Icons.check_rounded, color: sheetContext.pf.accentText) : null,
             onTap: () => Navigator.of(sheetContext).pop(value),
           ),
       ],
@@ -99,7 +99,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         PfSettingsRow(
           title: appLanguageLabel,
           showChevron: false,
-          trailing: const Icon(Icons.check_rounded, color: PfColors.accent),
+          trailing: Icon(Icons.check_rounded, color: sheetContext.pf.accentText),
           onTap: () => Navigator.of(sheetContext).pop(),
         ),
         Text(
@@ -137,14 +137,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   void _twoFactor(bool enabled) =>
       enabled ? showDisableTwoFactorDialog(context, ref) : showTwoFactorSetupSheet(context, ref);
 
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(PfSpace.xs, PfSpace.lg, PfSpace.xs, PfSpace.sm),
-    child: Text(
-      text,
-      style: PfText.labelMd.copyWith(color: context.pf.onSurfaceMeta, fontWeight: FontWeight.w600),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
@@ -154,15 +146,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     ref.watch(librarySyncProvider.select((s) => s.version));
 
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: const PfRootTopBar(title: 'Hồ sơ'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.md, PfSpace.screenMargin, PfSpace.xl),
         children: [
           if (user != null) _ProfileCard(name: user.fullName, email: user.email) else const _SignInCard(),
           if (user != null) ...[
-            _heading('Tài khoản'),
+            const SizedBox(height: PfSpace.lg),
             PfDividedCard(
+              title: 'Tài khoản',
               children: [
                 PfSettingsRow(
                   key: const ValueKey('profile-info'),
@@ -189,8 +182,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               ],
             ),
           ],
-          _heading('Đọc truyện'),
+          const SizedBox(height: PfSpace.lg),
           PfDividedCard(
+            title: 'Đọc truyện',
             children: [
               PfSettingsRow(
                 key: const ValueKey('pref-language'),
@@ -246,8 +240,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               ),
             ],
           ),
-          _heading('Ứng dụng & Khác'),
+          const SizedBox(height: PfSpace.lg),
           PfDividedCard(
+            title: 'Ứng dụng & Khác',
             children: [
               PfSettingsRow(
                 key: const ValueKey('app-language'),
@@ -298,7 +293,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 }
 
-/// Thẻ charcoal: avatar chữ cái, tên, email che, Sửa hồ sơ, số dư · tập đã mua · đang theo dõi.
+/// Khung hồ sơ: avatar chữ cái, tên, email che, Sửa hồ sơ, số dư · tập đã mua · đang theo dõi.
 class _ProfileCard extends ConsumerWidget {
   const _ProfileCard({required this.name, required this.email});
 
@@ -316,21 +311,24 @@ class _ProfileCard extends ConsumerWidget {
       if (purchases != null) '$purchases tập đã mua',
       '$follows đang theo dõi',
     ].join(' · ');
-    return Container(
+    return PfCard(
       key: const ValueKey('profile-card'),
-      padding: const EdgeInsets.all(PfSpace.lg),
-      decoration: BoxDecoration(color: c.stageStart, borderRadius: BorderRadius.circular(PfRadius.card)),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: PfColors.accent,
-                child: Text(
-                  initialsOf(name),
-                  style: PfText.titleMd.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+              Container(
+                width: 60,
+                height: 60,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.surfaceContainerLow,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.pen, width: PfStroke.control),
+                ),
+                child: FittedBox(
+                  child: Text(initialsOf(name), style: PfText.headlineLg.copyWith(color: c.accentText)),
                 ),
               ),
               const SizedBox(width: PfSpace.md),
@@ -340,19 +338,13 @@ class _ProfileCard extends ConsumerWidget {
                   children: [
                     Text(
                       name,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: PfText.titleMd.copyWith(color: PfColors.onStage),
+                      style: PfText.headlineLg.copyWith(color: c.onSurface),
                     ),
-                    Text(maskEmail(email), style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
+                    Text(maskEmail(email), style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
                   ],
                 ),
-              ),
-              PfLinkButton(
-                key: const ValueKey('profile-edit'),
-                label: 'Sửa hồ sơ',
-                foreground: PfColors.onStage,
-                onPressed: () => ReaderProfileSheet.show(context),
               ),
             ],
           ),
@@ -360,7 +352,14 @@ class _ProfileCard extends ConsumerWidget {
           Text(
             stats,
             key: const ValueKey('profile-stats'),
-            style: PfText.labelMd.copyWith(color: PfColors.onStageMeta, fontFeatures: PfText.tabular),
+            style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+          ),
+          const SizedBox(height: PfSpace.md),
+          PfOutlineButton(
+            key: const ValueKey('profile-edit'),
+            label: 'Sửa hồ sơ',
+            expand: true,
+            onPressed: () => ReaderProfileSheet.show(context),
           ),
         ],
       ),
@@ -374,18 +373,16 @@ class _SignInCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    return Container(
+    return PfCard(
       key: const ValueKey('profile-sign-in'),
-      padding: const EdgeInsets.all(PfSpace.lg),
-      decoration: BoxDecoration(color: c.stageStart, borderRadius: BorderRadius.circular(PfRadius.card)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Đăng nhập PanelForge', style: PfText.titleMd.copyWith(color: PfColors.onStage)),
+          Text('Đăng nhập PanelForge', style: PfText.headlineLg.copyWith(color: c.onSurface)),
           const SizedBox(height: PfSpace.xs),
           Text(
             'Đồng bộ thư viện giữa các máy, nạp Ví và đọc các tập đã mua.',
-            style: PfText.bodySm.copyWith(color: PfColors.onStageMeta),
+            style: PfText.bodySm.copyWith(color: c.onSurfaceMeta),
           ),
           const SizedBox(height: PfSpace.md),
           PfPrimaryButton(label: 'Đăng nhập / Đăng ký', expand: true, onPressed: () => context.push('/login')),

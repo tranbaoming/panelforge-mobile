@@ -249,7 +249,9 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
             key: const ValueKey('unlock-sheet'),
             decoration: BoxDecoration(
               color: c.surfaceContainer,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(PfRadius.sheet)),
+              border: Border(
+                top: BorderSide(color: c.pen, width: PfStroke.panel),
+              ),
             ),
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
             padding: EdgeInsets.fromLTRB(
@@ -264,11 +266,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(color: c.outlineStrong, borderRadius: PfRadius.pill),
-                    ),
+                    child: SizedBox(width: 40, height: 4, child: ColoredBox(color: c.outlineStrong)),
                   ),
                   const SizedBox(height: PfSpace.lg),
                   _buildHeader(c),
@@ -355,18 +353,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm, vertical: 2),
-                decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.pill),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.lock_rounded, size: 12, color: c.onSurfaceMeta),
-                    const SizedBox(width: 4),
-                    Text('Tập trả phí', style: PfText.labelSm.copyWith(color: c.onSurfaceMeta)),
-                  ],
-                ),
-              ),
+              const PfTag.ink('Tập trả phí'),
               const SizedBox(height: PfSpace.xs),
               Semantics(
                 header: true,
@@ -377,7 +364,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
               ),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: PfSpace.xs),
-                Text(meta, style: PfText.bodySm.copyWith(color: c.onSurfaceMeta)),
+                Text(meta, style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
               ],
             ],
           ),
@@ -391,9 +378,8 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       key: const ValueKey('unlock-edition'),
       padding: const EdgeInsets.all(PfSpace.md),
       decoration: BoxDecoration(
-        color: c.primaryContainer,
-        borderRadius: PfRadius.tileAll,
-        border: Border.all(color: c.primary, width: 2),
+        color: c.surfaceContainerLow,
+        border: Border.all(color: c.pen, width: PfStroke.control),
       ),
       child: Row(
         children: [
@@ -423,7 +409,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     final after = balance == null ? null : balance - _priceVnd;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.sm),
-      decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.tileAll),
+      decoration: BoxDecoration(border: Border.all(color: c.outline)),
       child: Column(
         children: [
           Row(
@@ -457,7 +443,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
   Widget _buildVietQrHint(PfColors c) {
     return Container(
       padding: const EdgeInsets.all(PfSpace.md),
-      decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.tileAll),
+      decoration: BoxDecoration(border: Border.all(color: c.outline)),
       child: Text(
         'Hệ thống tạo mã VietQR ${formatVnd(_priceVnd)} chuyển thẳng vào tài khoản của Studio. '
         'Tập được mở khóa ngay khi Studio xác nhận đã nhận tiền.',

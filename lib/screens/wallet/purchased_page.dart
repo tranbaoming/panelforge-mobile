@@ -58,7 +58,7 @@ class _PurchasedPageState extends ConsumerState<PurchasedPage> {
     final c = context.pf;
     final purchases = ref.watch(purchasedEpisodesProvider);
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: const PfPushedTopBar(title: 'Truyện đã mua'),
       body: purchases.when(
         loading: () => const Padding(
@@ -98,14 +98,18 @@ class _PurchasedPageState extends ConsumerState<PurchasedPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.md, PfSpace.screenMargin, PfSpace.xl),
         children: [
-          Row(
-            children: [
-              _StatCard(key: const ValueKey('stat-episodes'), value: '${all.length}', label: 'tập'),
-              const SizedBox(width: PfSpace.sm),
-              _StatCard(key: const ValueKey('stat-series'), value: '$seriesCount', label: 'bộ'),
-              const SizedBox(width: PfSpace.sm),
-              _StatCard(key: const ValueKey('stat-spent'), value: PfFormat.vnd(spent), label: 'Đã chi'),
-            ],
+          PfCard(
+            padding: EdgeInsets.zero,
+            child: PfCellGrid(
+              columns: 3,
+              ruleColor: c.pen,
+              ruleWidth: PfStroke.panel,
+              children: [
+                _Stat(key: const ValueKey('stat-episodes'), value: '${all.length}', label: 'tập'),
+                _Stat(key: const ValueKey('stat-series'), value: '$seriesCount', label: 'bộ'),
+                _Stat(key: const ValueKey('stat-spent'), value: PfFormat.vnd(spent), label: 'Đã chi'),
+              ],
+            ),
           ),
           const SizedBox(height: PfSpace.md),
           TextField(
@@ -143,8 +147,14 @@ class _PurchasedPageState extends ConsumerState<PurchasedPage> {
                   children: [
                     InkWell(
                       onTap: () => context.push('/series/$seriesId'),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(PfSpace.lg, PfSpace.md, PfSpace.lg, PfSpace.xs),
+                      child: Ink(
+                        padding: const EdgeInsets.symmetric(horizontal: PfSpace.lg, vertical: PfSpace.md),
+                        decoration: BoxDecoration(
+                          color: c.surfaceContainerLow,
+                          border: Border(
+                            bottom: BorderSide(color: c.pen, width: PfStroke.panel),
+                          ),
+                        ),
                         child: Row(
                           children: [
                             Expanded(
@@ -152,7 +162,7 @@ class _PurchasedPageState extends ConsumerState<PurchasedPage> {
                                 title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: PfText.titleMd.copyWith(color: c.onSurface),
+                                style: PfText.panelTitle.copyWith(color: c.onSurface),
                               ),
                             ),
                             Text('${episodes.length} tập', style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
@@ -160,8 +170,10 @@ class _PurchasedPageState extends ConsumerState<PurchasedPage> {
                         ),
                       ),
                     ),
-                    for (final p in episodes) _EpisodeRow(item: p),
-                    const SizedBox(height: PfSpace.xs),
+                    for (final (i, p) in episodes.indexed) ...[
+                      if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
+                      _EpisodeRow(item: p),
+                    ],
                   ],
                 ),
               ),
@@ -173,8 +185,8 @@ class _PurchasedPageState extends ConsumerState<PurchasedPage> {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({super.key, required this.value, required this.label});
+class _Stat extends StatelessWidget {
+  const _Stat({super.key, required this.value, required this.label});
 
   final String value;
   final String label;
@@ -182,22 +194,20 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm, vertical: PfSpace.md),
-        decoration: BoxDecoration(color: c.surfaceContainer, borderRadius: PfRadius.tileAll),
-        child: Column(
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: PfText.headlineLg.copyWith(color: c.onSurface, fontFeatures: PfText.tabular),
-              ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm, vertical: PfSpace.md),
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: PfText.headlineLg.copyWith(color: c.onSurface, fontFeatures: PfText.tabular),
             ),
-            Text(label, style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
-          ],
-        ),
+          ),
+          Text(label, style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+        ],
       ),
     );
   }

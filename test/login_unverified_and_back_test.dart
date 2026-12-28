@@ -60,7 +60,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'secret123');
-    await tester.tap(find.text('Đăng nhập'));
+    await tester.tap(find.byKey(const ValueKey('auth-login')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Nhập mã PIN xác thực'), findsOneWidget);

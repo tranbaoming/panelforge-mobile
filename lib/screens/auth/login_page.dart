@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../providers/api_providers.dart';
 import '../../services/api_client.dart' show ApiException;
 import '../../design/pf_ui.dart';
-import '../../models/comic_model.dart';
-import '../../providers/catalog_providers.dart';
 
 enum _LoginViewMode {
   /// Bước 1 (mặc định): nhập Email, hệ thống kiểm tra đã có tài khoản chưa.
@@ -22,7 +20,7 @@ enum _LoginViewMode {
   resetPassword,
 }
 
-/// M14 Đăng nhập / Đăng ký: stage charcoal (collage bìa, logo, khẩu hiệu) + sheet trắng
+/// M14 Đăng nhập / Đăng ký: thanh logo, tranh minh hoạ, tab Đăng nhập / Tạo tài khoản, ô nhập viền mực,
 /// theo luồng Email trước (Email → Mật khẩu / Đăng ký → 2FA / kích hoạt / quên mật khẩu).
 class LoginPage extends ConsumerStatefulWidget {
   /// Đường dẫn nội bộ cần mở lại sau khi đăng nhập (vd. `/reader/<series>?chapterId=...`).
@@ -511,52 +509,49 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     final c = context.pf;
     final onFirstStep = _mode == _LoginViewMode.emailInput;
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final stageHeight = onFirstStep && !keyboardOpen ? MediaQuery.sizeOf(context).height * 0.4 : null;
+    final tab = switch (_mode) {
+      _LoginViewMode.emailInput => _createTab ? 1 : 0,
+      _LoginViewMode.loginPassword => 0,
+      _LoginViewMode.registerNew => 1,
+      _ => null,
+    };
     return Scaffold(
-      backgroundColor: c.stageStart,
+      backgroundColor: c.surfaceContainer,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _AuthStage(
-            height: stageHeight,
-            showCovers: stageHeight != null,
-            backTooltip: onFirstStep ? 'Đóng' : 'Quay lại',
-            onBack: _isLoading ? null : _onBack,
-          ),
+          _AuthTopBar(closes: onFirstStep, onPressed: _isLoading ? null : _onBack),
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: c.surfaceContainer,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(PfRadius.sheet)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    PfSpace.screenMargin,
-                    PfSpace.xl,
-                    PfSpace.screenMargin,
-                    PfSpace.xl,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_errorMessage != null) ...[
-                        PfStatusStrip(message: _errorMessage!, tone: PfTone.error),
-                        const SizedBox(height: PfSpace.md),
-                      ],
-                      if (_successNotice != null) ...[
-                        PfStatusStrip(message: _successNotice!, tone: PfTone.success),
-                        const SizedBox(height: PfSpace.md),
-                      ],
-                      AnimatedSwitcher(
-                        duration: PfMotion.sheetEnter,
-                        transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
-                        child: KeyedSubtree(key: ValueKey(_mode), child: _buildFormContent()),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.lg, PfSpace.screenMargin, PfSpace.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (onFirstStep) ...[const _AuthArt(), const SizedBox(height: PfSpace.md)],
+                    if (tab != null) ...[
+                      PfUnderlineTabs(
+                        labels: const ['Đăng nhập', 'Tạo tài khoản'],
+                        selectedIndex: tab,
+                        onChanged: _onTab,
                       ),
+                      const SizedBox(height: PfSpace.lg),
                     ],
-                  ),
+                    if (_errorMessage != null) ...[
+                      PfStatusStrip(message: _errorMessage!, tone: PfTone.error),
+                      const SizedBox(height: PfSpace.md),
+                    ],
+                    if (_successNotice != null) ...[
+                      PfStatusStrip(message: _successNotice!, tone: PfTone.success),
+                      const SizedBox(height: PfSpace.md),
+                    ],
+                    AnimatedSwitcher(
+                      duration: PfMotion.sheetEnter,
+                      transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
+                      child: KeyedSubtree(key: ValueKey(_mode), child: _buildFormContent()),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -564,6 +559,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         ],
       ),
     );
+  }
+
+  /// Hai tab đều bắt đầu từ bước Email: máy chủ cho biết email đã có tài khoản hay chưa.
+  void _onTab(int index) {
+    if (_isLoading) return;
+    _clearFeedback();
+    setState(() {
+      _createTab = index == 1;
+      final onTabStep = _mode == (_createTab ? _LoginViewMode.registerNew : _LoginViewMode.loginPassword);
+      if (!onTabStep) _mode = _LoginViewMode.emailInput;
+    });
   }
 
   /// Nút ←: ở bước nhập Email thì đóng màn; ở các bước sau thì lùi về bước trước.
@@ -611,15 +617,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   void _backToLogin() => _goToStep(_LoginViewMode.loginPassword);
 
+  /// Tab đang chọn ở bước Email; chỉ đổi lời chào, không đổi luồng.
+  bool _createTab = false;
+
   Widget _title(String text, {String? subtitle}) => Padding(
     padding: const EdgeInsets.only(bottom: PfSpace.lg),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(text, style: PfText.headlineLg.copyWith(color: context.pf.onSurface)),
+        Semantics(
+          header: true,
+          child: Text(text, style: PfText.pageTitle.copyWith(fontSize: 34, color: context.pf.onSurface)),
+        ),
         if (subtitle != null) ...[
           const SizedBox(height: PfSpace.xs),
-          Text(subtitle, style: PfText.bodySm.copyWith(color: context.pf.onSurfaceMeta)),
+          Text(subtitle, style: PfText.bodyMd.copyWith(color: context.pf.onSurfaceMeta)),
         ],
       ],
     ),
@@ -640,36 +652,59 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     TextAlign textAlign = TextAlign.start,
     int? maxLength,
     TextStyle? style,
+    IconData? icon,
+    Widget? labelAction,
   }) {
+    final c = context.pf;
+    final input = TextField(
+      key: key,
+      controller: controller,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      obscureText: obscure,
+      keyboardType: keyboardType,
+      textInputAction: action,
+      onSubmitted: onSubmitted,
+      textAlign: textAlign,
+      maxLength: maxLength,
+      style: style,
+      onChanged: (_) {
+        if (_errorMessage != null) setState(() => _errorMessage = null);
+      },
+      decoration: InputDecoration(
+        prefixIcon: icon == null ? null : Icon(icon, size: 20, color: c.onSurfaceMeta),
+        hintText: hint,
+        counterText: '',
+        suffixIcon: onToggleObscure == null
+            ? null
+            : IconButton(
+                tooltip: obscure ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
+                icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                onPressed: onToggleObscure,
+              ),
+      ),
+    );
     return Padding(
-      padding: const EdgeInsets.only(bottom: PfSpace.md),
-      child: TextField(
-        key: key,
-        controller: controller,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        obscureText: obscure,
-        keyboardType: keyboardType,
-        textInputAction: action,
-        onSubmitted: onSubmitted,
-        textAlign: textAlign,
-        maxLength: maxLength,
-        style: style,
-        onChanged: (_) {
-          if (_errorMessage != null) setState(() => _errorMessage = null);
-        },
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          counterText: '',
-          suffixIcon: onToggleObscure == null
-              ? null
-              : IconButton(
-                  tooltip: obscure ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
-                  icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                  onPressed: onToggleObscure,
+      padding: const EdgeInsets.only(bottom: PfSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ExcludeSemantics(
+                child: Text(
+                  label,
+                  style: PfText.bodySm.copyWith(color: c.onSurface, fontWeight: FontWeight.w700),
                 ),
-        ),
+              ),
+              ?labelAction,
+            ],
+          ),
+          if (labelAction == null) const SizedBox(height: PfSpace.xs),
+          Semantics(label: label, child: input),
+        ],
       ),
     );
   }
@@ -692,7 +727,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: PfSpace.lg),
       padding: const EdgeInsets.fromLTRB(PfSpace.md, PfSpace.xs, PfSpace.xs, PfSpace.xs),
-      decoration: BoxDecoration(color: c.surface, borderRadius: PfRadius.pill),
+      decoration: BoxDecoration(
+        color: c.surfaceContainerLow,
+        border: Border.all(color: c.pen, width: PfStroke.control),
+      ),
       child: Row(
         children: [
           Icon(Icons.email_outlined, size: 18, color: c.onSurfaceMeta),
@@ -743,17 +781,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _title('Chào mừng đến PanelForge', subtitle: 'Đọc truyện tranh gốc, mua tập nào đọc tập đó.'),
-        PfOutlineButton(
-          key: const ValueKey('auth-google'),
-          label: 'Tiếp tục với Google',
-          expand: true,
-          icon: Text(
-            'G',
-            style: PfText.titleMd.copyWith(color: c.onSurface, fontWeight: FontWeight.w800),
-          ),
-          onPressed: _isLoading ? null : _handleGoogleSignIn,
+        if (_createTab)
+          _title('Tạo tài khoản', subtitle: 'Nhập email để bắt đầu. Bước sau bạn đặt biệt danh và mật khẩu.')
+        else
+          _title('Chào mừng đến PanelForge', subtitle: 'Đọc truyện tranh gốc, mua tập nào đọc tập đó.'),
+        _field(
+          key: const ValueKey('auth-email'),
+          controller: _emailController,
+          focusNode: _emailFocusNode,
+          label: 'Email',
+          icon: Icons.mail_outline_rounded,
+          keyboardType: TextInputType.emailAddress,
+          action: TextInputAction.next,
+          onSubmitted: (_) => _handleCheckEmail(),
         ),
+        _primaryButton('Tiếp theo', _handleCheckEmail, key: const ValueKey('auth-email-next')),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: PfSpace.lg),
           child: Row(
@@ -767,16 +809,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ],
           ),
         ),
-        _field(
-          key: const ValueKey('auth-email'),
-          controller: _emailController,
-          focusNode: _emailFocusNode,
-          label: 'Email',
-          keyboardType: TextInputType.emailAddress,
-          action: TextInputAction.next,
-          onSubmitted: (_) => _handleCheckEmail(),
+        PfOutlineButton(
+          key: const ValueKey('auth-google'),
+          label: 'Tiếp tục với Google',
+          expand: true,
+          icon: Text(
+            'G',
+            style: PfText.titleMd.copyWith(color: c.onSurface, fontWeight: FontWeight.w800),
+          ),
+          onPressed: _isLoading ? null : _handleGoogleSignIn,
         ),
-        _primaryButton('Tiếp theo', _handleCheckEmail, key: const ValueKey('auth-email-next')),
         const SizedBox(height: PfSpace.lg),
         _TermsLine(onOpen: (id) => context.push('/legal/$id')),
       ],
@@ -795,6 +837,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           controller: _passwordController,
           focusNode: _passwordFocusNode,
           label: 'Mật khẩu',
+          icon: Icons.key_outlined,
+          labelAction: PfLinkButton(
+            label: 'Quên mật khẩu?',
+            onPressed: _isLoading
+                ? null
+                : () {
+                    _forgotEmailController.text = _emailController.text;
+                    _goToStep(_LoginViewMode.forgotPassword);
+                  },
+          ),
           obscure: _obscurePassword,
           onToggleObscure: () => setState(() => _obscurePassword = !_obscurePassword),
           autofocus: true,
@@ -802,11 +854,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           onSubmitted: (_) => _handleLogin(),
         ),
         _primaryButton('Đăng nhập', _handleLogin, key: const ValueKey('auth-login')),
-        const SizedBox(height: PfSpace.md),
-        _link('Quên mật khẩu?', () {
-          _forgotEmailController.text = _emailController.text;
-          _goToStep(_LoginViewMode.forgotPassword);
-        }),
       ],
     );
   }
@@ -923,6 +970,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           key: const ValueKey('auth-forgot-email'),
           controller: _forgotEmailController,
           label: 'Email',
+          icon: Icons.mail_outline_rounded,
           keyboardType: TextInputType.emailAddress,
           onSubmitted: (_) => _handleForgotPassword(),
         ),
@@ -963,82 +1011,73 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 }
 
-/// Stage charcoal phía trên: nút đóng / quay lại, collage bìa nghiêng (chỉ ở bước Email), logo, khẩu hiệu.
-class _AuthStage extends ConsumerWidget {
-  const _AuthStage({required this.height, required this.showCovers, required this.backTooltip, this.onBack});
+/// Thanh trên: logo; bước Email có nút đóng bên phải, các bước sau có nút quay lại bên trái.
+class _AuthTopBar extends StatelessWidget {
+  const _AuthTopBar({required this.closes, this.onPressed});
 
-  final double? height;
-  final bool showCovers;
-  final String backTooltip;
-  final VoidCallback? onBack;
+  final bool closes;
+  final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final covers = showCovers
-        ? (ref.watch(catalogSeriesProvider).asData?.value ?? const <SeriesItem>[]).take(3).toList()
-        : const <SeriesItem>[];
-    return SizedBox(
-      height: height,
-      child: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            if (covers.isNotEmpty)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: 0.55,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (final (i, s) in covers.indexed)
-                          Transform.rotate(
-                            angle: (i - 1) * 0.12,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: PfSpace.xs),
-                              child: PfCover(title: s.title, imageUrl: s.coverUrl, width: 92),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(PfSpace.xs, PfSpace.xs, PfSpace.screenMargin, PfSpace.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: backTooltip,
-                    icon: Icon(
-                      backTooltip == 'Đóng' ? Icons.close_rounded : Icons.arrow_back_rounded,
-                      color: PfColors.onStage,
-                    ),
-                    onPressed: onBack,
-                  ),
-                  if (height != null) const Spacer(),
-                  Padding(
-                    padding: const EdgeInsets.only(left: PfSpace.md),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const PfBrandLogo(onStage: true),
-                        const SizedBox(height: PfSpace.xs),
-                        Text(
-                          'Nền tảng đọc truyện tranh gốc',
-                          style: PfText.bodySm.copyWith(color: PfColors.onStageMeta),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surfaceContainer,
+        border: Border(
+          bottom: BorderSide(color: c.pen, width: PfStroke.control),
         ),
       ),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: PfSpace.topBar,
+          child: Padding(
+            padding: EdgeInsets.only(left: closes ? PfSpace.screenMargin : PfSpace.xs, right: PfSpace.xs),
+            child: Row(
+              children: [
+                if (!closes)
+                  IconButton(
+                    tooltip: 'Quay lại',
+                    icon: Icon(Icons.arrow_back_rounded, color: c.penText),
+                    onPressed: onPressed,
+                  ),
+                const Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: PfBrandLogo()),
+                  ),
+                ),
+                if (closes)
+                  IconButton(
+                    tooltip: 'Đóng',
+                    icon: Icon(Icons.close_rounded, color: c.penText),
+                    onPressed: onPressed,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Khẩu hiệu bên trái, tranh cô thợ rèn bên phải.
+class _AuthArt extends StatelessWidget {
+  const _AuthArt();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    return Row(
+      children: [
+        Expanded(
+          child: Text('Nền tảng đọc truyện tranh gốc', style: PfText.titleMd.copyWith(color: c.onSurface)),
+        ),
+        const SizedBox(width: PfSpace.md),
+        Image.asset('assets/images/dang-nhap.webp', height: 96, cacheHeight: 384, excludeFromSemantics: true),
+      ],
     );
   }
 }
@@ -1058,7 +1097,7 @@ class _TermsLine extends StatelessWidget {
       onTap: () => onOpen(id),
       child: Text(
         label,
-        style: meta.copyWith(color: PfColors.accent, fontWeight: FontWeight.w600),
+        style: meta.copyWith(color: c.accentText, fontWeight: FontWeight.w600),
       ),
     );
     return Wrap(

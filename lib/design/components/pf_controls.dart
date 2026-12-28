@@ -10,9 +10,13 @@ class PfUnderlineTabs extends StatelessWidget {
     required this.selectedIndex,
     required this.onChanged,
     this.scrollable = false,
+    this.counts,
   });
 
   final List<String> labels;
+
+  /// Số đếm nhỏ cạnh từng nhãn.
+  final List<int>? counts;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
 
@@ -24,7 +28,7 @@ class PfUnderlineTabs extends StatelessWidget {
     final c = context.pf;
     Widget tab(int i) {
       final selected = i == selectedIndex;
-      final text = Text(
+      final label = Text(
         labels[i],
         maxLines: 1,
         overflow: scrollable ? TextOverflow.ellipsis : TextOverflow.visible,
@@ -33,6 +37,19 @@ class PfUnderlineTabs extends StatelessWidget {
           fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
         ),
       );
+      final text = counts == null
+          ? label
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: PfSpace.xs,
+              children: [
+                label,
+                Text(
+                  '${counts![i]}',
+                  style: PfText.labelSm.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+                ),
+              ],
+            );
       return Semantics(
         selected: selected,
         button: true,

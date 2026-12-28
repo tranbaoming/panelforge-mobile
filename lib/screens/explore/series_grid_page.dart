@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../models/comic_model.dart';
-import '../../theme/app_theme.dart';
-import '../../widgets/forge_ui.dart';
 
-/// Màn hình "Xem tất cả" dạng lưới 2 cột (badge thời gian cập nhật, HOT, lượt xem).
+import '../../design/pf_ui.dart';
+import '../../models/comic_model.dart';
+
+/// Màn hình "Xem tất cả" dạng lưới 2 cột (nhãn HOT, thời gian cập nhật, lượt xem).
 class SeriesGridPage extends StatelessWidget {
   final String title;
   final List<SeriesItem> series;
@@ -41,31 +40,42 @@ class SeriesGridPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const columns = 2;
     return Scaffold(
-      backgroundColor: ForgeColors.bg,
-      appBar: AppBar(
-        backgroundColor: ForgeColors.bg,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: ForgeColors.text),
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
-        title: Text(
-          title,
-          style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: ForgeColors.text),
-        ),
-      ),
+      backgroundColor: context.pf.surfaceContainer,
+      appBar: PfPushedTopBar(title: title),
       body: series.isEmpty
-          ? Center(
-              child: ForgeEmptyState(icon: Icons.menu_book_outlined, message: emptyMessage),
+          ? ListView(
+              padding: const EdgeInsets.all(PfSpace.screenMargin),
+              children: [
+                PfMessageCard(
+                  icon: Icons.menu_book_outlined,
+                  title: 'Chưa có truyện',
+                  message: emptyMessage,
+                  tone: PfTone.info,
+                ),
+              ],
             )
-          : ComicGrid(
-              series: series,
-              hotIds: hotIds,
-              showTimeBadge: true,
-              updatedAt: (s) => s.latestPublishedAt,
-              onOpen: (s) => context.push('/series/${s.id}'),
+          : ListView.separated(
+              padding: const EdgeInsets.all(PfSpace.screenMargin),
+              itemCount: (series.length / columns).ceil(),
+              separatorBuilder: (_, _) => const SizedBox(height: PfSpace.lg),
+              itemBuilder: (context, row) => PfCoverGrid(
+                columns: columns,
+                children: [for (final s in series.skip(row * columns).take(columns)) _tile(context, s)],
+              ),
             ),
+    );
+  }
+
+  Widget _tile(BuildContext context, SeriesItem s) {
+    final updated = s.latestPublishedAt;
+    return PfCoverTile(
+      title: s.title,
+      imageUrl: s.coverUrl,
+      tag: hotIds.contains(s.id) ? const PfTag('HOT') : null,
+      subtitle: [if (updated != null) PfFormat.ago(updated), '${PfFormat.compact(s.views)} lượt xem'].join(' · '),
+      onTap: () => context.push('/series/${s.id}'),
     );
   }
 }

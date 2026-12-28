@@ -54,8 +54,8 @@ lib/
 │   ├── pf_gallery_page.dart           # /debug/components
 │   └── components/                    # pf_bars (PfRootTopBar, PfPushedTopBar, PfNavItem), pf_buttons (PfPrimaryButton, PfOutlineButton, PfLinkButton),
 │                                      # pf_controls (PfChipBar, PfUnderlineTabs, PfSettingsRow), pf_covers (PfCover, PfSeriesRow, PfCoverGrid),
-│                                      # pf_comic (PfFeaturePanel, PfRays, PfLogoMark),
-│                                      # pf_surfaces (PfCard, PfDividedCard, PfStatusStrip, PfTone), pf_feedback (PfMessageCard, PfOfflineBanner, PfSkeleton,
+│                                      # pf_comic (PfFeaturePanel, PfRays, PfLogoMark, PfCellGrid, PfInfoCell),
+│                                      # pf_surfaces (PfCard, PfSectionCard, PfDividedCard (có title), PfStatusStrip, PfTone), pf_feedback (PfMessageCard, PfOfflineBanner, PfSkeleton,
 │                                      # PfCoverGridSkeleton, PfListSkeleton, showPfToast / pfToastSnackBar, showPfSheet)
 ├── navigation/
 │   ├── app_router.dart                # GoRouter (StatefulShellRoute 5 tab) + redirect /reader khi chưa đăng nhập (safeLoginRedirect)
@@ -90,7 +90,7 @@ lib/
 │   ├── profile/profile_page.dart      # M13 Hồ sơ (tài khoản, 2FA, đọc truyện, ứng dụng)
 │   ├── profile/settings_page.dart     # /settings "Cài đặt khác": dữ liệu, trợ giúp, công cụ tài khoản
 │   ├── profile/active_devices_page.dart, downloads_page.dart, legal_page.dart
-│   ├── auth/login_page.dart           # M14 Đăng nhập: stage charcoal + sheet; Email → Mật khẩu / Đăng ký → 2FA / kích hoạt / quên mật khẩu
+│   ├── auth/login_page.dart           # M14 Đăng nhập: nền trắng, tranh, tab Đăng nhập / Tạo tài khoản; Email → Mật khẩu / Đăng ký → 2FA / kích hoạt / quên mật khẩu
 │   └── review/preview_chapter_page.dart # /review/invite/:token — xem thử có watermark (BR-16), góp ý
 ├── widgets/                           # adaptive_webtoon_view, locked_page_tile, text_region_*, watermark_overlay, security_blur_shield, edition_language_menu,
 │                                      # unlock_chapter_bottom_sheet (M6), vietqr_payment_panel, wallet_topup_dialog, wallet_history (biên lai), two_factor_dialogs,

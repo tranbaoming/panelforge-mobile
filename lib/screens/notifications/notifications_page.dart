@@ -10,7 +10,7 @@ import '../../providers/notification_providers.dart';
 import '../../services/monetization_service.dart';
 import '../wallet/wallet_history_page.dart' show resumeWalletOrder;
 
-/// M12 "Thông báo": Đọc hết; chip Tất cả / Tập mới / Giao dịch / Hệ thống có số đếm; Chỉ chưa đọc; nhóm theo ngày.
+/// M12 "Thông báo": Đọc hết; tab Tất cả / Tập mới / Giao dịch / Hệ thống có số đếm; Chỉ chưa đọc; nhóm theo ngày.
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key, this.now});
 
@@ -68,7 +68,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final now = widget.now ?? DateTime.now();
 
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: PfRootTopBar(
         title: 'Thông báo',
         actions: [
@@ -90,8 +90,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         child: ListView(
           padding: const EdgeInsets.only(bottom: PfSpace.xl),
           children: [
-            const SizedBox(height: PfSpace.md),
-            PfChipBar(
+            PfUnderlineTabs(
+              scrollable: true,
               labels: ['Tất cả', for (final cat in NoticeCategory.values) cat.label],
               counts: [
                 feed.length,
@@ -101,7 +101,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               onChanged: (i) => setState(() => _category = i == 0 ? null : NoticeCategory.values[i - 1]),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin),
+              padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin, vertical: PfSpace.xs),
               child: Row(
                 children: [
                   Expanded(
@@ -138,29 +138,22 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               ),
             if (visible.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(PfSpace.xl),
-                child: Text(
-                  feed.isEmpty
-                      ? 'Chưa có thông báo. Theo dõi truyện để nhận tin tập mới.'
-                      : 'Không có thông báo phù hợp.',
-                  textAlign: TextAlign.center,
-                  style: PfText.bodySm.copyWith(color: c.onSurfaceMeta),
+                padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin),
+                child: PfMessageCard(
+                  icon: Icons.notifications_none_rounded,
+                  title: feed.isEmpty ? 'Chưa có thông báo' : 'Không có thông báo phù hợp',
+                  message: feed.isEmpty
+                      ? 'Theo dõi truyện để nhận tin tập mới.'
+                      : 'Chọn tab khác hoặc tắt "Chỉ chưa đọc".',
+                  tone: PfTone.info,
                 ),
               )
             else
               for (final (heading, group) in _groupByDay(visible, now)) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    PfSpace.screenMargin,
-                    PfSpace.md,
-                    PfSpace.screenMargin,
-                    PfSpace.sm,
-                  ),
-                  child: Text(heading, style: PfText.labelSm.copyWith(color: c.onSurfaceMeta, letterSpacing: 0.8)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin),
+                  padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, 0, PfSpace.screenMargin, PfSpace.lg),
                   child: PfDividedCard(
+                    title: heading,
                     horizontalPadding: 0,
                     children: [for (final n in group) _NoticeTile(notice: n, now: now, onTap: () => _open(n))],
                   ),
@@ -192,7 +185,7 @@ class _NoticeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.pf;
     final (IconData icon, Color tint) = switch (notice.category) {
-      NoticeCategory.newEpisode => (Icons.menu_book_rounded, PfColors.accent),
+      NoticeCategory.newEpisode => (Icons.menu_book_rounded, c.accentText),
       NoticeCategory.transaction => (
         Icons.payments_outlined,
         notice.order?.status == WalletOrderStatus.rejected ? context.pf.errorFg : context.pf.successFg,
@@ -208,9 +201,12 @@ class _NoticeTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), shape: BoxShape.circle),
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: c.surfaceContainer,
+                border: Border.all(color: c.pen, width: PfStroke.control),
+              ),
               child: Icon(icon, size: 18, color: tint),
             ),
             const SizedBox(width: PfSpace.md),
@@ -240,7 +236,7 @@ class _NoticeTile extends StatelessWidget {
                   key: ValueKey('notice-unread-${notice.id}'),
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(color: PfColors.accent, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: c.marker, shape: BoxShape.circle),
                 ),
               ),
           ],

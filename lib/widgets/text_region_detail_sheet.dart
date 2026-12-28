@@ -2,9 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import '../design/pf_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/comic_package_models.dart';
-import '../theme/app_theme.dart';
 
 class TextRegionDetailSheet extends StatefulWidget {
   final TextRegion region;
@@ -119,15 +117,12 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
 
     return Container(
       padding: EdgeInsets.only(top: 16, left: 20, right: 20, bottom: MediaQuery.of(context).padding.bottom + 20),
-      decoration: const BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: context.pf.surfaceContainer,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(PfRadius.sheet)),
         border: Border(
-          top: BorderSide(color: AppColors.primary, width: 2),
-          left: BorderSide(color: AppColors.darkBorder),
-          right: BorderSide(color: AppColors.darkBorder),
+          top: BorderSide(color: context.pf.pen, width: PfStroke.panel),
         ),
-        boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 24, offset: Offset(0, -6))],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -138,7 +133,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
             child: Container(
               width: 40,
               height: 4,
-              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(color: context.pf.outlineStrong, borderRadius: BorderRadius.circular(2)),
             ),
           ),
           const SizedBox(height: 16),
@@ -150,21 +145,21 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                  color: context.pf.accentText.withValues(alpha: 0.15),
+                  borderRadius: PfRadius.controlAll,
+                  border: Border.all(color: context.pf.accentText.withValues(alpha: 0.4)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(_getRegionTypeIcon(widget.region.type), size: 14, color: AppColors.primary),
+                    Icon(_getRegionTypeIcon(widget.region.type), size: 14, color: context.pf.accentText),
                     const SizedBox(width: 6),
                     Text(
                       _getRegionTypeLabel(widget.region.type),
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                        color: context.pf.accentText,
                         letterSpacing: 0.8,
                       ),
                     ),
@@ -174,7 +169,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
               Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.darkTextSecondary),
+                    icon: Icon(Icons.copy_rounded, size: 18, color: context.pf.onSurfaceMeta),
                     tooltip: 'Sao chép văn bản',
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: displayText));
@@ -182,7 +177,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white70),
+                    icon: Icon(Icons.close_rounded, size: 20, color: context.pf.onSurfaceMeta),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -196,9 +191,9 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.darkCard,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.darkBorder),
+              color: context.pf.surfaceContainerLow,
+              borderRadius: PfRadius.cardAll,
+              border: Border.all(color: context.pf.outline),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,25 +203,25 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                   children: [
                     Text(
                       'BẢN DỊCH HIỆN TẠI (${widget.activeLanguage.toUpperCase()})',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1.0,
-                        color: AppColors.primaryLight,
+                        color: context.pf.accentText,
                       ),
                     ),
                     // TTS Audio Playback Button
                     InkWell(
                       onTap: _isPlayingTts ? null : () => _playTts(ttsText),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: PfRadius.cardAll,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: _isPlayingTts
-                              ? AppColors.primary.withValues(alpha: 0.3)
-                              : AppColors.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                              ? context.pf.accentText.withValues(alpha: 0.3)
+                              : context.pf.accentText.withValues(alpha: 0.12),
+                          borderRadius: PfRadius.cardAll,
+                          border: Border.all(color: context.pf.accentText.withValues(alpha: 0.4)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -234,16 +229,12 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                             Icon(
                               _isPlayingTts ? Icons.graphic_eq_rounded : Icons.volume_up_rounded,
                               size: 14,
-                              color: AppColors.primary,
+                              color: context.pf.accentText,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               _isPlayingTts ? 'Đang phát...' : 'Nghe phát âm (TTS)',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: context.pf.accentText),
                             ),
                           ],
                         ),
@@ -254,11 +245,11 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                 const SizedBox(height: 10),
                 Text(
                   displayText,
-                  style: GoogleFonts.newsreader(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     height: 1.45,
-                    color: Colors.white,
+                    color: context.pf.onSurface,
                   ),
                 ),
               ],
@@ -272,14 +263,14 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
               width: double.infinity,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+                color: context.pf.accentText.withValues(alpha: 0.08),
+                borderRadius: PfRadius.cardAll,
+                border: Border.all(color: context.pf.accentText.withValues(alpha: 0.25)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.school_rounded, color: AppColors.primary, size: 18),
+                  Icon(Icons.school_rounded, color: context.pf.accentText, size: 18),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -287,22 +278,15 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                       children: [
                         Text(
                           'CHÚ GIẢI TỪ VỰNG & FURIGANA',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 1.0,
-                            color: AppColors.primary,
+                            color: context.pf.accentText,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          note,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 13,
-                            height: 1.4,
-                            color: Colors.white.withValues(alpha: 0.9),
-                          ),
-                        ),
+                        Text(note, style: TextStyle(fontSize: 13, height: 1.4, color: context.pf.onSurface)),
                       ],
                     ),
                   ),
@@ -316,11 +300,11 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
             const SizedBox(height: 14),
             Text(
               'ĐỐI CHIẾU NGÔN NGỮ KHÁC',
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.2,
-                color: AppColors.darkTextSecondary,
+                color: context.pf.onSurfaceMeta,
               ),
             ),
             const SizedBox(height: 8),
@@ -329,34 +313,29 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: AppColors.darkCard.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.darkBorder),
+                  color: context.pf.surfaceContainerLow.withValues(alpha: 0.6),
+                  borderRadius: PfRadius.controlAll,
+                  border: Border.all(color: context.pf.outline),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(4)),
+                      decoration: BoxDecoration(
+                        color: context.pf.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                       child: Text(
                         entry.key,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white70,
-                        ),
+                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: context.pf.onSurfaceMeta),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         entry.value.text,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13,
-                          height: 1.35,
-                          color: Colors.white.withValues(alpha: 0.85),
-                        ),
+                        style: TextStyle(fontSize: 13, height: 1.35, color: context.pf.onSurface),
                       ),
                     ),
                   ],

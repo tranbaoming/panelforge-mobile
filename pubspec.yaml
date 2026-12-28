@@ -85,6 +85,7 @@ flutter:
   # GoogleFonts dùng các tệp TTF trong asset bundle, kể cả khi mất mạng.
   assets:
     - assets/catalog/ban-co-trang-den-hero.jpg
+    - assets/images/
     - assets/fonts/plusjakartasans/
     - assets/fonts/newsreader/
     - assets/fonts/jetbrainsmono/

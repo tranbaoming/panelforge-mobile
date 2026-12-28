@@ -272,6 +272,7 @@ class PfInfoCell extends StatelessWidget {
     final text = Text(
       value,
       textAlign: align,
+      maxLines: value.contains(' ') ? null : 1,
       style: (valueStyle ?? PfText.titleMd).copyWith(color: c.onSurface),
     );
     return Padding(

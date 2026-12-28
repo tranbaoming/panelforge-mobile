@@ -71,7 +71,7 @@ class _WalletHistoryPageState extends ConsumerState<WalletHistoryPage> {
     final c = context.pf;
     final orders = ref.watch(walletOrdersProvider);
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: const PfPushedTopBar(title: 'Lịch sử nạp'),
       body: orders.when(
         loading: () => const Padding(
@@ -115,33 +115,24 @@ class _WalletHistoryPageState extends ConsumerState<WalletHistoryPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.md, PfSpace.screenMargin, PfSpace.md),
-            child: Container(
+            child: PfCard(
               key: const ValueKey('orders-summary'),
-              padding: const EdgeInsets.all(PfSpace.lg),
-              decoration: BoxDecoration(color: c.stageStart, borderRadius: BorderRadius.circular(PfRadius.card)),
-              child: Row(
+              padding: EdgeInsets.zero,
+              child: PfCellGrid(
+                ruleColor: c.pen,
+                ruleWidth: PfStroke.panel,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Tổng đã nạp $year', style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
-                        Text(
-                          PfFormat.vnd(topupYear),
-                          style: PfText.headlineLg.copyWith(color: PfColors.onStage, fontFeatures: PfText.tabular),
-                        ),
-                      ],
-                    ),
+                  PfInfoCell(
+                    label: 'Tổng đã nạp $year',
+                    value: PfFormat.vnd(topupYear),
+                    center: false,
+                    valueStyle: PfText.headlineLg.copyWith(fontFeatures: PfText.tabular),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('Đơn đang chờ', style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
-                      Text(
-                        '$pendingCount',
-                        style: PfText.headlineLg.copyWith(color: PfColors.onStage, fontFeatures: PfText.tabular),
-                      ),
-                    ],
+                  PfInfoCell(
+                    label: 'Đơn đang chờ',
+                    value: '$pendingCount',
+                    center: false,
+                    valueStyle: PfText.headlineLg.copyWith(fontFeatures: PfText.tabular),
                   ),
                 ],
               ),

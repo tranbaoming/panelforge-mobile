@@ -101,92 +101,33 @@ class PfSectionCard extends StatelessWidget {
   }
 }
 
-/// Khối nền than cũ, chữ trắng. Sẽ bỏ khi sửa từng màn: Trang chủ còn đặt chữ trắng lên nó nên chưa đổi nền
-/// ở đây được. Màn mới dùng `PfFeaturePanel`.
-class PfStage extends StatelessWidget {
-  const PfStage({
-    super.key,
-    required this.child,
-    this.height,
-    this.padding = EdgeInsets.zero,
-    this.borderRadius,
-    this.background,
-  });
-
-  final Widget child;
-  final double? height;
-  final EdgeInsetsGeometry padding;
-  final BorderRadius? borderRadius;
-
-  /// Ảnh/hình nền phủ dưới lớp gradient (hero, header chi tiết).
-  final Widget? background;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.pf;
-    return Container(
-      height: height,
-      clipBehavior: borderRadius == null ? Clip.none : Clip.antiAlias,
-      decoration: BoxDecoration(gradient: c.stageGradient, borderRadius: borderRadius),
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(color: PfColors.onStage),
-        child: IconTheme.merge(
-          data: const IconThemeData(color: PfColors.onStage),
-          child: background == null
-              ? Padding(padding: padding, child: child)
-              : Stack(
-                  fit: StackFit.passthrough,
-                  children: [
-                    Positioned.fill(child: background!),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [
-                              c.stageStart,
-                              c.stageStart.withValues(alpha: 0.55),
-                              c.stageStart.withValues(alpha: 0.2),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(padding: padding, child: child),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Danh sách trong khung, các dòng ngăn bằng kẻ mảnh chạy hết khung.
+/// Danh sách trong khung, các dòng ngăn bằng kẻ mảnh chạy hết khung. Có [title] thì thêm dải đầu như [PfSectionCard].
 class PfDividedCard extends StatelessWidget {
-  const PfDividedCard({super.key, required this.children, this.horizontalPadding = PfSpace.lg});
+  const PfDividedCard({super.key, required this.children, this.title, this.horizontalPadding = PfSpace.lg});
 
   final List<Widget> children;
+  final String? title;
   final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    return PfCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-              child: children[i],
-            ),
-          ],
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: children[i],
+          ),
         ],
-      ),
+      ],
     );
+    if (title case final title?) {
+      return PfSectionCard(title: title, padding: EdgeInsets.zero, child: rows);
+    }
+    return PfCard(padding: EdgeInsets.zero, child: rows);
   }
 }
 

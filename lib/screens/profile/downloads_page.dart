@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+
+import '../../design/pf_ui.dart';
 import '../../navigation/read_guard.dart';
 import '../../services/cbz_package_service.dart';
 import '../../services/preferences_service.dart';
-import '../../theme/app_theme.dart';
-import '../../widgets/forge_ui.dart';
-
-/// Dung lượng từng chương đã tải (chapterId → bytes), đọc từ thư mục offline trên máy.
+import '../../widgets/forge_ui.dart' show chapterSubtitle, timeAgo;
 
 /// `/downloads` — chương đã tải để đọc offline: nhóm theo bộ truyện, dung lượng, xoá từng chương / xoá hết.
 class DownloadsPage extends ConsumerWidget {
@@ -36,77 +34,58 @@ class DownloadsPage extends ConsumerWidget {
       list.sort((a, b) => (meta[a]?.chapterNumber ?? 0).compareTo(meta[b]?.chapterNumber ?? 0));
     }
 
+    final c = context.pf;
     return Scaffold(
-      backgroundColor: ForgeColors.bg,
-      appBar: AppBar(
-        backgroundColor: ForgeColors.bg,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          'Truyện đã tải',
-          style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: ForgeColors.text),
-        ),
-        actions: [
-          if (ids.isNotEmpty)
-            TextButton(
-              onPressed: () => _confirmDeleteAll(context, ref, ids.length),
-              child: Text(
-                'Xoá hết',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.danger),
-              ),
-            ),
-        ],
-      ),
-      body: ids.isEmpty
-          ? const Center(
-              child: ForgeEmptyState(
-                icon: Icons.download_for_offline_outlined,
-                message: 'Chưa tải chương nào.\nMở một bộ truyện và chọn tải chương để đọc khi không có mạng.',
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: ForgeColors.card, borderRadius: BorderRadius.circular(12)),
+      backgroundColor: c.surfaceContainer,
+      appBar: const PfPushedTopBar(title: 'Truyện đã tải'),
+      body: ListView(
+        padding: const EdgeInsets.all(PfSpace.screenMargin),
+        children: ids.isEmpty
+            ? const [
+                PfMessageCard(
+                  icon: Icons.download_for_offline_outlined,
+                  title: 'Chưa tải chương nào',
+                  message: 'Mở một bộ truyện và chọn tải chương để đọc khi không có mạng.',
+                  tone: PfTone.info,
+                ),
+              ]
+            : [
+                PfCard(
                   child: Row(
                     children: [
-                      Icon(Icons.sd_storage_rounded, color: ForgeColors.accent),
-                      const SizedBox(width: 10),
+                      Icon(Icons.sd_storage_outlined, color: c.accentText),
+                      const SizedBox(width: PfSpace.md),
                       Expanded(
-                        child: Text(
-                          '${ids.length} chương',
-                          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.text),
-                        ),
+                        child: Text('${ids.length} chương', style: PfText.titleMd.copyWith(color: c.onSurface)),
                       ),
                       Text(
                         CbzPackageService.formatBytes(total),
                         key: const ValueKey('downloads-total'),
-                        style: ForgeText.tabular(fontSize: 14, fontWeight: FontWeight.w700),
+                        style: PfText.titleMd.copyWith(color: c.onSurface, fontFeatures: PfText.tabular),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(height: PfSpace.md),
+                PfOutlineButton(
+                  label: 'Xoá hết',
+                  expand: true,
+                  foreground: c.errorFg,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  onPressed: () => _confirmDeleteAll(context, ref, ids.length),
+                ),
                 for (final key in keys) ...[
-                  ForgeSectionHeader(title: key.isEmpty ? 'Chương khác' : key),
-                  Container(
-                    decoration: BoxDecoration(color: ForgeColors.card, borderRadius: BorderRadius.circular(12)),
-                    clipBehavior: Clip.antiAlias,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: Column(
-                        children: [
-                          for (final (i, id) in groups[key]!.indexed) ...[
-                            if (i > 0) Divider(height: 1, color: ForgeColors.divider),
-                            _DownloadTile(chapterId: id, info: meta[id], bytes: sizes[id]),
-                          ],
-                        ],
-                      ),
-                    ),
+                  const SizedBox(height: PfSpace.lg),
+                  PfDividedCard(
+                    title: key.isEmpty ? 'Chương khác' : key,
+                    horizontalPadding: 0,
+                    children: [
+                      for (final id in groups[key]!) _DownloadTile(chapterId: id, info: meta[id], bytes: sizes[id]),
+                    ],
                   ),
                 ],
               ],
-            ),
+      ),
     );
   }
 
@@ -139,26 +118,27 @@ class _DownloadTile extends ConsumerWidget {
     final title = info == null
         ? 'Chương đã tải'
         : 'Chương ${info!.chapterNumberLabel}${info!.chapterTitle.isEmpty ? '' : ' • ${chapterSubtitle(info!.chapterTitle)}'}';
+    final c = context.pf;
     return ListTile(
       key: ValueKey('download-$chapterId'),
       onTap: info == null ? null : () => openReaderGuarded(context, ref, info!.seriesId, chapterId),
-      leading: const Icon(Icons.offline_pin_rounded, color: ForgeColors.green),
+      leading: Icon(Icons.offline_pin_outlined, color: c.successFg),
       title: Text(
         title,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, color: ForgeColors.text),
+        style: PfText.bodySm.copyWith(color: c.onSurface),
       ),
       subtitle: Text(
         [
           if (bytes != null) CbzPackageService.formatBytes(bytes!),
           if (info != null) 'Tải ${timeAgo(info!.downloadedAt)}',
         ].join(' • '),
-        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: ForgeColors.muted),
+        style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
       ),
       trailing: IconButton(
         tooltip: 'Xoá chương đã tải',
-        icon: Icon(Icons.delete_outline_rounded, color: ForgeColors.muted),
+        icon: Icon(Icons.delete_outline_rounded, color: c.onSurfaceMeta),
         onPressed: () async {
           await ref.read(cbzPackageServiceProvider).deleteOfflinePackage(chapterId);
           ref.read(downloadedChaptersProvider.notifier).remove(chapterId);

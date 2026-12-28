@@ -366,6 +366,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(noticeFeedProvider).where((n) => n.category == NoticeCategory.transaction), isEmpty);
 
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('pref-series-s1')), 200);
+    await tester.pumpAndSettle();
     final mute = find.widgetWithIcon(IconButton, Icons.notifications_active_rounded);
     await tester.ensureVisible(mute);
     await tester.pumpAndSettle();

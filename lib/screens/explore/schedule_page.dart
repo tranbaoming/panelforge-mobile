@@ -74,7 +74,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
     final async = ref.watch(catalogSeriesProvider);
     final all = async.asData?.value;
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: PfPushedTopBar(
         title: 'Lịch ra tập',
         bottom: _WeekdayTabs(
@@ -150,17 +150,20 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
           : 'Theo lịch';
       groups.putIfAbsent('$hour · $status', () => []).add(x);
     }
-    final c = context.pf;
+    // Chữ lớn: đưa hai nút xuống dưới tên truyện để tên không bị cắt.
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 17;
+    Widget actions(ScheduleSlot x) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: largeText ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+      children: [
+        PfLinkButton(label: 'Đọc ngay ›', onPressed: () => context.push('/series/${x.series.id}')),
+        _ReminderButton(seriesId: x.series.id, following: follows.contains(x.series.id)),
+      ],
+    );
     return [
       for (final e in groups.entries) ...[
-        Padding(
-          padding: const EdgeInsets.only(left: PfSpace.xs, bottom: PfSpace.sm),
-          child: Text(
-            e.key,
-            style: PfText.labelMd.copyWith(color: c.onSurfaceSecondary, fontFeatures: PfText.tabular),
-          ),
-        ),
         PfDividedCard(
+          title: e.key,
           children: [
             for (final x in e.value)
               PfSeriesRow(
@@ -179,14 +182,8 @@ class _SchedulePageState extends ConsumerState<SchedulePage> {
                   if (x.time != null) PfFormat.time(x.time!),
                   if (x.series.genres.isNotEmpty) x.series.genres.first,
                 ].join(' · '),
-                trailing: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    PfLinkButton(label: 'Đọc ngay ›', onPressed: () => context.push('/series/${x.series.id}')),
-                    _ReminderButton(seriesId: x.series.id, following: follows.contains(x.series.id)),
-                  ],
-                ),
+                trailing: largeText ? null : actions(x),
+                detail: largeText ? actions(x) : null,
                 onTap: () => context.push('/series/${x.series.id}'),
               ),
           ],
@@ -210,7 +207,7 @@ class _ReminderButton extends StatelessWidget {
     return TextButton.icon(
       key: ValueKey('remind-$seriesId'),
       style: TextButton.styleFrom(
-        foregroundColor: following ? c.onSurfaceMeta : c.primary,
+        foregroundColor: following ? c.onSurfaceMeta : c.accentText,
         minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -257,7 +254,7 @@ class _WeekdayTabs extends StatelessWidget implements PreferredSizeWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       border: Border(
-                        bottom: BorderSide(color: d == selected ? PfColors.accent : Colors.transparent, width: 2),
+                        bottom: BorderSide(color: d == selected ? c.marker : Colors.transparent, width: 3),
                       ),
                     ),
                     child: Column(
@@ -266,8 +263,8 @@ class _WeekdayTabs extends StatelessWidget implements PreferredSizeWidget {
                         Text(
                           PfFormat.weekdayShort(d),
                           style: PfText.bodySm.copyWith(
-                            color: d == selected ? c.onSurface : c.onSurfaceMeta,
-                            fontWeight: d == selected ? FontWeight.w700 : FontWeight.w500,
+                            color: d == selected ? c.penText : c.onSurfaceMeta,
+                            fontWeight: d == selected ? FontWeight.w800 : FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -276,7 +273,7 @@ class _WeekdayTabs extends StatelessWidget implements PreferredSizeWidget {
                           height: 4,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: hasReleases.contains(d) ? PfColors.accent : Colors.transparent,
+                            color: hasReleases.contains(d) ? c.marker : Colors.transparent,
                           ),
                         ),
                       ],
