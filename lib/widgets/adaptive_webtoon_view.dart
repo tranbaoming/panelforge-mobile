@@ -76,7 +76,9 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
     final pageCount = widget.chapter.pages.length;
     final positions = _items.itemPositions.value;
     final endVisible = positions.any((item) => item.index == pageCount && item.itemLeadingEdge < 0.85);
-    final visiblePages = positions.where((item) => item.index < pageCount && item.itemTrailingEdge > _pageAlignment + 0.01);
+    final visiblePages = positions.where(
+      (item) => item.index < pageCount && item.itemTrailingEdge > _pageAlignment + 0.01,
+    );
     final page = visiblePages.isEmpty
         ? (endVisible ? pageCount : _currentPage)
         : visiblePages.reduce((a, b) => a.index < b.index ? a : b).index + 1;
@@ -106,12 +108,9 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
         fit: BoxFit.fitWidth,
         width: double.infinity,
         memCacheWidth: memCacheWidth,
-        placeholder: (context, url) => Container(
+        placeholder: (context, url) => SizedBox(
           height: 450,
-          color: Colors.black12,
-          child: Center(
-            child: CircularProgressIndicator(color: context.pf.primary),
-          ),
+          child: Center(child: CircularProgressIndicator(color: context.pf.primary)),
         ),
         errorWidget: (context, url, error) => _buildImageErrorWidget(),
       );
@@ -144,18 +143,15 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
   Widget _buildImageErrorWidget() {
     return Container(
       height: 300,
-      color: Colors.black12,
+      color: context.pf.surfaceContainerLow,
       padding: const EdgeInsets.all(16),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.broken_image_rounded, size: 40, color: Colors.white54),
+            Icon(Icons.broken_image_outlined, size: 40, color: context.pf.onSurfaceMeta),
             const SizedBox(height: 8),
-            Text(
-            'Không thể tải ảnh trang truyện',
-              style: PfText.labelSm.copyWith(color: Colors.white70),
-            ),
+            Text('Không thể tải ảnh trang truyện', style: PfText.labelSm.copyWith(color: context.pf.onSurfaceMeta)),
           ],
         ),
       ),
@@ -190,9 +186,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
           if (page.isPaywalled && index > 0 && pages[index - 1].isPaywalled) return const SizedBox(height: 1);
 
           return Container(
-            margin: EdgeInsets.only(
-              bottom: isLast ? 0 : widget.tileSpacing,
-            ),
+            margin: EdgeInsets.only(bottom: isLast ? 0 : widget.tileSpacing),
             child: Center(
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 800),
@@ -238,9 +232,7 @@ class AdaptiveWebtoonViewState extends State<AdaptiveWebtoonView> {
                         child: Center(
                           child: Text(
                             'Trang ${page.pageNumber} chưa có ảnh',
-                            style: PfText.labelMd.copyWith(
-                              color: textColor.withValues(alpha: 0.6),
-                            ),
+                            style: PfText.labelMd.copyWith(color: textColor.withValues(alpha: 0.6)),
                           ),
                         ),
                       ),

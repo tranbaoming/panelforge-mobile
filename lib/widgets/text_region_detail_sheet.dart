@@ -119,7 +119,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
       padding: EdgeInsets.only(top: 16, left: 20, right: 20, bottom: MediaQuery.of(context).padding.bottom + 20),
       decoration: BoxDecoration(
         color: context.pf.surfaceContainer,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(PfRadius.sheet)),
+        borderRadius: PfRadius.sheetTop,
         border: Border(
           top: BorderSide(color: context.pf.pen, width: PfStroke.panel),
         ),
@@ -130,11 +130,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
         children: [
           // Drag handle
           Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: context.pf.outlineStrong, borderRadius: BorderRadius.circular(2)),
-            ),
+            child: Container(width: 40, height: 4, decoration: BoxDecoration(color: context.pf.outlineStrong)),
           ),
           const SizedBox(height: 16),
 
@@ -324,7 +320,7 @@ class _TextRegionDetailSheetState extends State<TextRegionDetailSheet> {
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: context.pf.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(4),
+                        borderRadius: PfRadius.controlAll,
                       ),
                       child: Text(
                         entry.key,

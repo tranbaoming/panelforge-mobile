@@ -133,6 +133,20 @@ abstract final class PfTheme {
         style: TextButton.styleFrom(foregroundColor: c.accentText, textStyle: PfText.bodySm),
       ),
       iconTheme: IconThemeData(color: c.onSurface, size: 24),
+      chipTheme: ChipThemeData(
+        backgroundColor: c.surfaceContainer,
+        selectedColor: c.surfaceContainerLow,
+        disabledColor: c.surfaceContainer,
+        showCheckmark: false,
+        shape: const RoundedRectangleBorder(borderRadius: PfRadius.controlAll),
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => BorderSide(
+            color: states.contains(WidgetState.selected) ? (c.isDark ? c.primary : c.pen) : c.outlineStrong,
+            width: PfStroke.control,
+          ),
+        ),
+        labelStyle: t(PfText.labelMd, c.onSurface),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.isDark ? c.surfaceContainerLow : c.surfaceContainer,

@@ -13,7 +13,6 @@ import 'package:panelforge/screens/profile/legal_page.dart';
 import 'package:panelforge/screens/profile/settings_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/preferences_service.dart';
-import 'package:panelforge/theme/app_theme.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -220,7 +219,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await openApp(tester);
-      expect(ForgeColors.isDark, isFalse);
+      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness == Brightness.dark, isFalse);
       await openProfile(tester);
 
       Future<void> pickTheme(String label) async {
@@ -233,11 +232,11 @@ void main() {
       }
 
       await pickTheme('Sáng');
-      expect(ForgeColors.isDark, isFalse);
+      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness == Brightness.dark, isFalse);
       expect(PreferencesService.getAppThemeMode(), 'light');
 
       await pickTheme('Tối');
-      expect(ForgeColors.isDark, isTrue);
+      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness == Brightness.dark, isTrue);
       expect(PreferencesService.getAppThemeMode(), 'dark');
     });
 

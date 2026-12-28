@@ -15,7 +15,7 @@ import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/profile/downloads_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/preferences_service.dart';
-import 'package:panelforge/theme/app_theme.dart';
+import 'package:panelforge/design/pf_ui.dart';
 import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
 
 class _TestAuth extends AuthNotifier {
@@ -39,7 +39,7 @@ void main() {
     (tester) async {
       configureBundledFonts();
       expect(GoogleFonts.config.allowRuntimeFetching, isFalse);
-      final theme = AppTheme.lightTheme;
+      final theme = PfTheme.light;
       final downloadHeading = GoogleFonts.plusJakartaSans(
         fontWeight: FontWeight.w800,
       );

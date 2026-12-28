@@ -10,7 +10,6 @@ import 'services/app_config_service.dart';
 import 'services/crash_reporter.dart';
 import 'services/google_play_billing_service.dart';
 import 'services/preferences_service.dart';
-import 'theme/app_theme.dart';
 import 'widgets/app_gate_overlay.dart';
 import 'widgets/vietqr_payment_panel.dart';
 
@@ -69,15 +68,19 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
       case BillingVerified(:final result):
         ref.read(walletNotifierProvider.notifier).refresh(silent: true);
         if (result.alreadyProcessed) return;
-        messenger?.showSnackBar(paymentResultSnackBar(
-          result.message.isNotEmpty ? result.message : 'Nạp thành công vào Ví qua Google Play!',
-          success: true,
-        ));
+        messenger?.showSnackBar(
+          paymentResultSnackBar(
+            result.message.isNotEmpty ? result.message : 'Nạp thành công vào Ví qua Google Play!',
+            success: true,
+          ),
+        );
       case BillingPending():
-        messenger?.showSnackBar(paymentResultSnackBar(
-          'Giao dịch Google Play đang chờ thanh toán. Ví sẽ được cộng khi Google xác nhận.',
-          success: true,
-        ));
+        messenger?.showSnackBar(
+          paymentResultSnackBar(
+            'Giao dịch Google Play đang chờ thanh toán. Ví sẽ được cộng khi Google xác nhận.',
+            success: true,
+          ),
+        );
       case BillingFailed(:final message):
         messenger?.showSnackBar(paymentResultSnackBar(message, success: false));
       case BillingCanceled():
@@ -104,10 +107,9 @@ class _PanelForgeAppState extends ConsumerState<PanelForgeApp> with WidgetsBindi
       darkTheme: PfTheme.dark,
       themeMode: ref.watch(appThemeModeProvider),
       routerConfig: router,
-      // ForgeColors đọc độ sáng hiệu lực; đổi chế độ thì dựng lại cây để mọi màn hình lấy bảng màu mới.
+      // Đổi chế độ sáng / tối thì dựng lại cây để mọi màn hình lấy bảng màu mới.
       builder: (context, child) {
         final brightness = Theme.of(context).brightness;
-        ForgeColors.apply(brightness);
         // Cỡ chữ trong Cài đặt nhân thêm vào cỡ chữ hệ thống (hỗ trợ người đọc cần chữ to).
         final media = MediaQuery.of(context);
         final scale = ref.watch(textScaleProvider);

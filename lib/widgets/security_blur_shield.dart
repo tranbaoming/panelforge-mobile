@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../theme/app_theme.dart';
+
+import '../design/pf_ui.dart';
 
 /// Lớp màn chắn bảo mật che phủ nội dung bản quyền khi ứng dụng mất tiêu điểm,
 /// người dùng chuyển đa nhiệm hoặc bấm phím chụp màn hình (PrintScreen / Snipping Tool).
@@ -10,89 +10,46 @@ class SecurityBlurShield extends StatelessWidget {
   final String? title;
   final String? message;
 
-  const SecurityBlurShield({
-    super.key,
-    required this.onDismiss,
-    this.title,
-    this.message,
-  });
+  const SecurityBlurShield({super.key, required this.onDismiss, this.title, this.message});
 
   @override
   Widget build(BuildContext context) {
+    final c = context.pf;
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
       child: Container(
-        color: AppColors.darkBg.withValues(alpha: 0.94),
+        color: c.surfaceContainer.withValues(alpha: 0.94),
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Security Shield Icon with Orange Glow
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(PfSpace.lg),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.5),
-                    width: 2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                      blurRadius: 30,
-                      spreadRadius: 4,
-                    ),
-                  ],
+                  color: c.surfaceContainerLow,
+                  border: Border.all(color: c.pen, width: PfStroke.panel),
                 ),
-                child: const Icon(
-                  Icons.shield_rounded,
-                  size: 56,
-                  color: AppColors.primary,
-                ),
+                child: Icon(Icons.shield_outlined, size: 48, color: c.accentText),
               ),
-              const SizedBox(height: 24),
-
-              // Title
+              const SizedBox(height: PfSpace.xl),
               Text(
                 title ?? '🔒 NỘI DUNG BẢN QUYỀN ĐANG ĐƯỢC BẢO VỆ',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: 0.8,
-                ),
+                style: PfText.titleMd.copyWith(color: c.onSurface),
               ),
-              const SizedBox(height: 12),
-
-              // Subtitle
+              const SizedBox(height: PfSpace.md),
               Text(
                 message ??
                     'Màn hình tạm thời được che chắn bảo mật khi ứng dụng mất tiêu điểm hoặc khi phát hiện công cụ chụp màn hình theo chính sách bản quyền PanelForge Studio.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13,
-                  color: AppColors.darkTextSecondary,
-                  height: 1.5,
-                ),
+                style: PfText.bodyMd.copyWith(color: c.onSurfaceMeta),
               ),
-              const SizedBox(height: 28),
-
-              // Dismiss Button
-              ElevatedButton.icon(
+              const SizedBox(height: PfSpace.xl),
+              PfPrimaryButton(
+                label: 'Tiếp Tục Đọc / Xem Bản Thảo',
+                icon: Icons.lock_open_rounded,
                 onPressed: onDismiss,
-                icon: const Icon(Icons.lock_open_rounded, size: 18),
-                label: const Text('Tiếp Tục Đọc / Xem Bản Thảo'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
               ),
             ],
           ),
@@ -101,4 +58,3 @@ class SecurityBlurShield extends StatelessWidget {
     );
   }
 }
-

@@ -92,14 +92,12 @@ lib/
 │   ├── profile/active_devices_page.dart, downloads_page.dart, legal_page.dart
 │   ├── auth/login_page.dart           # M14 Đăng nhập: nền trắng, tranh, tab Đăng nhập / Tạo tài khoản; Email → Mật khẩu / Đăng ký → 2FA / kích hoạt / quên mật khẩu
 │   └── review/preview_chapter_page.dart # /review/invite/:token — xem thử có watermark (BR-16), góp ý
-├── widgets/                           # adaptive_webtoon_view, locked_page_tile, text_region_*, watermark_overlay, security_blur_shield, edition_language_menu,
-│                                      # unlock_chapter_bottom_sheet (M6), vietqr_payment_panel, wallet_topup_dialog, wallet_history (biên lai), two_factor_dialogs,
-│                                      # read_login_prompt_sheet, offline_download, chapter_rating_bar, logout_dialog, reader_profile_sheet, forge_ui (ComicCard/ComicGrid cũ)
-├── core/theme/app_theme.dart          # Bảng màu cũ (AppColors / ForgeColors) đã ánh xạ sang token redesign — chỉ còn cho widget chưa viết lại; màn mới dùng design/
-└── theme/app_theme.dart               # Re-export đường dẫn cũ → core/theme
+└── widgets/                           # adaptive_webtoon_view, locked_page_tile, text_region_*, watermark_overlay, security_blur_shield, edition_language_menu,
+                                       # unlock_chapter_bottom_sheet (M6), vietqr_payment_panel, wallet_topup_dialog, wallet_history (biên lai), two_factor_dialogs,
+                                       # read_login_prompt_sheet, offline_download, chapter_rating_bar, logout_dialog, reader_profile_sheet, forge_ui (hàm chữ timeAgo, chapterSubtitle)
 ```
 
-Quy ước UI: màn mới chỉ dùng `design/pf_ui.dart` (không `GoogleFonts`, `AppColors`, `ForgeColors`, màu hex trực tiếp); thông báo ngắn dùng `showPfToast`;
+Quy ước UI: màn mới chỉ dùng `design/pf_ui.dart` (không `GoogleFonts`, màu hex, bo góc hay bóng mờ viết trực tiếp; nền QR / tranh / lời dịch trên trang dùng `PfColors.paper`, `PfColors.ink`); thông báo ngắn dùng `showPfToast`;
 tải dữ liệu dùng skeleton (`PfSkeleton` / `PfListSkeleton` / `PfCoverGridSkeleton`), lỗi dùng `PfMessageCard.loadError` (Thử lại). Mọi màn phải đúng ở cả chế độ sáng và tối.
 
 ## Architectural & Coding Rules

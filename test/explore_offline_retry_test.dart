@@ -9,7 +9,6 @@ import 'package:panelforge/providers/catalog_providers.dart';
 import 'package:panelforge/screens/explore/explore_page.dart';
 import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/preferences_service.dart';
-import 'package:panelforge/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeApiClient extends ApiClient {
@@ -21,11 +20,7 @@ class _FakeApiClient extends ApiClient {
   _FakeApiClient({required this.successBody}) : super(customDio: Dio());
 
   @override
-  Future<Response<T>> get<T>(
-    String path, {
-    Map<String, dynamic>? queryParameters,
-    Options? options,
-  }) async {
+  Future<Response<T>> get<T>(String path, {Map<String, dynamic>? queryParameters, Options? options}) async {
     if (path != '/api/catalog/series') {
       throw ApiException('Offline');
     }
@@ -80,7 +75,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await PreferencesService.init();
-    ForgeColors.apply(Brightness.light);
   });
 
   group('TASK-437 (TC-F20-02): Offline catalog error, retry, and cache fallback', () {
@@ -95,7 +89,7 @@ void main() {
             apiClientProvider.overrideWithValue(apiClient),
             monetizationServiceProvider.overrideWithValue(MonetizationService(client: apiClient)),
           ],
-          child: MaterialApp(theme: AppTheme.lightTheme, home: const ExplorePage()),
+          child: MaterialApp(theme: PfTheme.light, home: const ExplorePage()),
         ),
       );
       // Không dùng pumpAndSettle để không tua qua >30s backoff retry mặc định của Riverpod 3.
@@ -144,7 +138,7 @@ void main() {
               apiClientProvider.overrideWithValue(apiClient),
               monetizationServiceProvider.overrideWithValue(MonetizationService(client: apiClient)),
             ],
-            child: MaterialApp(theme: AppTheme.lightTheme, home: page),
+            child: MaterialApp(theme: PfTheme.light, home: page),
           ),
         );
         await tester.pump();
@@ -187,7 +181,7 @@ void main() {
             apiClientProvider.overrideWithValue(apiClient),
             monetizationServiceProvider.overrideWithValue(MonetizationService(client: apiClient)),
           ],
-          child: MaterialApp(theme: AppTheme.lightTheme, home: const ExplorePage()),
+          child: MaterialApp(theme: PfTheme.light, home: const ExplorePage()),
         ),
       );
       await tester.pump();
@@ -198,6 +192,5 @@ void main() {
       expect(find.byKey(const ValueKey('offline-banner')), findsOneWidget);
       expect(find.text('Không tải được dữ liệu'), findsNothing);
     });
-
   });
 }

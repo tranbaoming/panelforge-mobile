@@ -132,7 +132,7 @@ class _Empty extends StatelessWidget {
             children: [
               Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: PfColors.paper,
                   border: Border(
                     bottom: BorderSide(color: c.pen, width: PfStroke.panel),
                   ),

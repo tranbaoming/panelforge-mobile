@@ -84,8 +84,8 @@ class _GateScreen extends StatelessWidget {
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: context.pf.accentText.withValues(alpha: 0.14),
-                    shape: BoxShape.circle,
+                    color: context.pf.surfaceContainerLow,
+                    border: Border.all(color: context.pf.pen, width: PfStroke.panel),
                   ),
                   child: Icon(icon, size: 36, color: context.pf.accentText),
                 ),
@@ -93,28 +93,16 @@ class _GateScreen extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.pf.onSurface),
+                  style: PfText.displayMd.copyWith(color: context.pf.onSurface),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, height: 1.5, color: context.pf.onSurfaceMeta),
+                  style: PfText.bodyMd.copyWith(color: context.pf.onSurfaceMeta),
                 ),
                 const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: context.pf.primary,
-                      foregroundColor: context.pf.onPrimary,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: const RoundedRectangleBorder(borderRadius: PfRadius.controlAll),
-                    ),
-                    onPressed: onPrimary,
-                    child: Text(primaryLabel, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  ),
-                ),
+                PfPrimaryButton(label: primaryLabel, expand: true, onPressed: onPrimary),
               ],
             ),
           ),

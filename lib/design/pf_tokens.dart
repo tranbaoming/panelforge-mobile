@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 ///
 /// Nguồn: `HUONG_DAN_UI_MOBILE.md` (28/12/2026), lấy từ `catalog-theme.css` và `v2.css` của web.
 /// Màn hình mới chỉ dùng token ở đây (qua `context.pf`, `PfText`, `PfRadius`, `PfStroke`,
-/// `PfSpace`, `PfMotion`), không dùng `AppColors` / `ForgeColors` cũ.
+/// `PfSpace`, `PfMotion`).
 /// Bảng tối [PfColors.dark] vẫn là bảng cũ, chờ nhóm chốt.
 
 /// Bảng màu theo chế độ sáng / tối, gắn vào [ThemeData] như một [ThemeExtension].
@@ -63,6 +63,10 @@ class PfColors extends ThemeExtension<PfColors> {
   static const Color accent = Color(0xFFF97316);
   static const Color tagNew = Color(0xFFC64709);
   static const Color star = Color(0xFFF59E0B);
+
+  /// Giấy trắng và mực đen ở cả hai chế độ: nền mã QR, nền tranh, chữ dịch đặt trên trang truyện.
+  static const Color paper = Color(0xFFFFFFFF);
+  static const Color ink = Color(0xFF1A1A1A);
   static const Color success = Color(0xFF15803D);
   static const Color successContainer = Color(0xFFECFDF5);
   static const Color warning = Color(0xFF78350F);
