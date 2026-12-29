@@ -92,7 +92,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
     final catalog = ref.watch(catalogSeriesProvider);
     final items = catalog.asData?.value;
     final fromCache = ref.watch(catalogFromCacheProvider) && items != null;
-    final unread = ref.watch(unreadNotificationCountProvider);
+    final unread = ref.watch(bellBadgeCountProvider);
 
     final Widget body;
     if (items == null || items.isEmpty) {
