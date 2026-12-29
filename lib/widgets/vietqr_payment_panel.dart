@@ -16,33 +16,23 @@ import '../models/api_dtos.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
 import '../services/vietqr_payload.dart';
-import '../theme/app_theme.dart';
-
-SnackBar _paymentSnackBar(String message, {required IconData icon, required Color color}) =>
-    pfToastSnackBar(message, icon: icon);
 
 /// SnackBar yêu cầu đăng nhập khi Guest bấm mua chương / nạp Ví.
 void showLoginRequiredSnackBar(BuildContext context, String message) {
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(_paymentSnackBar(message, icon: Icons.lock_person_rounded, color: AppColors.primary));
+  ScaffoldMessenger.of(context).showSnackBar(pfToastSnackBar(message, icon: Icons.lock_person_rounded));
 }
 
 void showPaymentErrorSnackBar(BuildContext context, String message) {
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(_paymentSnackBar(message, icon: Icons.cloud_off_rounded, color: AppColors.rose));
+  ScaffoldMessenger.of(context).showSnackBar(pfToastSnackBar(message, icon: Icons.cloud_off_rounded));
 }
 
 /// SnackBar thanh toán dùng được khi không có BuildContext (vd. qua `ScaffoldMessengerState` gốc).
 SnackBar paymentResultSnackBar(String message, {required bool success}) => success
-    ? _paymentSnackBar(message, icon: Icons.check_circle_rounded, color: AppColors.mint)
-    : _paymentSnackBar(message, icon: Icons.cloud_off_rounded, color: AppColors.rose);
+    ? pfToastSnackBar(message, icon: Icons.check_circle_rounded)
+    : pfToastSnackBar(message, icon: Icons.cloud_off_rounded);
 
 void showPaymentSuccessSnackBar(BuildContext context, String message) {
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(_paymentSnackBar(message, icon: Icons.check_circle_rounded, color: AppColors.mint));
+  ScaffoldMessenger.of(context).showSnackBar(pfToastSnackBar(message, icon: Icons.check_circle_rounded));
 }
 
 /// Hiển thị đơn VietQR do Backend sinh (ảnh QR + tài khoản thụ hưởng thật của Studio + nội dung CK bắt buộc)
@@ -266,9 +256,8 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
             width: 260,
             padding: const EdgeInsets.all(PfSpace.md),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(PfRadius.card),
-              border: Border.all(color: c.outline),
+              color: PfColors.paper,
+              border: Border.all(color: c.pen, width: PfStroke.panel),
             ),
             child: Column(
               children: [
@@ -276,7 +265,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
                 const SizedBox(height: PfSpace.xs),
                 Text(
                   'VietQR',
-                  style: PfText.labelMd.copyWith(color: const Color(0xFF1E2024), fontWeight: FontWeight.w700),
+                  style: PfText.labelMd.copyWith(color: PfColors.ink, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -401,7 +390,7 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
         key: const ValueKey('vietqr-local-qr'),
         data: payload.encode(),
         size: size,
-        backgroundColor: Colors.white,
+        backgroundColor: PfColors.paper,
         padding: EdgeInsets.zero,
       );
     }
@@ -412,11 +401,11 @@ class _VietQrPaymentPanelState extends ConsumerState<VietQrPaymentPanel> {
       fit: BoxFit.contain,
       placeholder: (context, url) => SizedBox.square(
         dimension: size,
-        child: const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        child: const Center(child: CircularProgressIndicator()),
       ),
       errorWidget: (context, url, error) => SizedBox.square(
         dimension: size,
-        child: const Center(child: Icon(Icons.broken_image_rounded, size: 40, color: Colors.grey)),
+        child: const Center(child: Icon(Icons.broken_image_rounded, size: 40, color: PfColors.ink)),
       ),
     );
   }

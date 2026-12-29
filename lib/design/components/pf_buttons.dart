@@ -2,7 +2,100 @@ import 'package:flutter/material.dart';
 
 import '../pf_tokens.dart';
 
-/// Nút viên thuốc xanh đặc (CTA chính), có bóng xanh nhẹ.
+/// Thân nút kiểu khung truyện: viền mực 2, bo 4, bóng cứng 2; nhấn thì lún đúng bằng bóng.
+class _InkButton extends StatefulWidget {
+  const _InkButton({
+    required this.child,
+    required this.onPressed,
+    required this.background,
+    required this.pressedBackground,
+    required this.foreground,
+    required this.compact,
+    this.dimmed = false,
+  });
+
+  final Widget child;
+  final VoidCallback? onPressed;
+  final Color background;
+  final Color pressedBackground;
+  final Color foreground;
+  final bool compact;
+
+  /// Làm mờ khi bị khoá (đang tải thì không mờ).
+  final bool dimmed;
+
+  @override
+  State<_InkButton> createState() => _InkButtonState();
+}
+
+class _InkButtonState extends State<_InkButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    final down = _down && widget.onPressed != null;
+    final style = widget.compact ? PfText.button.copyWith(fontSize: 14) : PfText.button;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: widget.onPressed != null,
+      child: Opacity(
+        opacity: widget.dimmed ? 0.65 : 1,
+        child: AnimatedContainer(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : PfMotion.press,
+          curve: PfMotion.stateChangeCurve,
+          transform: Matrix4.translationValues(down ? 2 : 0, down ? 2 : 0, 0),
+          decoration: BoxDecoration(
+            color: down ? widget.pressedBackground : widget.background,
+            border: Border.all(color: c.pen, width: PfStroke.control),
+            borderRadius: PfRadius.controlAll,
+            boxShadow: down ? const [] : PfShadow.hard(c),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: widget.onPressed,
+              onHighlightChanged: (v) => setState(() => _down = v),
+              borderRadius: PfRadius.controlAll,
+              splashFactory: NoSplash.splashFactory,
+              highlightColor: Colors.transparent,
+              child: ConstrainedBox(
+                // Trừ viền 2 px mỗi cạnh để cả nút cao đúng 44 / 52.
+                constraints: BoxConstraints(minHeight: (widget.compact ? 44 : 52) - PfStroke.control * 2),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: widget.compact ? PfSpace.lg - 2 : PfSpace.xl - 4,
+                    vertical: PfSpace.xs,
+                  ),
+                  child: IconTheme.merge(
+                    data: IconThemeData(color: widget.foreground, size: widget.compact ? 18 : 20),
+                    child: DefaultTextStyle.merge(
+                      style: style.copyWith(color: widget.foreground),
+                      textAlign: TextAlign.center,
+                      child: widget.child,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _buttonRow(Widget? icon, String label) => Row(
+  mainAxisSize: MainAxisSize.min,
+  mainAxisAlignment: MainAxisAlignment.center,
+  children: [
+    if (icon != null) ...[icon, const SizedBox(width: PfSpace.sm)],
+    Flexible(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis)),
+  ],
+);
+
+/// Nút chính: nền cam đậm, chữ trắng, viền mực, bóng cứng.
 class PfPrimaryButton extends StatelessWidget {
   const PfPrimaryButton({
     super.key,
@@ -21,47 +114,36 @@ class PfPrimaryButton extends StatelessWidget {
   /// Rộng hết chiều ngang.
   final bool expand;
 
-  /// Cao 44px, chữ body-sm (nút "Đọc ngay" trên hero).
+  /// Cao 44px, chữ 14.
   final bool compact;
   final bool loading;
 
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final enabled = onPressed != null && !loading;
-    final text = compact ? PfText.bodySm : PfText.titleMd;
-    final child = loading
-        ? SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: c.onPrimary))
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[Icon(icon, size: compact ? 18 : 20), const SizedBox(width: PfSpace.sm)],
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            ],
-          );
-    final button = AnimatedContainer(
-      duration: PfMotion.stateChange,
-      curve: PfMotion.stateChangeCurve,
-      decoration: BoxDecoration(
-        borderRadius: PfRadius.pill,
-        boxShadow: enabled && !c.isDark ? PfShadow.primaryButton : const [],
-      ),
-      child: FilledButton(
-        onPressed: enabled ? onPressed : null,
-        style: FilledButton.styleFrom(
-          minimumSize: Size(0, compact ? 44 : 52),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: EdgeInsets.symmetric(horizontal: compact ? PfSpace.lg : PfSpace.xl),
-          textStyle: text,
-        ),
-        child: child,
-      ),
+    final button = _InkButton(
+      onPressed: loading ? null : onPressed,
+      background: c.primary,
+      pressedBackground: c.primaryPressed,
+      foreground: c.onPrimary,
+      compact: compact,
+      dimmed: onPressed == null && !loading,
+      child: loading
+          ? Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.4, color: c.onPrimary),
+              ),
+            )
+          : _buttonRow(icon == null ? null : Icon(icon), label),
     );
     return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
 }
 
-/// Nút viên thuốc viền (phụ).
+/// Nút phụ: như nút chính nhưng nền trắng.
 class PfOutlineButton extends StatelessWidget {
   const PfOutlineButton({
     super.key,
@@ -83,29 +165,20 @@ class PfOutlineButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final button = OutlinedButton(
+    final button = _InkButton(
       onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: foreground ?? c.onSurface,
-        side: BorderSide(color: c.outlineStrong),
-        minimumSize: Size(0, compact ? 44 : 52),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        padding: EdgeInsets.symmetric(horizontal: compact ? PfSpace.lg : PfSpace.xl),
-        textStyle: compact ? PfText.bodySm : PfText.titleMd,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[icon!, const SizedBox(width: PfSpace.sm)],
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ],
-      ),
+      background: c.surfaceContainer,
+      pressedBackground: c.surfaceContainerLow,
+      foreground: foreground ?? c.penText,
+      compact: compact,
+      dimmed: onPressed == null,
+      child: _buttonRow(icon, label),
     );
     return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
 }
 
-/// Nút tròn 44px nền xám nhạt (tìm kiếm, chuông…), có thể kèm huy hiệu số.
+/// Nút icon 44px (tìm kiếm, chuông…), có thể kèm huy hiệu số. [filled] là ô cam viền mực (nút "Đọc tiếp").
 class PfCircleIconButton extends StatelessWidget {
   const PfCircleIconButton({
     super.key,
@@ -123,7 +196,7 @@ class PfCircleIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final int badgeCount;
 
-  /// Nền xanh đặc (nút play "Đọc tiếp").
+  /// Nền cam đặc (nút play "Đọc tiếp").
   final bool filled;
   final Color? background;
   final Color? foreground;
@@ -131,7 +204,7 @@ class PfCircleIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final bg = background ?? (filled ? c.primary : c.surfaceContainerLow);
+    final bg = background ?? (filled ? c.primary : Colors.transparent);
     final fg = foreground ?? (filled ? c.onPrimary : c.onSurface);
     final label = badgeCount > 0 ? '$tooltip, $badgeCount chưa đọc' : tooltip;
     return Semantics(
@@ -149,12 +222,15 @@ class PfCircleIconButton extends StatelessWidget {
               Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: filled && !c.isDark ? PfShadow.primaryButton : const [],
+                    borderRadius: PfRadius.controlAll,
+                    boxShadow: filled ? PfShadow.hard(c) : const [],
                   ),
                   child: Material(
                     color: bg,
-                    shape: const CircleBorder(),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: PfRadius.controlAll,
+                      side: filled ? BorderSide(color: c.pen, width: PfStroke.control) : BorderSide.none,
+                    ),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: onPressed,
@@ -177,7 +253,7 @@ class PfCircleIconButton extends StatelessWidget {
   }
 }
 
-/// Huy hiệu số nền đỏ hồng.
+/// Huy hiệu số chưa đọc.
 class PfCountBadge extends StatelessWidget {
   const PfCountBadge({super.key, required this.label, this.small = false});
 
@@ -192,11 +268,11 @@ class PfCountBadge extends StatelessWidget {
       height: size,
       padding: const EdgeInsets.symmetric(horizontal: PfSpace.xs),
       alignment: Alignment.center,
-      decoration: const BoxDecoration(color: PfColors.tagNew, borderRadius: PfRadius.pill),
+      decoration: BoxDecoration(color: context.pf.tagNewBg, borderRadius: PfRadius.pill),
       child: Text(
         label,
-        style: (small ? PfText.labelSm.copyWith(fontSize: 12, fontWeight: FontWeight.w700) : PfText.labelSm).copyWith(
-          color: const Color(0xFF18181B),
+        style: (small ? PfText.labelSm.copyWith(fontSize: 10, fontWeight: FontWeight.w700) : PfText.labelSm).copyWith(
+          color: context.pf.onTagNew,
           height: 1,
           fontFeatures: PfText.tabular,
         ),
@@ -205,7 +281,7 @@ class PfCountBadge extends StatelessWidget {
   }
 }
 
-/// Liên kết chữ xanh "Xem tất cả ›".
+/// Liên kết chữ cam "Xem tất cả ›", không nền không viền.
 class PfLinkButton extends StatelessWidget {
   const PfLinkButton({super.key, required this.label, required this.onPressed, this.foreground});
 
@@ -222,8 +298,8 @@ class PfLinkButton extends StatelessWidget {
       style: TextButton.styleFrom(
         minimumSize: const Size(44, 44),
         padding: const EdgeInsets.symmetric(horizontal: PfSpace.xs),
-        foregroundColor: foreground ?? (context.pf.isDark ? context.pf.onPrimaryContainer : context.pf.primary),
-        textStyle: PfText.labelMd,
+        foregroundColor: foreground ?? context.pf.onPrimaryContainer,
+        textStyle: PfText.labelMd.copyWith(fontWeight: FontWeight.w700),
       ),
       child: Text(label),
     );
@@ -250,7 +326,7 @@ class PfIconLabelButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final fg = color ?? (active ? c.primary : c.onSurfaceSecondary);
+    final fg = color ?? (active ? c.accentText : c.onSurfaceSecondary);
     return Semantics(
       button: true,
       toggled: active,

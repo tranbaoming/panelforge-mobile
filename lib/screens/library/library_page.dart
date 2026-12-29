@@ -50,7 +50,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     ref.watch(librarySyncProvider.select((s) => s.version));
     final catalog = {for (final s in ref.watch(catalogSeriesProvider).asData?.value ?? const <SeriesItem>[]) s.id: s};
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: PfRootTopBar(
         title: 'Thư viện',
         actions: [
@@ -112,6 +112,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   }
 }
 
+/// Tab trống: tranh minh hoạ, lời nhắn và nút (mặc định "Xem truyện" về Trang chủ).
 class _Empty extends StatelessWidget {
   const _Empty(this.message, {this.action});
 
@@ -120,39 +121,150 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(PfSpace.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: PfText.bodySm.copyWith(color: context.pf.onSurfaceMeta),
-            ),
-            if (action != null) ...[const SizedBox(height: PfSpace.md), action!],
-          ],
+    final c = context.pf;
+    return ListView(
+      padding: const EdgeInsets.all(PfSpace.screenMargin),
+      children: [
+        PfCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: PfColors.paper,
+                  border: Border(
+                    bottom: BorderSide(color: c.pen, width: PfStroke.panel),
+                  ),
+                ),
+                child: Image.asset(
+                  'assets/images/thu-vien-trong.webp',
+                  fit: BoxFit.cover,
+                  cacheWidth: 1080,
+                  excludeFromSemantics: true,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(PfSpace.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(message, style: PfText.bodyMd.copyWith(color: c.onSurfaceMeta)),
+                    const SizedBox(height: PfSpace.lg),
+                    action ?? PfPrimaryButton(label: 'Xem truyện', onPressed: () => context.go('/')),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
+      ],
+    );
+  }
+}
+
+/// Thẻ truyện trong lưới 2 cột: khung mực 3, bìa, tên, thông tin và một hành động.
+class _BookCard extends StatelessWidget {
+  const _BookCard({
+    super.key,
+    required this.title,
+    required this.meta,
+    required this.actionLabel,
+    required this.onAction,
+    this.imageUrl,
+    this.onTap,
+    this.removeKey,
+    this.removeLabel,
+    this.onRemove,
+  });
+
+  final String title;
+  final String? imageUrl;
+  final String meta;
+  final String actionLabel;
+  final VoidCallback onAction;
+  final VoidCallback? onTap;
+
+  /// Khác null khi đang "Sửa": thay hành động bằng nút Xóa.
+  final VoidCallback? onRemove;
+  final Key? removeKey;
+  final String? removeLabel;
+
+  static const _titleLines = 2;
+  static const _metaLines = 2;
+
+  /// Chiều cao thẻ theo bề rộng cột và cỡ chữ của máy, để hai thẻ cùng hàng luôn bằng nhau.
+  static double heightFor(BuildContext context, double width) {
+    final scaler = MediaQuery.textScalerOf(context);
+    double lines(TextStyle s, int n) => (scaler.scale(s.fontSize!) * (s.height ?? 1.5)).ceilToDouble() * n;
+    final cover = (width - 2 * (PfStroke.panel + PfSpace.md)) * 3 / 2;
+    final action = lines(PfText.bodySm, 1) + PfSpace.xl;
+    return 2 * PfStroke.panel +
+        PfSpace.md +
+        cover +
+        PfSpace.sm +
+        lines(PfText.titleMd, _titleLines) +
+        lines(PfText.labelMd, _metaLines) +
+        (action < 48 ? 48 : action) +
+        PfSpace.sm;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.pf;
+    return PfCard(
+      padding: const EdgeInsets.fromLTRB(PfSpace.md, PfSpace.md, PfSpace.md, 0),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PfCover(title: title, imageUrl: imageUrl),
+          const SizedBox(height: PfSpace.sm),
+          Text(
+            title,
+            maxLines: _titleLines,
+            overflow: TextOverflow.ellipsis,
+            style: PfText.titleMd.copyWith(color: c.onSurface),
+          ),
+          Text(
+            meta,
+            maxLines: _metaLines,
+            overflow: TextOverflow.ellipsis,
+            style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
+          ),
+          const Spacer(),
+          onRemove == null
+              ? PfLinkButton(label: actionLabel, onPressed: onAction)
+              : IconButton(
+                  key: removeKey,
+                  tooltip: 'Xóa ${removeLabel ?? title}',
+                  icon: Icon(Icons.remove_circle_rounded, color: c.errorFg),
+                  onPressed: onRemove,
+                ),
+        ],
       ),
     );
   }
 }
 
-Widget _removeButton(String title, VoidCallback onPressed, {Key? key}) => Builder(
-  builder: (context) => IconButton(
-    key: key,
-    tooltip: 'Xóa $title',
-    icon: Icon(Icons.remove_circle_rounded, color: context.pf.errorFg),
-    onPressed: onPressed,
-  ),
-);
-
-ListView _rows(List<Widget> rows) => ListView.separated(
-  padding: const EdgeInsets.symmetric(horizontal: PfSpace.screenMargin),
-  itemCount: rows.length,
-  separatorBuilder: (context, _) => Divider(height: 1, color: context.pf.outline),
-  itemBuilder: (_, i) => rows[i],
+Widget _grid(List<Widget> cards) => LayoutBuilder(
+  builder: (context, constraints) {
+    const gap = PfSpace.md;
+    // Điện thoại 2 cột; máy bảng thêm cột để bìa không quá to.
+    final columns = (constraints.maxWidth / 240).ceil().clamp(2, 5);
+    final width = (constraints.maxWidth - 2 * PfSpace.screenMargin - gap * (columns - 1)) / columns;
+    return GridView.builder(
+      padding: const EdgeInsets.all(PfSpace.screenMargin),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        crossAxisSpacing: gap,
+        mainAxisSpacing: gap,
+        mainAxisExtent: _BookCard.heightFor(context, width),
+      ),
+      itemCount: cards.length,
+      itemBuilder: (_, i) => cards[i],
+    );
+  },
 );
 
 class _ContinueReadingList extends ConsumerWidget {
@@ -195,7 +307,7 @@ class _ContinueReadingList extends ConsumerWidget {
       children: [
         if (editing)
           Padding(
-            padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.sm, PfSpace.screenMargin, 0),
+            padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.md, PfSpace.screenMargin, 0),
             child: PfOutlineButton(
               key: const ValueKey('library-clear-history'),
               label: 'Xóa lịch sử đọc',
@@ -204,18 +316,16 @@ class _ContinueReadingList extends ConsumerWidget {
             ),
           ),
         Expanded(
-          child: _rows([
+          child: _grid([
             for (final e in history)
-              PfSeriesRow(
+              _BookCard(
                 key: ValueKey('library-continue-${e.seriesId}'),
                 title: catalog[e.seriesId]?.title ?? e.seriesTitle,
                 imageUrl: catalog[e.seriesId]?.coverUrl,
                 meta: '${PfFormat.episode(e.chapterNumber)} · trang ${e.lastPageNumber}/${e.totalPages}',
                 onTap: () => context.push('/series/${e.seriesId}'),
-                trailing: PfLinkButton(
-                  label: 'Đọc tiếp ›',
-                  onPressed: () => openReaderGuarded(context, ref, e.seriesId, e.chapterId),
-                ),
+                actionLabel: 'Đọc tiếp ›',
+                onAction: () => openReaderGuarded(context, ref, e.seriesId, e.chapterId),
               ),
           ]),
         ),
@@ -245,7 +355,7 @@ class _SeriesIdList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (ids.isEmpty) return _Empty(empty);
     final history = {for (final e in PreferencesService.getReadingHistory()) e.seriesId: e};
-    return _rows([
+    return _grid([
       for (final id in ids)
         Builder(
           builder: (context) {
@@ -255,7 +365,7 @@ class _SeriesIdList extends StatelessWidget {
                 ? null
                 : series!.chapters.map((c) => c.chapterNumber).reduce((a, b) => a > b ? a : b);
             final read = history[id];
-            return PfSeriesRow(
+            return _BookCard(
               key: ValueKey('library-${tab.name}-$id'),
               title: title,
               imageUrl: series?.coverUrl,
@@ -265,9 +375,10 @@ class _SeriesIdList extends StatelessWidget {
                 if (latest == null && read == null && series != null) series.author,
               ].join(' · '),
               onTap: () => context.push('/series/$id'),
-              trailing: editing
-                  ? _removeButton(title, () => onRemove(id), key: ValueKey('library-remove-$id'))
-                  : PfLinkButton(label: 'Xem ›', onPressed: () => context.push('/series/$id')),
+              actionLabel: 'Xem ›',
+              onAction: () => context.push('/series/$id'),
+              removeKey: ValueKey('library-remove-$id'),
+              onRemove: editing ? () => onRemove(id) : null,
             );
           },
         ),
@@ -292,9 +403,9 @@ class _PurchasedList extends ConsumerWidget {
         .watch(purchasedEpisodesProvider)
         .when(
           loading: () => const PfListSkeleton(),
-          error: (_, _) => _Empty(
-            'Không tải được danh sách đã mua.',
-            action: PfLinkButton(label: 'Thử lại', onPressed: () => ref.invalidate(purchasedEpisodesProvider)),
+          error: (_, _) => ListView(
+            padding: const EdgeInsets.all(PfSpace.screenMargin),
+            children: [PfMessageCard.loadError(onAction: () => ref.invalidate(purchasedEpisodesProvider))],
           ),
           data: (items) {
             if (items.isEmpty) return const _Empty('Bạn chưa mua tập nào.');
@@ -302,15 +413,16 @@ class _PurchasedList extends ConsumerWidget {
             for (final p in items) {
               bySeries.putIfAbsent(p.seriesId, () => []).add(p);
             }
-            return _rows([
+            return _grid([
               for (final MapEntry(key: id, value: eps) in bySeries.entries)
-                PfSeriesRow(
+                _BookCard(
                   key: ValueKey('library-purchased-$id'),
                   title: eps.first.seriesTitle,
                   imageUrl: catalog[id]?.coverUrl ?? eps.first.seriesCoverUrl,
                   meta: '${eps.length} tập đã mua · ${PfFormat.vnd(eps.fold<int>(0, (a, p) => a + p.pricePaidVnd))}',
                   onTap: () => context.push('/series/$id'),
-                  trailing: PfLinkButton(label: 'Xem ›', onPressed: () => context.push('/wallet/purchased')),
+                  actionLabel: 'Xem ›',
+                  onAction: () => context.push('/wallet/purchased'),
                 ),
             ]);
           },
@@ -336,7 +448,7 @@ class _DownloadedList extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.sm, PfSpace.screenMargin, 0),
+          padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.md, PfSpace.screenMargin, 0),
           child: Text(
             '${items.length} tập · ${CbzPackageService.formatBytes(total)}',
             key: const ValueKey('library-downloads-total'),
@@ -344,22 +456,23 @@ class _DownloadedList extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: _rows([
+          child: _grid([
             for (final info in items)
-              PfSeriesRow(
+              _BookCard(
                 key: ValueKey('library-download-${info.chapterId}'),
                 title: catalog[info.seriesId]?.title ?? info.seriesTitle,
                 imageUrl: catalog[info.seriesId]?.coverUrl,
                 meta: [PfFormat.episode(info.chapterNumber), ?_bytesLabel(sizes[info.chapterId])].join(' · '),
-                trailing: editing
-                    ? _removeButton(PfFormat.episode(info.chapterNumber), () async {
+                actionLabel: 'Đọc ›',
+                onAction: () => openReaderGuarded(context, ref, info.seriesId, info.chapterId),
+                removeKey: ValueKey('library-remove-download-${info.chapterId}'),
+                removeLabel: PfFormat.episode(info.chapterNumber),
+                onRemove: !editing
+                    ? null
+                    : () async {
                         await ref.read(cbzPackageServiceProvider).deleteOfflinePackage(info.chapterId);
                         ref.read(downloadedChaptersProvider.notifier).remove(info.chapterId);
-                      }, key: ValueKey('library-remove-download-${info.chapterId}'))
-                    : PfLinkButton(
-                        label: 'Đọc ›',
-                        onPressed: () => openReaderGuarded(context, ref, info.seriesId, info.chapterId),
-                      ),
+                      },
               ),
           ]),
         ),

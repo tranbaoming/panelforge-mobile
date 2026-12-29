@@ -20,7 +20,7 @@ final notificationsProvider = AsyncNotifierProvider<NotificationsNotifier, Notif
   retry: (_, _) => null,
 );
 
-/// Số thông báo chưa đọc cho chấm đỏ trên chuông (0 khi chưa tải được).
+/// Số chưa đọc của riêng thông báo máy chủ (0 khi chưa tải được). Chuông và tab dùng [bellBadgeCountProvider].
 final unreadNotificationCountProvider = Provider<int>(
   (ref) => ref.watch(notificationsProvider).asData?.value.unreadCount ?? 0,
 );
@@ -125,7 +125,7 @@ class FollowUpdatesNotifier extends Notifier<List<SeriesItem>> {
       state = _compute(ref.read(catalogSeriesProvider).asData?.value ?? const [], ref.read(notificationPrefsProvider));
 }
 
-/// Tổng số trên chuông và tab Thông báo: mục chưa đọc của feed M12 (theo tùy chọn M18).
+/// Tổng số trên chuông Trang chủ và tab Thông báo: mục chưa đọc của feed M12 (theo tùy chọn M18).
 final bellBadgeCountProvider = Provider<int>((ref) => ref.watch(noticeFeedProvider).where((n) => n.unread).length);
 
 /// Tùy chọn thông báo M18: lưu trên máy, đồng bộ với máy chủ khi đăng nhập (TASK-43; máy chủ thắng khi tải về).

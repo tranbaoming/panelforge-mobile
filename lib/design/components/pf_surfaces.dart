@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../pf_tokens.dart';
 import 'pf_buttons.dart';
 
-/// Thẻ trắng bo 18px, đệm 16px, bóng nhẹ (ở chế độ tối là thẻ xám than không bóng).
+/// Khung truyện: viền mực 3, góc vuông, nền trắng, đệm 16, không bóng.
 class PfCard extends StatelessWidget {
   const PfCard({
     super.key,
@@ -23,18 +23,13 @@ class PfCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    return DecoratedBox(
+    return Container(
       decoration: BoxDecoration(
         color: color ?? c.surfaceContainer,
-        borderRadius: PfRadius.cardAll,
-        boxShadow: PfShadow.cardFor(c),
-        // Ở chế độ tối thẻ gần màu stage/nền → viền mảnh để giữ mép.
-        border: border ?? (c.isDark ? Border.all(color: c.outline) : null),
+        border: border ?? Border.all(color: c.pen, width: PfStroke.panel),
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: PfRadius.cardAll,
-        clipBehavior: Clip.antiAlias,
         child: onTap == null
             ? Padding(padding: padding, child: child)
             : InkWell(
@@ -46,7 +41,8 @@ class PfCard extends StatelessWidget {
   }
 }
 
-/// Thẻ có tiêu đề headline + liên kết "Xem tất cả ›".
+/// Khung có dải đầu nền cam nhạt (tiêu đề + liên kết "Xem tất cả ›"), kẻ mực 3 bên dưới.
+/// [padding] là đệm của phần thân.
 class PfSectionCard extends StatelessWidget {
   const PfSectionCard({
     super.key,
@@ -71,18 +67,26 @@ class PfSectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.pf;
     return PfCard(
-      padding: padding,
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
+          Container(
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: PfSpace.lg, vertical: PfSpace.xs),
+            decoration: BoxDecoration(
+              color: c.surfaceContainerLow,
+              border: Border(
+                bottom: BorderSide(color: c.pen, width: PfStroke.panel),
+              ),
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text(title, style: PfText.headlineLg.copyWith(color: c.onSurface)),
+                    child: Text(title, style: PfText.panelTitle.copyWith(color: c.onSurface)),
                   ),
                 ),
                 ?trailing,
@@ -90,96 +94,40 @@ class PfSectionCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: PfSpace.md),
-          child,
+          Padding(padding: padding, child: child),
         ],
       ),
     );
   }
 }
 
-/// Khối "charcoal stage" gradient tối, chữ trắng.
-class PfStage extends StatelessWidget {
-  const PfStage({
-    super.key,
-    required this.child,
-    this.height,
-    this.padding = EdgeInsets.zero,
-    this.borderRadius,
-    this.background,
-  });
-
-  final Widget child;
-  final double? height;
-  final EdgeInsetsGeometry padding;
-  final BorderRadius? borderRadius;
-
-  /// Ảnh/hình nền phủ dưới lớp gradient (hero, header chi tiết).
-  final Widget? background;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.pf;
-    return Container(
-      height: height,
-      clipBehavior: borderRadius == null ? Clip.none : Clip.antiAlias,
-      decoration: BoxDecoration(gradient: c.stageGradient, borderRadius: borderRadius),
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(color: PfColors.onStage),
-        child: IconTheme.merge(
-          data: const IconThemeData(color: PfColors.onStage),
-          child: background == null
-              ? Padding(padding: padding, child: child)
-              : Stack(
-                  fit: StackFit.passthrough,
-                  children: [
-                    Positioned.fill(child: background!),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.bottomCenter,
-                            end: Alignment.topCenter,
-                            colors: [
-                              c.stageStart,
-                              c.stageStart.withValues(alpha: 0.55),
-                              c.stageStart.withValues(alpha: 0.2),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(padding: padding, child: child),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Danh sách trong thẻ trắng, các dòng ngăn bằng hairline.
+/// Danh sách trong khung, các dòng ngăn bằng kẻ mảnh chạy hết khung. Có [title] thì thêm dải đầu như [PfSectionCard].
 class PfDividedCard extends StatelessWidget {
-  const PfDividedCard({super.key, required this.children, this.horizontalPadding = PfSpace.lg});
+  const PfDividedCard({super.key, required this.children, this.title, this.horizontalPadding = PfSpace.lg});
 
   final List<Widget> children;
+  final String? title;
   final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    return PfCard(
-      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
-            children[i],
-          ],
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: children[i],
+          ),
         ],
-      ),
+      ],
     );
+    if (title case final title?) {
+      return PfSectionCard(title: title, padding: EdgeInsets.zero, child: rows);
+    }
+    return PfCard(padding: EdgeInsets.zero, child: rows);
   }
 }
 
@@ -202,7 +150,7 @@ class PfGroupLabel extends StatelessWidget {
   }
 }
 
-/// Thanh tiến độ mảnh (tiến độ đọc).
+/// Thanh tiến độ đọc: cao 6, vuông.
 class PfProgressBar extends StatelessWidget {
   const PfProgressBar({super.key, required this.value, this.maxWidth = 160});
 
@@ -216,22 +164,20 @@ class PfProgressBar extends StatelessWidget {
       value: '${(v * 100).round()}%',
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        child: ClipRRect(
-          borderRadius: PfRadius.pill,
-          child: SizedBox(
-            height: 6,
-            child: Stack(
-              children: [
-                Positioned.fill(child: ColoredBox(color: context.pf.outline)),
-                FractionallySizedBox(
-                  widthFactor: v,
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(color: PfColors.accent, borderRadius: PfRadius.pill),
-                    child: SizedBox.expand(),
-                  ),
+        child: SizedBox(
+          width: double.infinity,
+          height: 6,
+          child: Stack(
+            children: [
+              Positioned.fill(child: ColoredBox(color: context.pf.outline)),
+              FractionallySizedBox(
+                widthFactor: v,
+                child: ColoredBox(
+                  color: context.pf.isDark ? context.pf.marker : context.pf.primary,
+                  child: const SizedBox.expand(),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -253,18 +199,21 @@ class PfStatusStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final (bg, fg) = switch (tone) {
-      PfTone.info => (c.primaryContainer, c.onPrimaryContainer),
-      PfTone.success => (context.pf.successBg, context.pf.successFg),
-      PfTone.warning => (context.pf.warningBg, context.pf.warningFg),
-      PfTone.error => (context.pf.errorBg, context.pf.errorFg),
+    final (bg, fg, iconColor, line) = switch (tone) {
+      PfTone.info => (c.infoBg, c.infoFg, c.infoFg, c.infoBorder),
+      PfTone.success => (c.successBg, c.successFg, c.successIcon, c.successBorder),
+      PfTone.warning => (c.warningBg, c.warningFg, c.warningIcon, c.warningBorder),
+      PfTone.error => (c.errorBg, c.errorFg, c.errorIcon, c.errorBorder),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.md),
-      decoration: BoxDecoration(color: bg, borderRadius: PfRadius.tileAll),
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border.all(color: line),
+      ),
       child: Row(
         children: [
-          if (icon != null) ...[Icon(icon, size: 20, color: fg), const SizedBox(width: PfSpace.sm)],
+          if (icon != null) ...[Icon(icon, size: 20, color: iconColor), const SizedBox(width: PfSpace.sm)],
           Expanded(
             child: Text(message, style: PfText.labelMd.copyWith(color: fg)),
           ),

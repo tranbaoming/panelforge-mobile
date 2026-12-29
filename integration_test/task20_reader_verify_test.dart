@@ -13,7 +13,7 @@ import 'package:panelforge/services/api_config.dart';
 import 'package:panelforge/services/catalog_service.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/services/reader_image_auth.dart';
-import 'package:panelforge/theme/app_theme.dart';
+import 'package:panelforge/design/pf_ui.dart';
 
 /// Wraps the real [CatalogService] for AC5 memory measurement: repeats the real
 /// published 775 KB page image 50 times with distinct `?p=1..50` URLs so
@@ -116,7 +116,7 @@ void main() {
       ProviderScope(
         key: UniqueKey(),
         child: MaterialApp(
-          theme: AppTheme.darkTheme,
+          theme: PfTheme.dark,
           home: const ComicReaderPage(seriesId: seriesId, chapterId: chapterId),
         ),
       ),
@@ -145,7 +145,7 @@ void main() {
           catalogServiceProvider.overrideWithValue(_FiftyPageCatalogService()),
         ],
         child: MaterialApp(
-          theme: AppTheme.darkTheme,
+          theme: PfTheme.dark,
           home: const ComicReaderPage(seriesId: seriesId, chapterId: chapterId),
         ),
       ),

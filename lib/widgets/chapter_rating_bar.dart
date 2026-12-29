@@ -93,20 +93,16 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
     final edition = widget.language == null ? '' : ' (ấn bản ${widget.language!.toUpperCase()})';
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(
           header: true,
-          child: Text(
-            'Bạn chấm tập này bao nhiêu sao?',
-            textAlign: TextAlign.center,
-            style: PfText.headlineLg.copyWith(color: widget.textColor),
-          ),
+          child: Text('Bạn chấm tập này bao nhiêu sao?', style: PfText.panelTitle.copyWith(color: widget.textColor)),
         ),
-        const SizedBox(height: PfSpace.sm),
+        const SizedBox(height: PfSpace.xs),
         Semantics(
           label: 'Đánh giá tập của bạn',
           child: Wrap(
-            alignment: WrapAlignment.center,
             children: List.generate(5, (i) {
               final stars = i + 1;
               final filled = (_mine ?? 0) >= stars;
@@ -129,7 +125,6 @@ class _ChapterRatingBarState extends ConsumerState<ChapterRatingBar> {
           Text(
             'Trung bình ${_average.toStringAsFixed(1).replaceAll('.', ',')} ★ · '
             '${PfFormat.grouped(_count)} lượt đánh giá$edition',
-            textAlign: TextAlign.center,
             style: PfText.labelMd.copyWith(color: soft, fontFeatures: PfText.tabular),
           ),
       ],

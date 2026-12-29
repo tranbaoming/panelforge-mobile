@@ -63,16 +63,8 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     final followed = PreferencesService.getFollows().toList()
       ..sort((a, b) => (catalog[a]?.title ?? a).compareTo(catalog[b]?.title ?? b));
 
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(PfSpace.xs, PfSpace.lg, PfSpace.xs, PfSpace.sm),
-      child: Text(
-        text,
-        style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontWeight: FontWeight.w600),
-      ),
-    );
-
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: const PfPushedTopBar(title: 'Thông báo'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.md, PfSpace.screenMargin, PfSpace.xl),
@@ -88,8 +80,9 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
                 onPressed: () => ref.read(pushPermissionServiceProvider).openNotificationSettings(),
               ),
             ),
-          heading('Nhận thông báo đẩy'),
+          const SizedBox(height: PfSpace.lg),
           PfDividedCard(
+            title: 'Nhận thông báo đẩy',
             children: [
               PfSettingsRow.toggle(
                 key: const ValueKey('pref-new-episodes'),
@@ -121,8 +114,9 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
               ),
             ],
           ),
-          heading('Giờ yên lặng'),
+          const SizedBox(height: PfSpace.lg),
           PfDividedCard(
+            title: 'Giờ yên lặng',
             children: [
               PfSettingsRow.toggle(
                 key: const ValueKey('pref-quiet'),
@@ -147,14 +141,18 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
               ],
             ],
           ),
-          heading('Từng truyện'),
+          const SizedBox(height: PfSpace.lg),
           if (followed.isEmpty)
-            Text(
-              'Theo dõi hoặc bấm Nhắc tôi ở một bộ truyện để chỉnh thông báo riêng.',
-              style: PfText.bodySm.copyWith(color: c.onSurfaceMeta),
+            PfSectionCard(
+              title: 'Từng truyện',
+              child: Text(
+                'Theo dõi hoặc bấm Nhắc tôi ở một bộ truyện để chỉnh thông báo riêng.',
+                style: PfText.bodySm.copyWith(color: c.onSurfaceMeta),
+              ),
             )
           else
             PfDividedCard(
+              title: 'Từng truyện',
               children: [
                 for (final id in followed) _SeriesMuteRow(seriesId: id, title: catalog[id]?.title, prefs: prefs),
               ],
@@ -189,7 +187,7 @@ class _SeriesMuteRow extends ConsumerWidget {
         tooltip: muted ? 'Bật thông báo $name' : 'Tắt thông báo $name',
         icon: Icon(
           muted ? Icons.notifications_off_outlined : Icons.notifications_active_rounded,
-          color: muted || !prefs.newEpisodes ? context.pf.onSurfaceMeta : PfColors.accent,
+          color: muted || !prefs.newEpisodes ? context.pf.onSurfaceMeta : context.pf.accentText,
         ),
         onPressed: prefs.newEpisodes
             ? () => ref.read(notificationPrefsProvider.notifier).setSeriesMuted(seriesId, !muted)

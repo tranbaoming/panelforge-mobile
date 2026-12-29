@@ -347,7 +347,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(checked, ['new@reader.com']);
-      expect(find.text('Tạo tài khoản'), findsOneWidget);
+      expect(find.text('Tạo tài khoản'), findsNWidgets(2)); // tab + tiêu đề
       expect(find.text('new@reader.com'), findsOneWidget);
       for (final key in ['auth-nickname', 'auth-register-password', 'auth-confirm-password']) {
         expect(find.byKey(ValueKey(key)), findsOneWidget);
@@ -383,7 +383,7 @@ void main() {
       expect(find.text('reader@panelforge.com'), findsOneWidget);
       expect(find.byKey(const ValueKey('auth-password')), findsOneWidget);
       expect(find.text('Quên mật khẩu?'), findsOneWidget);
-      expect(find.text('Đăng nhập'), findsOneWidget);
+      expect(find.byKey(const ValueKey('auth-login')), findsOneWidget);
 
       await tester.tap(find.byTooltip('Quay lại'));
       await tester.pumpAndSettle();

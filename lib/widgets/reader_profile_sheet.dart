@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import '../design/pf_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/api_dtos.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
-import '../theme/app_theme.dart';
 import 'wallet_topup_dialog.dart';
 
 /// Bảng BottomSheet Hồ sơ Độc giả (Reader Profile) theo chuẩn Dark Obsidian
@@ -34,33 +32,11 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
     final shouldLogout = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.darkSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.darkBorder),
-        ),
-        title: Text(
-          'Xác nhận đăng xuất',
-          style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
-        ),
-        content: Text(
-          'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản trên thiết bị này không?',
-          style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary),
-        ),
+        title: Text('Xác nhận đăng xuất'),
+        content: Text('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản trên thiết bị này không?'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Hủy', style: TextStyle(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.rose,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Đăng xuất'),
-          ),
+          PfLinkButton(label: 'Hủy', foreground: ctx.pf.onSurfaceMeta, onPressed: () => Navigator.of(ctx).pop(false)),
+          PfPrimaryButton(label: 'Đăng xuất', compact: true, onPressed: () => Navigator.of(ctx).pop(true)),
         ],
       ),
     );
@@ -125,13 +101,11 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
     final balanceVnd = walletAsync.asData?.value.balanceVnd ?? 0;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.darkSurface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: context.pf.surfaceContainer,
+        borderRadius: PfRadius.sheetTop,
         border: Border(
-          top: BorderSide(color: AppColors.darkBorder, width: 1.5),
-          left: BorderSide(color: AppColors.darkBorder, width: 1),
-          right: BorderSide(color: AppColors.darkBorder, width: 1),
+          top: BorderSide(color: context.pf.pen, width: PfStroke.panel),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
@@ -141,11 +115,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
         children: [
           // Drag handle
           Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: AppColors.darkBorder, borderRadius: BorderRadius.circular(2)),
-            ),
+            child: Container(width: 40, height: 4, decoration: BoxDecoration(color: context.pf.outlineStrong)),
           ),
           const SizedBox(height: 20),
 
@@ -157,18 +127,14 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.primary, AppColors.primaryDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: context.pf.surfaceContainerLow,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.darkBorder, width: 2),
+                  border: Border.all(color: context.pf.pen, width: PfStroke.control),
                 ),
                 child: Center(
                   child: Text(
                     user != null && user.fullName.isNotEmpty ? user.fullName.substring(0, 1).toUpperCase() : 'R',
-                    style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+                    style: PfText.displayMd.copyWith(color: context.pf.accentText),
                   ),
                 ),
               ),
@@ -182,11 +148,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                         Flexible(
                           child: Text(
                             user?.fullName ?? 'Độc Giả',
-                            style: GoogleFonts.inter(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
+                            style: PfText.titleMd.copyWith(color: context.pf.onSurface),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -195,23 +157,15 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: authState.isRestricted
-                                ? AppColors.amber.withValues(alpha: 0.15)
-                                : AppColors.primary.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(4),
+                            color: authState.isRestricted ? context.pf.warningBg : context.pf.surfaceContainerLow,
                             border: Border.all(
-                              color: authState.isRestricted
-                                  ? AppColors.amber.withValues(alpha: 0.5)
-                                  : AppColors.primary.withValues(alpha: 0.5),
+                              color: authState.isRestricted ? context.pf.warningFg : context.pf.accentText,
                             ),
                           ),
                           child: Text(
                             authState.isRestricted ? 'READER (WEB PRO)' : 'READER',
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                              color: authState.isRestricted ? AppColors.amber : AppColors.primary,
+                            style: PfText.labelSm.copyWith(
+                              color: authState.isRestricted ? context.pf.warningFg : context.pf.accentText,
                             ),
                           ),
                         ),
@@ -220,7 +174,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                     const SizedBox(height: 2),
                     Text(
                       user?.email ?? 'Chưa xác định email',
-                      style: GoogleFonts.inter(fontSize: 12.5, color: AppColors.darkTextSecondary),
+                      style: PfText.labelMd.copyWith(color: context.pf.onSurfaceMeta),
                     ),
                   ],
                 ),
@@ -231,27 +185,7 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
 
           // Thẻ cảnh báo quyền Web nếu là restrictedReader
           if (authState.isRestricted && authState.restrictionNotice != null) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.amber.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.amber.withValues(alpha: 0.4)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.info_outline_rounded, color: AppColors.amber, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      authState.restrictionNotice!,
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.white70, height: 1.35),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            PfStatusStrip(message: authState.restrictionNotice!, icon: Icons.info_outline_rounded),
             const SizedBox(height: 14),
           ],
 
@@ -259,9 +193,8 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.darkCard,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.darkBorder),
+              color: context.pf.surfaceContainerLow,
+              border: Border.all(color: context.pf.pen, width: PfStroke.control),
             ),
             child: Column(
               children: [
@@ -271,23 +204,16 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.account_balance_wallet_rounded, color: AppColors.primary, size: 20),
+                        Icon(Icons.account_balance_wallet_rounded, color: context.pf.accentText, size: 20),
                         const SizedBox(width: 8),
-                        Text(
-                          'Số dư Ví:',
-                          style: GoogleFonts.inter(fontSize: 13, color: AppColors.darkTextSecondary),
-                        ),
+                        Text('Số dư Ví:', style: PfText.labelMd.copyWith(color: context.pf.onSurfaceMeta)),
                       ],
                     ),
                     Row(
                       children: [
                         Text(
                           formatVnd(balanceVnd),
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                          ),
+                          style: PfText.titleMd.copyWith(color: context.pf.onSurface, fontFeatures: PfText.tabular),
                         ),
                         const SizedBox(width: 8),
                         InkWell(
@@ -295,33 +221,31 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
                             Navigator.of(context).pop();
                             WalletTopupDialog.show(context);
                           },
-                          child: const Icon(Icons.add_circle_outline_rounded, color: AppColors.primary, size: 18),
+                          child: Icon(Icons.add_circle_outline_rounded, color: context.pf.accentText, size: 18),
                         ),
                       ],
                     ),
                   ],
                 ),
-                const Divider(color: AppColors.darkBorder, height: 20),
+                Divider(color: context.pf.outline, height: 20),
                 // Thiết bị hiện tại
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.devices_rounded, color: AppColors.darkTextSecondary, size: 18),
+                        Icon(Icons.devices_rounded, color: context.pf.onSurfaceMeta, size: 18),
                         const SizedBox(width: 8),
-                        Text(
-                          'Thiết bị:',
-                          style: GoogleFonts.inter(fontSize: 12.5, color: AppColors.darkTextSecondary),
-                        ),
+                        Text('Thiết bị:', style: PfText.labelMd.copyWith(color: context.pf.onSurfaceMeta)),
                       ],
                     ),
-                    Text(
-                      ApiClient.deviceDisplayName,
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white70,
+                    Flexible(
+                      child: Text(
+                        ApiClient.deviceDisplayName,
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PfText.labelMd.copyWith(color: context.pf.onSurface),
                       ),
                     ),
                   ],
@@ -347,23 +271,17 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
           const SizedBox(height: 16),
 
           // Nút Đăng xuất
-          ElevatedButton.icon(
-            onPressed: _isLoading ? null : _handleLogout,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.rose.withValues(alpha: 0.15),
-              foregroundColor: AppColors.rose,
-              side: const BorderSide(color: AppColors.rose),
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
+          PfOutlineButton(
+            label: 'Đăng Xuất Khỏi Thiết Bị',
             icon: _isLoading
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.rose),
+                ? SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: context.pf.errorFg),
                   )
                 : const Icon(Icons.logout_rounded, size: 18),
-            label: const Text('Đăng Xuất Khỏi Thiết Bị', style: TextStyle(fontWeight: FontWeight.w700)),
+            expand: true,
+            foreground: context.pf.errorFg,
+            onPressed: _isLoading ? null : _handleLogout,
           ),
         ],
       ),
@@ -373,25 +291,22 @@ class _ReaderProfileSheetState extends ConsumerState<ReaderProfileSheet> {
   Widget _buildActionButton({required IconData icon, required String label, required VoidCallback? onTap}) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: PfRadius.controlAll,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.darkCard,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.darkBorder),
+          color: context.pf.surfaceContainer,
+          borderRadius: PfRadius.controlAll,
+          border: Border.all(color: context.pf.pen, width: PfStroke.control),
         ),
         child: Row(
           children: [
-            Icon(icon, color: AppColors.primary, size: 18),
+            Icon(icon, color: context.pf.accentText, size: 18),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                label,
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-              ),
+              child: Text(label, style: PfText.bodySm.copyWith(color: context.pf.onSurface)),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.darkTextSecondary, size: 18),
+            Icon(Icons.chevron_right_rounded, color: context.pf.onSurfaceMeta, size: 18),
           ],
         ),
       ),
@@ -415,21 +330,7 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
     builder: (ctx) => StatefulBuilder(
       builder: (context, setDialogState) {
         return AlertDialog(
-          backgroundColor: AppColors.darkSurface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: AppColors.darkBorder),
-          ),
-          title: Row(
-            children: [
-              const Icon(Icons.password_rounded, color: AppColors.primary, size: 22),
-              const SizedBox(width: 10),
-              Text(
-                'Đổi Mật Khẩu An Toàn',
-                style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
-              ),
-            ],
-          ),
+          title: const Text('Đổi mật khẩu an toàn'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -437,59 +338,33 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
               children: [
                 Text(
                   'Vì lý do bảo mật, bạn cần nhập mật khẩu hiện tại và mã OTP xác nhận gửi về email:',
-                  style: GoogleFonts.inter(fontSize: 12, color: AppColors.darkTextSecondary),
+                  style: PfText.bodyMd.copyWith(color: context.pf.onSurfaceMeta),
                 ),
                 const SizedBox(height: 14),
 
                 if (dialogError != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.rose.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.rose.withValues(alpha: 0.4)),
-                    ),
-                    child: Text(dialogError!, style: const TextStyle(color: AppColors.rose, fontSize: 12)),
-                  ),
+                  PfStatusStrip(message: dialogError!, tone: PfTone.error),
                   const SizedBox(height: 10),
                 ],
 
                 if (dialogNotice != null) ...[
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.mint.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.mint.withValues(alpha: 0.4)),
-                    ),
-                    child: Text(dialogNotice!, style: const TextStyle(color: AppColors.mint, fontSize: 12)),
-                  ),
+                  PfStatusStrip(message: dialogNotice!, tone: PfTone.success),
                   const SizedBox(height: 10),
                 ],
 
                 TextField(
                   controller: currentPasswordController,
                   obscureText: true,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                  decoration: const InputDecoration(
-                    hintText: 'Mật khẩu hiện tại',
-                    isDense: true,
-                    filled: true,
-                    fillColor: AppColors.darkCard,
-                  ),
+                  style: PfText.bodyMd.copyWith(color: context.pf.onSurface),
+                  decoration: const InputDecoration(hintText: 'Mật khẩu hiện tại'),
                 ),
                 const SizedBox(height: 10),
 
                 TextField(
                   controller: newPasswordController,
                   obscureText: true,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                  decoration: const InputDecoration(
-                    hintText: 'Mật khẩu mới (tối thiểu 6 ký tự)',
-                    isDense: true,
-                    filled: true,
-                    fillColor: AppColors.darkCard,
-                  ),
+                  style: PfText.bodyMd.copyWith(color: context.pf.onSurface),
+                  decoration: const InputDecoration(hintText: 'Mật khẩu mới (tối thiểu 6 ký tự)'),
                 ),
                 const SizedBox(height: 10),
 
@@ -499,22 +374,15 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
                       child: TextField(
                         controller: otpController,
                         keyboardType: TextInputType.number,
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
-                        decoration: const InputDecoration(
-                          hintText: 'Mã OTP Email',
-                          isDense: true,
-                          filled: true,
-                          fillColor: AppColors.darkCard,
-                        ),
+                        style: PfText.bodyMd.copyWith(color: context.pf.onSurface),
+                        decoration: const InputDecoration(hintText: 'Mã OTP Email'),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.primary),
-                        foregroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                      ),
+                    PfOutlineButton(
+                      label: isSendingOtp ? 'Đang gửi' : 'Nhận OTP',
+                      compact: true,
+                      foreground: context.pf.accentText,
                       onPressed: isSendingOtp
                           ? null
                           : () async {
@@ -537,13 +405,6 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
                                 });
                               }
                             },
-                      child: isSendingOtp
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                            )
-                          : const Text('Nhận OTP', style: TextStyle(fontSize: 12)),
                     ),
                   ],
                 ),
@@ -551,16 +412,11 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Hủy', style: TextStyle(color: Colors.white60)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
+            PfLinkButton(label: 'Hủy', foreground: context.pf.onSurfaceMeta, onPressed: () => Navigator.of(ctx).pop()),
+            PfPrimaryButton(
+              label: 'Xác nhận đổi',
+              compact: true,
+              loading: isChanging,
               onPressed: isChanging
                   ? null
                   : () async {
@@ -597,13 +453,6 @@ void showChangePasswordDialog(BuildContext context, WidgetRef ref) {
                         });
                       }
                     },
-              child: isChanging
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Text('Xác nhận đổi'),
             ),
           ],
         );

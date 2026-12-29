@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/api_dtos.dart';
 import '../design/pf_ui.dart';
-import '../theme/app_theme.dart';
 
 /// Chọn bản phát hành theo ngôn ngữ (vi gốc / en / ja) của chương đang đọc.
 ///
@@ -22,22 +20,20 @@ class EditionLanguageMenu extends StatelessWidget {
       initialValue: current,
       tooltip: 'Ngôn ngữ đọc',
       onSelected: onSelected,
-      // Viên thuốc "🌐 VI ▾" trên thanh trên trình đọc (M5).
+      // Ô chọn viền mực "VI ▾" trên thanh trên trình đọc (M5).
+      padding: EdgeInsets.zero,
       icon: Container(
-        constraints: const BoxConstraints(minHeight: 36),
-        padding: const EdgeInsets.symmetric(horizontal: PfSpace.md),
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.only(left: PfSpace.sm, right: PfSpace.xs),
         decoration: BoxDecoration(
-          color: context.pf.stageEnd,
-          borderRadius: PfRadius.pill,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+          color: context.pf.surfaceContainer,
+          border: Border.all(color: context.pf.pen, width: PfStroke.control),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.translate_rounded, size: 16, color: PfColors.onStage),
-            const SizedBox(width: PfSpace.xs),
-            Text(current.toUpperCase(), style: PfText.labelMd.copyWith(color: PfColors.onStage)),
-            const Icon(Icons.arrow_drop_down_rounded, size: 18, color: PfColors.onStage),
+            Text(current.toUpperCase(), style: PfText.bodySm.copyWith(color: context.pf.penText)),
+            Icon(Icons.expand_more_rounded, size: 18, color: context.pf.penText),
           ],
         ),
       ),
@@ -50,22 +46,22 @@ class EditionLanguageMenu extends StatelessWidget {
               Icon(
                 selected ? Icons.check_circle_rounded : Icons.circle_outlined,
                 size: 16,
-                color: selected ? AppColors.primary : Colors.grey,
+                color: selected ? context.pf.accentText : context.pf.onSurfaceInactive,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   contentLanguageLabel(o.language),
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  style: PfText.labelMd.copyWith(
+                    color: context.pf.onSurface,
+                    fontWeight: selected ? FontWeight.w700 : null,
                   ),
                 ),
               ),
               if (!o.isUnlocked) ...[
-                const Icon(Icons.lock_rounded, size: 14, color: AppColors.primary),
+                Icon(Icons.lock_rounded, size: 14, color: context.pf.accentText),
                 const SizedBox(width: 4),
-                Text(formatVnd(o.priceVnd), style: GoogleFonts.inter(fontSize: 12)),
+                Text(formatVnd(o.priceVnd), style: PfText.labelSm.copyWith(color: context.pf.onSurface)),
               ],
             ],
           ),

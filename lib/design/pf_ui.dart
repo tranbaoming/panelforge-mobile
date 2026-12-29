@@ -3,6 +3,7 @@ library;
 
 export 'components/pf_bars.dart';
 export 'components/pf_buttons.dart';
+export 'components/pf_comic.dart';
 export 'components/pf_controls.dart';
 export 'components/pf_covers.dart';
 export 'components/pf_feedback.dart';

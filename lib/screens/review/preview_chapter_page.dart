@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design/pf_ui.dart';
 import '../../models/api_dtos.dart';
 import '../../models/comic_package_models.dart';
 import '../../services/preview_service.dart';
@@ -119,10 +120,9 @@ class _PreviewChapterPageState extends ConsumerState<PreviewChapterPage> {
   Future<void> _openFeedbackSheet() async {
     final chapter = _chapter;
     if (chapter == null) return;
-    final result = await showModalBottomSheet<_FeedbackResult>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
+    final result = await showPfSheet<_FeedbackResult>(
+      context,
+      title: 'Gửi góp ý',
       builder: (ctx) => _FeedbackSheet(
         token: widget.token,
         chapter: chapter,
@@ -141,14 +141,13 @@ class _PreviewChapterPageState extends ConsumerState<PreviewChapterPage> {
       return;
     }
     if (result.sent) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(key: Key('preview-feedback-sent'), content: Text('Đã gửi góp ý')));
+      showPfToast(context, 'Đã gửi góp ý');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.pf;
     // Lỗi được xét TRƯỚC trạng thái loading (bài học TASK-437): không để spinner che màn lỗi.
     final error = _error;
     if (error != null && (error.kind == PreviewErrorKind.invalidLink || _chapter == null)) {
@@ -156,9 +155,9 @@ class _PreviewChapterPageState extends ConsumerState<PreviewChapterPage> {
     }
     final chapter = _chapter;
     if (chapter == null) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF13161F),
-        body: Center(child: CircularProgressIndicator(key: Key('preview-loading'))),
+      return Scaffold(
+        backgroundColor: c.surfaceContainer,
+        body: const Center(child: CircularProgressIndicator(key: Key('preview-loading'))),
       );
     }
 
@@ -168,50 +167,60 @@ class _PreviewChapterPageState extends ConsumerState<PreviewChapterPage> {
     final chapterLabel = _chapterLabel(chapter);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF13161F),
+      backgroundColor: c.surfaceContainer,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E2330),
-        foregroundColor: Colors.white,
+        backgroundColor: c.surfaceContainer,
+        foregroundColor: c.onSurface,
+        toolbarHeight: MediaQuery.textScalerOf(context).scale(44) + PfSpace.md,
+        shape: Border(
+          bottom: BorderSide(color: c.pen, width: PfStroke.control),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(chapter.seriesTitle, key: const Key('preview-series-title'), style: const TextStyle(fontSize: 16)),
+            Text(
+              chapter.seriesTitle,
+              key: const Key('preview-series-title'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: PfText.titleMd.copyWith(color: c.onSurface),
+            ),
             Text(
               chapterLabel,
               key: const Key('preview-chapter-title'),
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
             ),
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: PfPrimaryButton(
         key: const Key('preview-feedback-button'),
-        backgroundColor: const Color(0xFFF97316),
-        foregroundColor: Colors.white,
+        label: 'Góp ý',
+        icon: Icons.rate_review_outlined,
         onPressed: _openFeedbackSheet,
-        icon: const Icon(Icons.rate_review_outlined),
-        label: const Text('Góp ý'),
       ),
       body: Column(
         children: [
           Container(
             width: double.infinity,
-            color: const Color(0xFF282E3E),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: const Row(
+            color: c.warningBg,
+            padding: const EdgeInsets.symmetric(horizontal: PfSpace.lg, vertical: PfSpace.sm),
+            child: Row(
               children: [
-                Icon(Icons.shield_outlined, size: 16, color: Color(0xFFFBBF24)),
-                SizedBox(width: 8),
+                Icon(Icons.shield_outlined, size: 16, color: c.warningIcon),
+                const SizedBox(width: PfSpace.sm),
                 Expanded(
                   child: Text(
                     'Bản xem thử chưa phát hành · có watermark · chạm vào khung để chọn khung góp ý',
-                    style: TextStyle(fontSize: 12, color: Colors.white70),
+                    style: PfText.labelSm.copyWith(color: c.warningFg),
                   ),
                 ),
               ],
             ),
           ),
-          if (_loading) const LinearProgressIndicator(minHeight: 2, color: Color(0xFFF97316)),
+          if (_loading) LinearProgressIndicator(minHeight: 2, color: c.marker),
           if (_error != null)
             // Lỗi tạm thời khi đã có nội dung (ví dụ tải lại token ảnh mất mạng).
             MaterialBanner(
@@ -220,8 +229,12 @@ class _PreviewChapterPageState extends ConsumerState<PreviewChapterPage> {
             ),
           Expanded(
             child: chapter.pages.isEmpty
-                ? const Center(
-                    child: Text('Chương này chưa có trang để xem thử.', style: TextStyle(color: Colors.white70)),
+                ? Center(
+                    child: Text(
+                      'Chương này chưa có trang để xem thử.',
+                      textAlign: TextAlign.center,
+                      style: PfText.bodyMd.copyWith(color: c.onSurfaceMeta),
+                    ),
                   )
                 : ListView.builder(
                     key: const Key('preview-page-list'),
@@ -274,44 +287,46 @@ class _PreviewErrorScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final invalid = error.kind == PreviewErrorKind.invalidLink;
     final network = error.kind == PreviewErrorKind.network;
+    final c = context.pf;
     return Scaffold(
-      backgroundColor: const Color(0xFF13161F),
-      appBar: AppBar(backgroundColor: const Color(0xFF13161F), foregroundColor: Colors.white),
+      backgroundColor: c.surfaceContainer,
+      appBar: AppBar(backgroundColor: c.surfaceContainer, foregroundColor: c.onSurface),
       body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            key: Key(invalid ? 'preview-error-invalid' : (network ? 'preview-error-network' : 'preview-error-other')),
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                invalid ? Icons.link_off : (network ? Icons.wifi_off : Icons.error_outline),
-                size: 56,
-                color: const Color(0xFFF97316),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                invalid ? kPreviewInvalidLinkMessage : error.message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                invalid ? 'Hãy liên hệ người đã gửi link để nhận link xem thử mới.' : 'Bản xem thử chưa tải được.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white60, fontSize: 13),
-              ),
-              if (!invalid) ...[
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  key: const Key('preview-retry'),
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF97316)),
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Thử lại'),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(PfSpace.xl),
+          child: PfCard(
+            child: Column(
+              key: Key(invalid ? 'preview-error-invalid' : (network ? 'preview-error-network' : 'preview-error-other')),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  invalid ? Icons.link_off : (network ? Icons.wifi_off : Icons.error_outline),
+                  size: 48,
+                  color: c.accentText,
                 ),
+                const SizedBox(height: PfSpace.lg),
+                Text(
+                  invalid ? kPreviewInvalidLinkMessage : error.message,
+                  textAlign: TextAlign.center,
+                  style: PfText.titleMd.copyWith(color: c.onSurface),
+                ),
+                const SizedBox(height: PfSpace.sm),
+                Text(
+                  invalid ? 'Hãy liên hệ người đã gửi link để nhận link xem thử mới.' : 'Bản xem thử chưa tải được.',
+                  textAlign: TextAlign.center,
+                  style: PfText.bodyMd.copyWith(color: c.onSurfaceMeta),
+                ),
+                if (!invalid) ...[
+                  const SizedBox(height: PfSpace.lg),
+                  PfPrimaryButton(
+                    key: const Key('preview-retry'),
+                    label: 'Thử lại',
+                    icon: Icons.refresh,
+                    onPressed: onRetry,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -419,6 +434,7 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.pf;
     final page = widget.page;
     Widget content;
     if (_bytes != null) {
@@ -431,13 +447,18 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
       );
     } else if (_error != null) {
       content = Container(
-        color: const Color(0xFF1E2330),
+        color: c.surfaceContainerLow,
         alignment: Alignment.center,
-        child: Text(_error!.message, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+        padding: const EdgeInsets.all(PfSpace.lg),
+        child: Text(
+          _error!.message,
+          textAlign: TextAlign.center,
+          style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
+        ),
       );
     } else {
       content = Container(
-        color: const Color(0xFF1E2330),
+        color: c.surfaceContainerLow,
         alignment: Alignment.center,
         child: const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2)),
       );
@@ -450,18 +471,14 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
           padding: const EdgeInsets.only(bottom: 6, left: 2),
           child: Text(
             'Trang ${page.pageNumber}${widget.isCurrent ? ' · đang chọn' : ''}',
-            style: TextStyle(
-              fontSize: 12,
-              color: widget.isCurrent ? const Color(0xFFF97316) : Colors.white54,
-              fontWeight: widget.isCurrent ? FontWeight.w700 : FontWeight.w400,
-            ),
+            style: PfText.labelSm.copyWith(color: widget.isCurrent ? c.accentText : c.onSurfaceMeta),
           ),
         ),
         GestureDetector(
           onTap: widget.onTapPage,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(color: widget.isCurrent ? const Color(0xFFF97316) : Colors.transparent, width: 2),
+              border: Border.all(color: widget.isCurrent ? c.marker : c.pen, width: PfStroke.control),
             ),
             child: AspectRatio(
               aspectRatio: _aspect,
@@ -486,6 +503,7 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
                               fontSize: 13,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 1.2,
+                              // Màu watermark cố định: phải đọc được trên cả trang sáng lẫn trang tối (BR-16).
                               color: Color(0x5C8A8A8A),
                               shadows: [Shadow(color: Color(0x33FFFFFF), offset: Offset(1, 1))],
                             ),
@@ -504,6 +522,7 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
   }
 
   List<Widget> _panelBox(PreviewPanelDto panel, Size size) {
+    final c = context.pf;
     final r = parsePreviewPanelRect(panel.boundingBox);
     if (r == null) return const [];
     final selected = widget.selectedPanelId == panel.panelId;
@@ -519,11 +538,8 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
           onTap: () => widget.onTapPanel(panel),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: selected ? const Color(0x33F97316) : Colors.transparent,
-              border: Border.all(
-                color: selected ? const Color(0xFFF97316) : const Color(0x33F97316),
-                width: selected ? 2 : 1,
-              ),
+              color: selected ? c.marker.withValues(alpha: 0.2) : Colors.transparent,
+              border: Border.all(color: selected ? c.marker : c.marker.withValues(alpha: 0.2), width: selected ? 2 : 1),
             ),
             child: Align(
               alignment: Alignment.topLeft,
@@ -531,11 +547,8 @@ class _PreviewPageViewState extends State<_PreviewPageView> {
                   ? Container(
                       margin: const EdgeInsets.all(4),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      color: const Color(0xFFF97316),
-                      child: Text(
-                        'Khung ${panel.panelNumber}',
-                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
+                      color: c.primary,
+                      child: Text('Khung ${panel.panelNumber}', style: PfText.labelSm.copyWith(color: c.onPrimary)),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -707,110 +720,104 @@ class _FeedbackSheetState extends State<_FeedbackSheet> {
     final pages = widget.chapter.pages;
     final panel = widget.selectedPanel;
     final panelPage = pages.isEmpty ? null : pages[widget.initialPageIndex];
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Gửi góp ý', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              const Text('Phạm vi', style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  ChoiceChip(
-                    key: const Key('preview-scope-chapter'),
-                    label: const Text('Cả chương'),
-                    selected: _scope == PreviewFeedbackScope.chapter,
-                    onSelected: (_) => setState(() => _scope = PreviewFeedbackScope.chapter),
-                  ),
-                  if (pages.isNotEmpty)
-                    ChoiceChip(
-                      key: const Key('preview-scope-page'),
-                      label: const Text('Trang này'),
-                      selected: _scope == PreviewFeedbackScope.page,
-                      onSelected: (_) => setState(() => _scope = PreviewFeedbackScope.page),
-                    ),
-                  ChoiceChip(
-                    key: const Key('preview-scope-panel'),
-                    label: Text(
-                      panel != null && panelPage != null
-                          ? 'Khung đã chọn (Trang ${panelPage.pageNumber} · Khung ${panel.panelNumber})'
-                          : 'Khung đã chọn',
-                    ),
-                    selected: _scope == PreviewFeedbackScope.panel,
-                    onSelected: _hasPanel ? (_) => setState(() => _scope = PreviewFeedbackScope.panel) : null,
-                  ),
-                ],
-              ),
-              if (!_hasPanel)
-                const Padding(
-                  padding: EdgeInsets.only(top: 4),
-                  child: Text(
-                    'Chạm vào một khung trên trang để góp ý riêng cho khung đó.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
+    final c = context.pf;
+    return SingleChildScrollView(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Phạm vi', style: PfText.bodySm.copyWith(color: c.onSurface)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                ChoiceChip(
+                  key: const Key('preview-scope-chapter'),
+                  label: const Text('Cả chương'),
+                  selected: _scope == PreviewFeedbackScope.chapter,
+                  onSelected: (_) => setState(() => _scope = PreviewFeedbackScope.chapter),
                 ),
-              if (_scope == PreviewFeedbackScope.page && pages.length > 1) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  key: const Key('preview-feedback-page'),
-                  initialValue: _pageIndex,
-                  decoration: const InputDecoration(labelText: 'Trang', border: OutlineInputBorder()),
-                  items: [
-                    for (var i = 0; i < pages.length; i++)
-                      DropdownMenuItem(value: i, child: Text('Trang ${pages[i].pageNumber}')),
-                  ],
-                  onChanged: (v) => setState(() => _pageIndex = v ?? _pageIndex),
+                if (pages.isNotEmpty)
+                  ChoiceChip(
+                    key: const Key('preview-scope-page'),
+                    label: const Text('Trang này'),
+                    selected: _scope == PreviewFeedbackScope.page,
+                    onSelected: (_) => setState(() => _scope = PreviewFeedbackScope.page),
+                  ),
+                ChoiceChip(
+                  key: const Key('preview-scope-panel'),
+                  label: Text(
+                    panel != null && panelPage != null
+                        ? 'Khung đã chọn (Trang ${panelPage.pageNumber} · Khung ${panel.panelNumber})'
+                        : 'Khung đã chọn',
+                    maxLines: 2,
+                    softWrap: true,
+                  ),
+                  selected: _scope == PreviewFeedbackScope.panel,
+                  onSelected: _hasPanel ? (_) => setState(() => _scope = PreviewFeedbackScope.panel) : null,
                 ),
               ],
+            ),
+            if (!_hasPanel)
+              Padding(
+                padding: const EdgeInsets.only(top: PfSpace.xs),
+                child: Text(
+                  'Chạm vào một khung trên trang để góp ý riêng cho khung đó.',
+                  style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
+                ),
+              ),
+            if (_scope == PreviewFeedbackScope.page && pages.length > 1) ...[
               const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('preview-reviewer-name'),
-                controller: _name,
-                maxLength: 100,
-                decoration: const InputDecoration(
-                  labelText: 'Tên của bạn (không bắt buộc)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 4),
-              TextFormField(
-                key: const Key('preview-feedback-message'),
-                controller: _message,
-                minLines: 3,
-                maxLines: 6,
-                maxLength: 2000,
-                decoration: const InputDecoration(labelText: 'Nội dung góp ý *', border: OutlineInputBorder()),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Nhập nội dung góp ý' : null,
-              ),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    _error!,
-                    key: const Key('preview-feedback-error'),
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                ),
-              FilledButton.icon(
-                key: const Key('preview-feedback-submit'),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFF97316)),
-                onPressed: _sending ? null : _submit,
-                icon: _sending
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.send),
-                label: Text(_sending ? 'Đang gửi...' : 'Gửi góp ý'),
+              DropdownButtonFormField<int>(
+                key: const Key('preview-feedback-page'),
+                initialValue: _pageIndex,
+                decoration: const InputDecoration(labelText: 'Trang'),
+                items: [
+                  for (var i = 0; i < pages.length; i++)
+                    DropdownMenuItem(value: i, child: Text('Trang ${pages[i].pageNumber}')),
+                ],
+                onChanged: (v) => setState(() => _pageIndex = v ?? _pageIndex),
               ),
             ],
-          ),
+            const SizedBox(height: 12),
+            TextFormField(
+              key: const Key('preview-reviewer-name'),
+              controller: _name,
+              maxLength: 100,
+              decoration: const InputDecoration(labelText: 'Tên của bạn (không bắt buộc)'),
+            ),
+            const SizedBox(height: 4),
+            TextFormField(
+              key: const Key('preview-feedback-message'),
+              controller: _message,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 2000,
+              decoration: const InputDecoration(labelText: 'Nội dung góp ý *'),
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'Nhập nội dung góp ý' : null,
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _error!,
+                  key: const Key('preview-feedback-error'),
+                  style: PfText.labelMd.copyWith(color: c.errorFg),
+                ),
+              ),
+            const SizedBox(height: PfSpace.md),
+            PfPrimaryButton(
+              key: const Key('preview-feedback-submit'),
+              label: 'Gửi góp ý',
+              icon: Icons.send,
+              expand: true,
+              loading: _sending,
+              onPressed: _submit,
+            ),
+          ],
         ),
       ),
     );

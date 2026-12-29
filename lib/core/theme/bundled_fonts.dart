@@ -7,8 +7,13 @@ void configureBundledFonts() {
 
   LicenseRegistry.addLicense(() async* {
     const fontFamilies = {
-      'inter': 'Inter',
+      'plusjakartasans': 'Plus Jakarta Sans',
+      'newsreader': 'Newsreader',
       'jetbrainsmono': 'JetBrains Mono',
+      'bebasneue': 'Bebas Neue',
+      'inter': 'Inter',
+      'bevietnampro': 'Be Vietnam Pro',
+      'bangers': 'Bangers',
     };
     for (final family in fontFamilies.entries) {
       final license = await rootBundle.loadString(

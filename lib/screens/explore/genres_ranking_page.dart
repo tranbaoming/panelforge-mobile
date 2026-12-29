@@ -142,7 +142,7 @@ class _GenresRankingPageState extends ConsumerState<GenresRankingPage> {
                 style: PfText.labelMd.copyWith(color: c.onSurfaceMeta).copyWith(fontFeatures: PfText.tabular),
               ),
             ),
-            PfChip(label: _sort.label, icon: Icons.expand_more_rounded, onTap: () => _pickSort(context)),
+            PfChip(label: _sort.label, trailingIcon: Icons.expand_more_rounded, onTap: () => _pickSort(context)),
           ],
         ),
       ),
@@ -187,7 +187,7 @@ class _GenresRankingPageState extends ConsumerState<GenresRankingPage> {
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: PfSpace.sm),
               title: Text(s.label, style: PfText.bodyMd),
-              trailing: s == _sort ? Icon(Icons.check_rounded, color: sheetContext.pf.primary) : null,
+              trailing: s == _sort ? Icon(Icons.check_rounded, color: sheetContext.pf.accentText) : null,
               onTap: () => Navigator.of(sheetContext).pop(s),
             ),
         ],
@@ -200,10 +200,12 @@ class _GenresRankingPageState extends ConsumerState<GenresRankingPage> {
     final async = ref.watch(seriesRankingProvider(_period));
     final result = async.asData?.value;
     return [
-      PfChipBar(
-        labels: [for (final p in RankingPeriod.values) p.label],
-        selectedIndex: _period.index,
-        onChanged: (i) => setState(() => _period = RankingPeriod.values[i]),
+      _padded(
+        PfUnderlineTabs(
+          labels: [for (final p in RankingPeriod.values) p.label],
+          selectedIndex: _period.index,
+          onChanged: (i) => setState(() => _period = RankingPeriod.values[i]),
+        ),
       ),
       const SizedBox(height: PfSpace.lg),
       _padded(switch (result) {
@@ -217,20 +219,47 @@ class _GenresRankingPageState extends ConsumerState<GenresRankingPage> {
           message: 'Bảng xếp hạng cập nhật theo lượt đọc thật.',
           tone: PfTone.info,
         ),
-        final r => PfDividedCard(
+        // Hạng 1–3 là khung nổi bật, từ hạng 4 gom vào một khung danh sách.
+        final r => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final e in r.items)
-              PfSeriesRow(
-                key: ValueKey('rank-row-${e.seriesId}'),
-                title: e.seriesTitle,
-                imageUrl: e.coverUrl,
-                coverWidth: 56,
-                coverHeight: 72,
-                leading: _RankBadge(e.rank),
-                meta: [if (e.genres.isNotEmpty) e.genres.first, if (e.studioName.isNotEmpty) e.studioName].join(' · '),
-                detail: _ViewsLine('${PfFormat.compact(e.readCount)} lượt đọc'),
-                trailing: r.movementAvailable ? _MovementLabel(e.movement) : null,
-                onTap: () => context.push('/series/${e.seriesId}'),
+            for (final e in r.items.where((e) => e.rank <= 3))
+              Padding(
+                padding: const EdgeInsets.only(bottom: PfSpace.cardGap),
+                child: PfFeaturePanel(
+                  key: ValueKey('rank-row-${e.seriesId}'),
+                  cover: PfCover(title: e.seriesTitle, imageUrl: e.coverUrl, tilted: true),
+                  title: e.seriesTitle,
+                  titleMaxLines: 2,
+                  titleSize: e.rank == 1 ? null : 26,
+                  tags: [PfTag('Hạng ${e.rank}'), if (e.genres.isNotEmpty) PfTag.ink(e.genres.first)],
+                  subtitle: e.studioName.isEmpty ? null : e.studioName,
+                  details: [
+                    _ViewsLine('${PfFormat.compact(e.readCount)} lượt đọc'),
+                    if (r.movementAvailable && e.movement.state != MovementState.unavailable)
+                      _MovementLabel(e.movement),
+                  ],
+                  onTap: () => context.push('/series/${e.seriesId}'),
+                ),
+              ),
+            if (r.items.any((e) => e.rank > 3))
+              PfDividedCard(
+                children: [
+                  for (final e in r.items.where((e) => e.rank > 3))
+                    PfSeriesRow(
+                      key: ValueKey('rank-row-${e.seriesId}'),
+                      title: e.seriesTitle,
+                      imageUrl: e.coverUrl,
+                      leading: _RankNumber(e.rank),
+                      meta: [
+                        if (e.genres.isNotEmpty) e.genres.first,
+                        if (e.studioName.isNotEmpty) e.studioName,
+                      ].join(' · '),
+                      detail: _ViewsLine('${PfFormat.compact(e.readCount)} lượt đọc'),
+                      trailing: r.movementAvailable ? _MovementLabel(e.movement) : null,
+                      onTap: () => context.push('/series/${e.seriesId}'),
+                    ),
+                ],
               ),
           ],
         ),
@@ -268,31 +297,22 @@ class _ViewsLine extends StatelessWidget {
   }
 }
 
-/// Ô số hạng: top 3 nền vàng nhạt.
-class _RankBadge extends StatelessWidget {
-  const _RankBadge(this.rank);
+/// Số hạng trong danh sách từ hạng 4.
+class _RankNumber extends StatelessWidget {
+  const _RankNumber(this.rank);
   final int rank;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.pf;
-    final top = rank <= 3;
-    return Container(
-      width: 32,
-      height: 32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: top ? context.pf.warningBg : c.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(PfRadius.tile),
-      ),
+  Widget build(BuildContext context) => SizedBox(
+    width: 32,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
       child: Text(
         '$rank',
-        style: PfText.titleMd
-            .copyWith(color: top ? context.pf.warningFg : c.onSurface)
-            .copyWith(fontFeatures: PfText.tabular),
+        style: PfText.headlineLg.copyWith(color: context.pf.accentText, fontFeatures: PfText.tabular),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// ▲ n / ▼ n / MỚI / – so với kỳ trước.
@@ -337,7 +357,7 @@ class _ListSkeleton extends StatelessWidget {
           padding: EdgeInsets.symmetric(vertical: PfSpace.md),
           child: Row(
             children: [
-              PfSkeleton(width: 56, height: 72),
+              PfSkeleton(width: 60, height: 90),
               SizedBox(width: PfSpace.md),
               Expanded(child: PfSkeleton(height: 40)),
             ],

@@ -15,7 +15,7 @@ import 'package:panelforge/providers/api_providers.dart';
 import 'package:panelforge/screens/profile/downloads_page.dart';
 import 'package:panelforge/screens/reader/comic_reader_page.dart';
 import 'package:panelforge/services/preferences_service.dart';
-import 'package:panelforge/theme/app_theme.dart';
+import 'package:panelforge/design/pf_ui.dart';
 import 'package:panelforge/widgets/adaptive_webtoon_view.dart';
 
 class _TestAuth extends AuthNotifier {
@@ -39,31 +39,31 @@ void main() {
     (tester) async {
       configureBundledFonts();
       expect(GoogleFonts.config.allowRuntimeFetching, isFalse);
-      final theme = AppTheme.lightTheme;
-      final downloadHeading = GoogleFonts.inter(
+      final theme = PfTheme.light;
+      final downloadHeading = GoogleFonts.plusJakartaSans(
         fontWeight: FontWeight.w800,
       );
-      final readerHeading = GoogleFonts.inter(fontWeight: FontWeight.w700);
+      final readerHeading = GoogleFonts.newsreader(fontWeight: FontWeight.w700);
       await GoogleFonts.pendingFonts([
         theme.textTheme,
         downloadHeading,
         readerHeading,
-        GoogleFonts.inter(fontWeight: FontWeight.w500),
-        GoogleFonts.inter(fontWeight: FontWeight.w900),
-        GoogleFonts.inter(
+        GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w500),
+        GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w900),
+        GoogleFonts.plusJakartaSans(
           fontWeight: FontWeight.w700,
           fontStyle: FontStyle.italic,
         ),
-        GoogleFonts.inter(),
-        GoogleFonts.inter(
+        GoogleFonts.newsreader(),
+        GoogleFonts.newsreader(
           fontWeight: FontWeight.w600,
           fontStyle: FontStyle.italic,
         ),
-        GoogleFonts.inter(
+        GoogleFonts.newsreader(
           fontWeight: FontWeight.w700,
           fontStyle: FontStyle.italic,
         ),
-        GoogleFonts.inter(fontWeight: FontWeight.w800, ),
+        GoogleFonts.bebasNeue(),
         GoogleFonts.jetBrainsMono(),
         GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700),
       ]);

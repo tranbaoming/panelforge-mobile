@@ -123,13 +123,14 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
               )
             else
               PfDividedCard(
+                title: 'Đang đăng nhập',
                 children: [
                   for (final session in sessions)
                     PfSettingsRow(
                       key: ValueKey('device-${session.sessionId}'),
                       leading: Icon(
                         session.isCurrent ? Icons.smartphone_rounded : Icons.devices_other_rounded,
-                        color: session.isCurrent ? c.primary : c.onSurfaceMeta,
+                        color: session.isCurrent ? c.accentText : c.onSurfaceMeta,
                       ),
                       title: session.isCurrent ? '${session.deviceName} · Thiết bị này' : session.deviceName,
                       subtitle: [
@@ -150,7 +151,7 @@ class _ActiveDevicesPageState extends ConsumerState<ActiveDevicesPage> {
       );
     }
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: const PfPushedTopBar(title: 'Thiết bị đăng nhập'),
       body: body,
     );

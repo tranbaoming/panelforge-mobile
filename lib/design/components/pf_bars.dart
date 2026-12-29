@@ -3,8 +3,9 @@ import 'package:go_router/go_router.dart';
 
 import '../pf_tokens.dart';
 import 'pf_buttons.dart';
+import 'pf_comic.dart';
 
-/// Logo "PANEL FORGE": ô vuông xanh có icon sách + chữ Inter đậm + nét gạch cong.
+/// Logo: chữ P khối mực và cam + chữ "PanelForge" một màu.
 class PfBrandLogo extends StatelessWidget {
   const PfBrandLogo({super.key, this.onStage = false});
 
@@ -13,70 +14,21 @@ class PfBrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.pf;
+    final ink = onStage ? PfColors.onStage : context.pf.penText;
     return Semantics(
       label: 'PanelForge',
       child: ExcludeSemantics(
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: const BoxDecoration(
-                color: PfColors.accent,
-                borderRadius: BorderRadius.all(Radius.circular(PfRadius.logoTile)),
-              ),
-              child: const Icon(Icons.menu_book_rounded, size: 18, color: PfColors.onStage),
-            ),
+            PfLogoMark(ink: ink),
             const SizedBox(width: PfSpace.sm),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: 'PANEL',
-                        style: TextStyle(color: onStage ? PfColors.onStage : c.onSurface),
-                      ),
-                      TextSpan(
-                        text: 'FORGE',
-                        style: TextStyle(color: onStage ? PfColors.onStage : c.primary),
-                      ),
-                    ],
-                  ),
-                  style: PfText.brandLogo,
-                ),
-                CustomPaint(size: const Size(44, 6), painter: _SwooshPainter()),
-              ],
-            ),
+            Text('PanelForge', style: PfText.brandLogo.copyWith(color: ink)),
           ],
         ),
       ),
     );
   }
-}
-
-class _SwooshPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(2, 4.5)
-      ..cubicTo(14, 1.5, 30, 1.5, 42, 4);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = PfColors.accent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Top bar của màn gốc trong tab (56px, nền thẻ, hairline dưới): logo + nút tròn bên phải.
@@ -110,11 +62,16 @@ class PfRootTopBar extends StatelessWidget implements PreferredSizeWidget {
                   alignment: Alignment.centerLeft,
                   child: title == null
                       ? const FittedBox(fit: BoxFit.scaleDown, child: PfBrandLogo())
-                      : Text(
-                          title!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: PfText.headlineLg.copyWith(color: c.onSurface),
+                      : FittedBox(
+                          // Cỡ 44 chạm mép thanh 56px ở chữ có hai dấu (Ệ, Ổ) nên dùng 36.
+                          // Thanh cao cố định: máy hẹp hoặc cỡ chữ lớn thì thu tiêu đề lại thay vì cắt dấu.
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            title!,
+                            maxLines: 1,
+                            style: PfText.pageTitle.copyWith(fontSize: 36, color: c.onSurface),
+                          ),
                         ),
                 ),
               ),
@@ -233,7 +190,7 @@ class PfNavItem {
   final int badgeCount;
 }
 
-/// Thanh tab dưới 64px + safe area: vạch xanh trên tab đang mở, huy hiệu số đỏ.
+/// Thanh tab dưới 64px + safe area: vạch cam 3px ở mép trên, rộng hết ô của tab đang mở.
 class PfBottomNavBar extends StatelessWidget {
   const PfBottomNavBar({super.key, required this.items, required this.currentIndex, required this.onTap});
 
@@ -280,7 +237,7 @@ class _NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final color = selected ? c.primary : c.onSurfaceMeta;
+    final color = selected ? c.accentText : (c.isDark ? c.onSurfaceMeta : c.penText);
     final badge = item.badgeCount > 0 ? (item.badgeCount > 99 ? '99+' : '${item.badgeCount}') : null;
     return Semantics(
       button: true,
@@ -296,15 +253,7 @@ class _NavButton extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                if (selected)
-                  Positioned(
-                    top: 0,
-                    child: Container(
-                      width: 28,
-                      height: 4,
-                      decoration: const BoxDecoration(color: PfColors.accent, borderRadius: PfRadius.pill),
-                    ),
-                  ),
+                if (selected) Positioned(top: 0, left: 0, right: 0, child: Container(height: 3, color: c.marker)),
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -317,7 +266,11 @@ class _NavButton extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(item.label, style: PfText.labelSm.copyWith(color: color)),
+                    // Cỡ chữ hệ thống lớn hoặc máy hẹp: thu nhãn lại thay vì xuống dòng và tràn thanh.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(item.label, maxLines: 1, style: PfText.labelSm.copyWith(color: color)),
+                    ),
                   ],
                 ),
               ],

@@ -97,7 +97,7 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     final c = context.pf;
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: _SearchBar(
         controller: _controller,
         focusNode: _focusNode,
@@ -262,8 +262,6 @@ class _SearchBar extends StatelessWidget implements PreferredSizeWidget {
                       hintText: 'Tìm truyện, tác giả…',
                       hintStyle: PfText.bodyMd.copyWith(color: c.onSurfaceMeta),
                       isDense: true,
-                      filled: true,
-                      fillColor: c.surfaceContainerLow,
                       contentPadding: const EdgeInsets.symmetric(vertical: 12),
                       prefixIcon: Icon(Icons.search_rounded, size: 20, color: c.onSurfaceMeta),
                       suffixIcon: value.text.isEmpty
@@ -273,18 +271,6 @@ class _SearchBar extends StatelessWidget implements PreferredSizeWidget {
                               icon: Icon(Icons.close_rounded, size: 18, color: c.onSurfaceMeta),
                               onPressed: onClear,
                             ),
-                      border: OutlineInputBorder(
-                        borderRadius: PfRadius.pill,
-                        borderSide: BorderSide(color: c.outline),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: PfRadius.pill,
-                        borderSide: BorderSide(color: c.outline),
-                      ),
-                      focusedBorder: const OutlineInputBorder(
-                        borderRadius: PfRadius.pill,
-                        borderSide: BorderSide(color: PfColors.accent),
-                      ),
                     ),
                   ),
                 ),
@@ -308,10 +294,13 @@ class _RecentChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.pf;
     return Material(
-      color: c.surfaceContainerLow,
-      shape: StadiumBorder(side: BorderSide(color: c.outline)),
+      color: c.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: PfRadius.controlAll,
+        side: BorderSide(color: c.outlineStrong, width: PfStroke.control),
+      ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        borderRadius: PfRadius.controlAll,
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
@@ -336,7 +325,7 @@ class _RecentChip extends StatelessWidget {
   }
 }
 
-/// Thịnh hành: 8 bộ đọc nhiều nhất, top 3 số màu xanh.
+/// Thịnh hành: 8 bộ đọc nhiều nhất, top 3 số màu cam.
 class _TrendingCard extends StatelessWidget {
   const _TrendingCard({required this.sections, required this.onOpen});
 
@@ -369,7 +358,7 @@ class _TrendingCard extends StatelessWidget {
                               child: Text(
                                 '${i + 1}',
                                 style: PfText.titleMd.copyWith(
-                                  color: i < 3 ? c.primary : c.onSurfaceMeta,
+                                  color: i < 3 ? c.accentText : c.onSurfaceMeta,
                                   fontFeatures: PfText.tabular,
                                 ),
                               ),

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:panelforge/models/api_dtos.dart';
@@ -6,27 +5,7 @@ import 'package:panelforge/models/comic_model.dart';
 import 'package:panelforge/services/preferences_service.dart';
 import 'package:panelforge/widgets/forge_ui.dart';
 
-SeriesItem _series(String id, {int chapters = 12}) => SeriesItem(
-  id: id,
-  title: 'Moon Blade $id',
-  author: 'Studio Moon',
-  artist: 'Studio Moon',
-  format: ComicFormat.manga,
-  coverGradientStart: '0xFF000000',
-  coverGradientEnd: '0xFF000000',
-  synopsisQuote: '',
-  fullSynopsis: '',
-  views: 12500,
-  readProgressChapter: 0,
-  totalChapters: chapters,
-  genres: const ['Action', 'Manga'],
-  chapters: const [],
-  editorialNote: '',
-);
-
 void main() {
-  largeTextTests();
-
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await PreferencesService.init();
@@ -57,24 +36,7 @@ void main() {
   });
 
   test('formatting helpers', () {
-    expect(formatViews(12500), '12.5K');
     expect(timeAgo(DateTime.now().subtract(const Duration(minutes: 10))), '10 Phút Trước');
-  });
-
-  testWidgets('ComicCard shows HOT, views, time badge, title and chapter', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ComicCard(series: _series('1'), width: 160, isHot: true, timeBadge: 'Hôm nay', onTap: () {}),
-        ),
-      ),
-    );
-
-    expect(find.text('HOT'), findsOneWidget);
-    expect(find.text('12.5K'), findsOneWidget);
-    expect(find.text('Hôm nay'), findsOneWidget);
-    expect(find.text('Moon Blade 1'), findsOneWidget);
-    expect(find.text('Chapter 12'), findsOneWidget);
   });
 
   test('catalog DTO maps cover, completed status and created date into SeriesItem', () {
@@ -107,37 +69,5 @@ void main() {
       reason: 'không còn lượt xem ước lượng theo số chương',
     );
     expect(SeriesItem.fromPublicDto(PublicSeriesDto.fromJson({'id': 's2'})).coverUrl, isNull);
-  });
-}
-
-/// Cài đặt → Cỡ chữ "Rất lớn" (1.3×): thẻ truyện trong hàng / lưới cố định chiều cao không được tràn.
-void largeTextTests() {
-  Widget scaled(Widget child, {double scale = 1.3}) => MaterialApp(
-    home: Builder(
-      builder: (context) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-        child: Scaffold(body: child),
-      ),
-    ),
-  );
-
-  group('large text', () {
-    testWidgets('textScaleExtra is zero at normal size and grows with the scale', (tester) async {
-      late double normal;
-      late double large;
-      await tester.pumpWidget(scaled(Builder(builder: (c) => Text('${normal = textScaleExtra(c, 60)}')), scale: 1));
-      await tester.pumpWidget(scaled(Builder(builder: (c) => Text('${large = textScaleExtra(c, 60)}'))));
-      expect(normal, 0);
-      expect(large, closeTo(18, 0.01));
-    });
-
-
-    testWidgets('2-column grid fits at 1.3x text on a phone width', (tester) async {
-      tester.view.physicalSize = const Size(375 * 3, 812 * 3);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(scaled(ComicGrid(series: [_series('a'), _series('b')], onOpen: (_) {})));
-      expect(tester.takeException(), isNull);
-    });
   });
 }

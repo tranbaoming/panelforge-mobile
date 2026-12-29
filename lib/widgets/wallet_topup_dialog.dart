@@ -389,9 +389,8 @@ class _MethodRow extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.sm),
         decoration: BoxDecoration(
-          color: c.primaryContainer,
-          borderRadius: PfRadius.tileAll,
-          border: Border.all(color: c.primary, width: 2),
+          color: c.surfaceContainerLow,
+          border: Border.all(color: c.pen, width: PfStroke.control),
         ),
         child: Row(
           children: [
@@ -435,7 +434,10 @@ class _PendingOrderCard extends StatelessWidget {
     return Container(
       key: const ValueKey('topup-pending-order'),
       padding: const EdgeInsets.all(PfSpace.md),
-      decoration: BoxDecoration(color: context.pf.warningBg, borderRadius: PfRadius.tileAll),
+      decoration: BoxDecoration(
+        color: context.pf.warningBg,
+        border: Border.all(color: context.pf.pen, width: PfStroke.control),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -457,10 +459,12 @@ class _PendingOrderCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: PfSpace.sm),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: PfSpace.xs,
             children: [
               PfLinkButton(key: const ValueKey('topup-pending-cancel'), label: 'Huỷ đơn', onPressed: onCancel),
-              const Spacer(),
               PfPrimaryButton(
                 key: const ValueKey('topup-pending-resume'),
                 label: 'Tiếp tục thanh toán',
@@ -494,72 +498,79 @@ class WalletAmountGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = MediaQuery.textScalerOf(context).scale(14) <= 18 && constraints.maxWidth >= 300 ? 3 : 2;
-        final width = (constraints.maxWidth - PfSpace.sm * (columns - 1)) / columns;
-        return Wrap(
-          spacing: PfSpace.sm,
-          runSpacing: PfSpace.sm,
-          children: [
-            for (final amount in amounts)
-              SizedBox(
-                width: width,
-                child: Semantics(
-                  button: true,
-                  selected: selectedAmount == amount,
-                  child: Material(
-                    color: selectedAmount == amount ? c.primaryContainer : c.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: PfRadius.tileAll,
-                      side: BorderSide(
-                        color: selectedAmount == amount ? c.primary : c.outline,
-                        width: selectedAmount == amount ? 2 : 1,
-                      ),
-                    ),
-                    child: InkWell(
-                      key: ValueKey('topup-amount-$amount'),
-                      customBorder: RoundedRectangleBorder(borderRadius: PfRadius.tileAll),
-                      onTap: enabled ? () => onSelected(amount) : null,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 64),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: PfSpace.xs, vertical: PfSpace.sm),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (amount == popularAmount)
-                                Text(
-                                  'PHỔ BIẾN',
-                                  style: PfText.labelSm.copyWith(color: c.primary, fontWeight: FontWeight.w700),
-                                ),
-                              Text(
-                                formatVnd(amount),
-                                textAlign: TextAlign.center,
-                                style: PfText.bodySm.copyWith(
-                                  color: c.onSurface,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: PfText.tabular,
-                                ),
-                              ),
-                              if (amount == popularAmount)
-                                Text(
-                                  '≈ ${amount ~/ WalletTopupDialog.referenceEpisodePriceVnd} tập '
-                                  '${formatVnd(WalletTopupDialog.referenceEpisodePriceVnd)}',
-                                  textAlign: TextAlign.center,
-                                  style: PfText.labelSm.copyWith(color: c.onSurfaceMeta),
-                                ),
-                            ],
-                          ),
+    Widget tile(int amount) {
+      final selected = selectedAmount == amount;
+      return Semantics(
+        button: true,
+        selected: selected,
+        child: AnimatedContainer(
+          duration: PfMotion.stateChange,
+          curve: PfMotion.stateChangeCurve,
+          decoration: BoxDecoration(
+            color: selected ? c.surfaceContainerLow : c.surfaceContainer,
+            border: Border.all(color: selected ? c.pen : c.outlineStrong, width: PfStroke.control),
+            boxShadow: selected ? PfShadow.hard(c, 3) : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: ValueKey('topup-amount-$amount'),
+              onTap: enabled ? () => onSelected(amount) : null,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: PfSpace.xs, vertical: PfSpace.sm),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (amount == popularAmount)
+                        Text(
+                          'PHỔ BIẾN',
+                          style: PfText.labelSm.copyWith(color: c.accentText, fontWeight: FontWeight.w700),
+                        ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          formatVnd(amount),
+                          maxLines: 1,
+                          style: PfText.titleMd.copyWith(color: c.onSurface, fontFeatures: PfText.tabular),
                         ),
                       ),
-                    ),
+                      if (amount == popularAmount)
+                        Text(
+                          '≈ ${amount ~/ WalletTopupDialog.referenceEpisodePriceVnd} tập '
+                          '${formatVnd(WalletTopupDialog.referenceEpisodePriceVnd)}',
+                          textAlign: TextAlign.center,
+                          style: PfText.labelSm.copyWith(color: c.onSurfaceMeta),
+                        ),
+                    ],
                   ),
                 ),
               ),
-          ],
-        );
-      },
+            ),
+          ),
+        ),
+      );
+    }
+
+    final tiles = [for (final amount in amounts) tile(amount)];
+    // 2 cột; hai ô cùng hàng cao bằng nhau.
+    return Column(
+      children: [
+        for (var i = 0; i < tiles.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: PfSpace.md),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tiles[i]),
+                const SizedBox(width: PfSpace.md),
+                Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

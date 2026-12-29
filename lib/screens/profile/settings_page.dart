@@ -128,7 +128,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           PfSettingsRow(
             title: label,
             showChevron: false,
-            trailing: value == current ? const Icon(Icons.check_rounded, color: PfColors.accent) : null,
+            trailing: value == current ? Icon(Icons.check_rounded, color: sheetContext.pf.accentText) : null,
             onTap: () => Navigator.of(sheetContext).pop(value),
           ),
       ],
@@ -292,22 +292,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final authed = ref.watch(authStateProvider).isAuthenticated;
     final historyCount = PreferencesService.getReadingHistory().length;
 
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(PfSpace.xs, PfSpace.lg, PfSpace.xs, PfSpace.sm),
-      child: Text(
-        text,
-        style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontWeight: FontWeight.w600),
-      ),
-    );
-
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
       appBar: const PfPushedTopBar(title: 'Cài đặt khác'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.sm, PfSpace.screenMargin, PfSpace.xl),
         children: [
-          heading('Dữ liệu trên máy'),
+          const SizedBox(height: PfSpace.lg),
           PfDividedCard(
+            title: 'Dữ liệu trên máy',
             children: [
               PfSettingsRow(
                 title: 'Truyện đã tải',
@@ -338,8 +331,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ],
           ),
-          heading('Trợ giúp'),
+          const SizedBox(height: PfSpace.lg),
           PfDividedCard(
+            title: 'Trợ giúp',
             children: [
               PfSettingsRow(title: 'Câu hỏi thường gặp', onTap: () => context.push('/legal/faq')),
               PfSettingsRow(title: 'Liên hệ hỗ trợ', onTap: _contactSupport),
@@ -360,8 +354,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ],
           ),
           if (authed) ...[
-            heading('Tài khoản'),
+            const SizedBox(height: PfSpace.lg),
             PfDividedCard(
+              title: 'Tài khoản',
               children: [
                 PfSettingsRow(
                   title: 'Thiết bị tin cậy',

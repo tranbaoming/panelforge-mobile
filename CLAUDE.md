@@ -48,13 +48,14 @@ Màn push (trên root navigator): `/search`, `/genres`, `/ranking`, `/schedule`,
 lib/
 ├── main.dart                          # MaterialApp.router: PfTheme.light / PfTheme.dark theo appThemeModeProvider, cỡ chữ, AppGateOverlay
 ├── design/                            # Design system (import một file: design/pf_ui.dart)
-│   ├── pf_tokens.dart                 # PfColors (context.pf: surface, surfaceContainer, onSurface*, outline*, stage*; successFg/Bg, warningFg/Bg, errorFg/Bg theo chế độ), PfSpace, PfRadius, PfText, PfMotion
-│   ├── pf_theme.dart                  # PfTheme.light / .dark (Inter, BebasNeue cho logo)
+│   ├── pf_tokens.dart                 # PfColors (context.pf: surface, surfaceContainer, onSurface*, outline*, stage*; successFg/Bg, warningFg/Bg, errorFg/Bg theo chế độ), PfSpace, PfRadius, PfStroke, PfShadow.hard, PfText, PfMotion
+│   ├── pf_theme.dart                  # PfTheme.light / .dark (Be Vietnam Pro; Bangers cho tiêu đề trang và tên truyện nổi bật)
 │   ├── pf_format.dart                 # PfFormat: vnd, date, dayMonth, time, episode, ago, dayHeading
 │   ├── pf_gallery_page.dart           # /debug/components
 │   └── components/                    # pf_bars (PfRootTopBar, PfPushedTopBar, PfNavItem), pf_buttons (PfPrimaryButton, PfOutlineButton, PfLinkButton),
-│                                      # pf_controls (PfChipBar, PfUnderlineTabs, PfSettingsRow), pf_covers (PfCover, PfSeriesRow, PfCoverGrid, PfBrandLogo),
-│                                      # pf_surfaces (PfCard, PfDividedCard, PfStatusStrip, PfTone), pf_feedback (PfMessageCard, PfOfflineBanner, PfSkeleton,
+│                                      # pf_controls (PfChipBar, PfUnderlineTabs, PfSettingsRow), pf_covers (PfCover, PfSeriesRow, PfCoverGrid),
+│                                      # pf_comic (PfFeaturePanel, PfRays, PfLogoMark, PfCellGrid, PfInfoCell),
+│                                      # pf_surfaces (PfCard, PfSectionCard, PfDividedCard (có title), PfStatusStrip, PfTone), pf_feedback (PfMessageCard, PfOfflineBanner, PfSkeleton,
 │                                      # PfCoverGridSkeleton, PfListSkeleton, showPfToast / pfToastSnackBar, showPfSheet)
 ├── navigation/
 │   ├── app_router.dart                # GoRouter (StatefulShellRoute 5 tab) + redirect /reader khi chưa đăng nhập (safeLoginRedirect)
@@ -89,16 +90,14 @@ lib/
 │   ├── profile/profile_page.dart      # M13 Hồ sơ (tài khoản, 2FA, đọc truyện, ứng dụng)
 │   ├── profile/settings_page.dart     # /settings "Cài đặt khác": dữ liệu, trợ giúp, công cụ tài khoản
 │   ├── profile/active_devices_page.dart, downloads_page.dart, legal_page.dart
-│   ├── auth/login_page.dart           # M14 Đăng nhập: stage charcoal + sheet; Email → Mật khẩu / Đăng ký → 2FA / kích hoạt / quên mật khẩu
+│   ├── auth/login_page.dart           # M14 Đăng nhập: nền trắng, tranh, tab Đăng nhập / Tạo tài khoản; Email → Mật khẩu / Đăng ký → 2FA / kích hoạt / quên mật khẩu
 │   └── review/preview_chapter_page.dart # /review/invite/:token — xem thử có watermark (BR-16), góp ý
-├── widgets/                           # adaptive_webtoon_view, locked_page_tile, text_region_*, watermark_overlay, security_blur_shield, edition_language_menu,
-│                                      # unlock_chapter_bottom_sheet (M6), vietqr_payment_panel, wallet_topup_dialog, wallet_history (biên lai), two_factor_dialogs,
-│                                      # read_login_prompt_sheet, offline_download, chapter_rating_bar, logout_dialog, reader_profile_sheet, forge_ui (ComicCard/ComicGrid cũ)
-├── core/theme/app_theme.dart          # Bảng màu cũ (AppColors / ForgeColors) đã ánh xạ sang token redesign — chỉ còn cho widget chưa viết lại; màn mới dùng design/
-└── theme/app_theme.dart               # Re-export đường dẫn cũ → core/theme
+└── widgets/                           # adaptive_webtoon_view, locked_page_tile, text_region_*, watermark_overlay, security_blur_shield, edition_language_menu,
+                                       # unlock_chapter_bottom_sheet (M6), vietqr_payment_panel, wallet_topup_dialog, wallet_history (biên lai), two_factor_dialogs,
+                                       # read_login_prompt_sheet, offline_download, chapter_rating_bar, logout_dialog, reader_profile_sheet, forge_ui (hàm chữ timeAgo, chapterSubtitle)
 ```
 
-Quy ước UI: màn mới chỉ dùng `design/pf_ui.dart` (không `GoogleFonts`, `AppColors`, `ForgeColors`, màu hex trực tiếp); thông báo ngắn dùng `showPfToast`;
+Quy ước UI: màn mới chỉ dùng `design/pf_ui.dart` (không `GoogleFonts`, màu hex, bo góc hay bóng mờ viết trực tiếp; nền QR / tranh / lời dịch trên trang dùng `PfColors.paper`, `PfColors.ink`); thông báo ngắn dùng `showPfToast`;
 tải dữ liệu dùng skeleton (`PfSkeleton` / `PfListSkeleton` / `PfCoverGridSkeleton`), lỗi dùng `PfMessageCard.loadError` (Thử lại). Mọi màn phải đúng ở cả chế độ sáng và tối.
 
 ## Architectural & Coding Rules

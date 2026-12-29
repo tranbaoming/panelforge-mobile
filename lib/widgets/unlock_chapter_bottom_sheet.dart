@@ -4,16 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/api_dtos.dart';
 import '../models/comic_model.dart';
 import '../navigation/read_guard.dart';
 import '../providers/api_providers.dart';
 import '../services/api_client.dart';
-import '../services/preferences_service.dart';
 import '../design/pf_ui.dart';
-import '../theme/app_theme.dart';
-import 'forge_ui.dart';
 import 'vietqr_payment_panel.dart';
 import 'wallet_topup_dialog.dart';
 
@@ -249,7 +245,9 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
             key: const ValueKey('unlock-sheet'),
             decoration: BoxDecoration(
               color: c.surfaceContainer,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(PfRadius.sheet)),
+              border: Border(
+                top: BorderSide(color: c.pen, width: PfStroke.panel),
+              ),
             ),
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.92),
             padding: EdgeInsets.fromLTRB(
@@ -264,11 +262,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(color: c.outlineStrong, borderRadius: PfRadius.pill),
-                    ),
+                    child: SizedBox(width: 40, height: 4, child: ColoredBox(color: c.outlineStrong)),
                   ),
                   const SizedBox(height: PfSpace.lg),
                   _buildHeader(c),
@@ -355,18 +349,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm, vertical: 2),
-                decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.pill),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.lock_rounded, size: 12, color: c.onSurfaceMeta),
-                    const SizedBox(width: 4),
-                    Text('Tập trả phí', style: PfText.labelSm.copyWith(color: c.onSurfaceMeta)),
-                  ],
-                ),
-              ),
+              const PfTag.ink('Tập trả phí'),
               const SizedBox(height: PfSpace.xs),
               Semantics(
                 header: true,
@@ -377,7 +360,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
               ),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: PfSpace.xs),
-                Text(meta, style: PfText.bodySm.copyWith(color: c.onSurfaceMeta)),
+                Text(meta, style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
               ],
             ],
           ),
@@ -391,9 +374,8 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       key: const ValueKey('unlock-edition'),
       padding: const EdgeInsets.all(PfSpace.md),
       decoration: BoxDecoration(
-        color: c.primaryContainer,
-        borderRadius: PfRadius.tileAll,
-        border: Border.all(color: c.primary, width: 2),
+        color: c.surfaceContainerLow,
+        border: Border.all(color: c.pen, width: PfStroke.control),
       ),
       child: Row(
         children: [
@@ -423,7 +405,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
     final after = balance == null ? null : balance - _priceVnd;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: PfSpace.md, vertical: PfSpace.sm),
-      decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.tileAll),
+      decoration: BoxDecoration(border: Border.all(color: c.outline)),
       child: Column(
         children: [
           Row(
@@ -457,7 +439,7 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
   Widget _buildVietQrHint(PfColors c) {
     return Container(
       padding: const EdgeInsets.all(PfSpace.md),
-      decoration: BoxDecoration(color: c.surfaceContainerLow, borderRadius: PfRadius.tileAll),
+      decoration: BoxDecoration(border: Border.all(color: c.outline)),
       child: Text(
         'Hệ thống tạo mã VietQR ${formatVnd(_priceVnd)} chuyển thẳng vào tài khoản của Studio. '
         'Tập được mở khóa ngay khi Studio xác nhận đã nhận tiền.',
@@ -524,193 +506,6 @@ class _UnlockChapterBottomSheetState extends ConsumerState<UnlockChapterBottomSh
       _isProcessing ? null : _unlockWithWallet,
       key: const ValueKey('unlock-pay-button'),
       loading: _isProcessing,
-    );
-  }
-}
-
-/// Lựa chọn khi chạm một chương trả phí chưa mua trong danh sách chương.
-enum ChapterPurchaseChoice { useWallet, preview }
-
-/// Sheet chọn cách đọc chương trả phí chưa mua: thẻ "Số dư hiện tại" ở trên cùng,
-/// sheet dưới có ảnh chương, tên, giá và các lựa chọn "Dùng Ví để đọc" / "Đọc thử trang xem trước" / "Hủy".
-///
-/// "Dùng Ví để đọc" mở [UnlockChapterBottomSheet] (Ví / VietQR); "Đọc thử" mở Reader với trang xem trước
-/// (các trang còn lại làm mờ, có nút mở khóa cả chương).
-class ChapterPurchaseOptionsSheet extends ConsumerWidget {
-  final ChapterItem chapter;
-  final SeriesItem series;
-  final String language;
-
-  const ChapterPurchaseOptionsSheet({super.key, required this.chapter, required this.series, this.language = 'vi'});
-
-  static Future<ChapterPurchaseChoice?> show(
-    BuildContext context, {
-    required ChapterItem chapter,
-    required SeriesItem series,
-    String language = 'vi',
-  }) {
-    return showModalBottomSheet<ChapterPurchaseChoice>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
-      builder: (_) => ChapterPurchaseOptionsSheet(chapter: chapter, series: series, language: language),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final wallet = ref.watch(walletNotifierProvider).asData?.value;
-    final balance = wallet?.balanceVnd ?? PreferencesService.getLocalBalanceVnd();
-    final subtitle = chapterSubtitle(chapter.title);
-    final hasTitle = subtitle.isNotEmpty;
-    final price = chapter.priceVndFor(language);
-
-    Widget action(String label, VoidCallback onTap, {Color? color}) => InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: color ?? ForgeColors.text,
-            ),
-          ),
-        ),
-      ),
-    );
-
-    return Column(
-      children: [
-        // Thẻ số dư nổi phía trên.
-        Container(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-          decoration: BoxDecoration(color: ForgeColors.surface, borderRadius: BorderRadius.circular(14)),
-          child: Column(
-            children: [
-              Text(
-                'Số dư hiện tại',
-                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: ForgeColors.text),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircleAvatar(
-                    radius: 14,
-                    backgroundColor: ForgeColors.accent,
-                    child: Icon(Icons.account_balance_wallet_rounded, size: 15, color: Colors.white),
-                  ),
-                  const SizedBox(width: 8),
-                  if (balance == null)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: ForgeColors.accent),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Đang tải...',
-                          style: GoogleFonts.inter(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: ForgeColors.textSoft,
-                          ),
-                        ),
-                      ],
-                    )
-                  else
-                    Text(
-                      formatVnd(balance),
-                      style: GoogleFonts.inter(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: ForgeColors.text,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.of(context).pop()),
-        ),
-        Container(
-          margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          decoration: BoxDecoration(color: ForgeColors.surface, borderRadius: BorderRadius.circular(18)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ChapterThumbnail(series: series, number: chapter.numberLabel, width: 136, height: 96),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Chương ${chapter.numberLabel} (${language.toUpperCase()})',
-                            style: GoogleFonts.inter(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: ForgeColors.text,
-                            ),
-                          ),
-                          if (hasTitle)
-                            Text(
-                              subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(fontSize: 14.5, color: ForgeColors.textSoft),
-                            ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              const Icon(Icons.lock_rounded, size: 18, color: ForgeColors.accent),
-                              const SizedBox(width: 6),
-                              Text(
-                                formatVnd(price),
-                                style: GoogleFonts.inter(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  color: ForgeColors.text,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              action(
-                'Dùng Ví để đọc',
-                () => Navigator.of(context).pop(ChapterPurchaseChoice.useWallet),
-                color: ForgeColors.accent,
-              ),
-              action('Đọc thử trang xem trước', () => Navigator.of(context).pop(ChapterPurchaseChoice.preview)),
-              action('Hủy', () => Navigator.of(context).pop()),
-              const SizedBox(height: 6),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

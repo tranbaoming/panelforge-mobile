@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panelforge/design/pf_ui.dart';
 import 'package:panelforge/providers/api_providers.dart';
+import 'package:panelforge/providers/notification_providers.dart';
 import 'package:panelforge/screens/explore/explore_page.dart';
 import 'package:panelforge/services/api_client.dart';
 import 'package:panelforge/services/preferences_service.dart';
@@ -70,7 +71,7 @@ final _catalog = [
   _series('s3', 'Kiếm Sĩ Tro', published: DateTime(2026, 12, 14, 21), chapters: 82, week: 100, genre: 'Hành động'),
 ];
 
-Future<void> _pumpHome(WidgetTester tester) async {
+Future<void> _pumpHome(WidgetTester tester, {List<ReaderNotice>? notices}) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -80,6 +81,7 @@ Future<void> _pumpHome(WidgetTester tester) async {
       overrides: [
         apiClientProvider.overrideWithValue(client),
         monetizationServiceProvider.overrideWithValue(MonetizationService(client: client)),
+        if (notices != null) noticeFeedProvider.overrideWithValue(notices),
       ],
       child: MaterialApp(
         theme: PfTheme.light,
@@ -98,6 +100,21 @@ void main() {
     await PreferencesService.init();
     // Đã xem popup truyện mới → không che màn hình.
     await PreferencesService.setPromoSeenSeriesId('s2');
+  });
+
+  testWidgets('bell counts every unread notice, like the Thông báo tab', (tester) async {
+    ReaderNotice notice(String id, NoticeCategory category, {bool unread = true}) =>
+        ReaderNotice(id: id, category: category, message: id, at: _now, unread: unread);
+    await _pumpHome(
+      tester,
+      notices: [
+        notice('ep', NoticeCategory.newEpisode),
+        notice('wallet', NoticeCategory.transaction),
+        notice('read', NoticeCategory.transaction, unread: false),
+      ],
+    );
+
+    expect(tester.widget<PfCountBadge>(find.byType(PfCountBadge)).label, '2');
   });
 
   testWidgets('hero shows the most-read series of the week and no continue card without history', (tester) async {
@@ -133,8 +150,12 @@ void main() {
   testWidgets('Mới cập nhật filters by day and tags new / updated series', (tester) async {
     await _pumpHome(tester);
 
+    final discover = find.byKey(const ValueKey('home-discover'));
+    // Tất cả: mỗi ngày phát hành một khung.
+    expect(find.descendant(of: discover, matching: find.textContaining('tháng 12 năm 2026')), findsNWidgets(3));
+    await tester.tap(find.text('Hôm nay'));
+    await tester.pump(const Duration(milliseconds: 300));
     // Hôm nay: chỉ Tiệm Sửa Ký Ức, gắn UP.
-    final discover = find.ancestor(of: find.text('Mới cập nhật'), matching: find.byType(PfCard)).first;
     expect(find.descendant(of: discover, matching: find.text('Tiệm Sửa Ký Ức')), findsOneWidget);
     expect(find.descendant(of: discover, matching: find.text('Rồng Giấy')), findsNothing);
     expect(find.descendant(of: discover, matching: find.text('UP')), findsOneWidget);
@@ -162,6 +183,8 @@ void main() {
     final schedule = find.ancestor(of: find.text('Lịch ra tập'), matching: find.byType(PfCard)).first;
     expect(find.descendant(of: schedule, matching: find.text('Tập 36 · 20:00')), findsOneWidget);
 
+    await tester.ensureVisible(find.descendant(of: schedule, matching: find.text('T2')));
+    await tester.pump();
     await tester.tap(find.descendant(of: schedule, matching: find.text('T2')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.descendant(of: schedule, matching: find.text('Tập 82 · 21:00')), findsOneWidget);

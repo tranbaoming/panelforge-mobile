@@ -378,7 +378,7 @@ void main() {
 
       await _scrollPastLastPage(tester);
       expect(find.text('Hết tập 1'), findsOneWidget);
-      expect(find.text('Về danh sách tập'), findsOneWidget);
+      expect(find.text('Về trang truyện'), findsOneWidget);
       expect(find.text('Chia sẻ'), findsOneWidget);
 
       await tester.fling(find.byType(AdaptiveWebtoonView), const Offset(0, 6000), 4000);

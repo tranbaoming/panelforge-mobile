@@ -30,12 +30,20 @@ void _preloadBundledFonts() {
     (FontWeight.w600, normal),
     (FontWeight.w700, normal),
     (FontWeight.w800, normal),
-    (FontWeight.w900, normal),
+    (FontWeight.w700, italic),
+  ]) {
+    GoogleFonts.plusJakartaSans(fontWeight: weight, fontStyle: style);
+  }
+  for (final (weight, style) in const [
+    (FontWeight.w400, normal),
+    (FontWeight.w600, normal),
+    (FontWeight.w700, normal),
     (FontWeight.w600, italic),
     (FontWeight.w700, italic),
   ]) {
-    GoogleFonts.inter(fontWeight: weight, fontStyle: style);
+    GoogleFonts.newsreader(fontWeight: weight, fontStyle: style);
   }
   GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w400);
   GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700);
+  GoogleFonts.bebasNeue();
 }

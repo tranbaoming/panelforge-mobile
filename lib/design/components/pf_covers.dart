@@ -1,31 +1,48 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../pf_tokens.dart';
 
-/// Nhãn viên thuốc trên bìa: UP (xanh), MỚI (đỏ hồng) hoặc tùy chỉnh.
+/// Nhãn đặc góc vuông, chữ trắng: nhãn chính nền cam, nhãn phụ ([PfTag.ink], UP) nền mực.
 class PfTag extends StatelessWidget {
-  const PfTag(this.label, {super.key, this.background, this.foreground});
+  const PfTag(this.label, {super.key, this.background, this.foreground}) : _kind = _TagKind.main;
 
-  const PfTag.up({super.key}) : label = 'UP', background = null, foreground = null;
+  /// Nhãn đứng sau nhãn chính trong cùng hàng.
+  const PfTag.ink(this.label, {super.key}) : _kind = _TagKind.ink, background = null, foreground = null;
 
-  const PfTag.newTag({super.key}) : label = 'MỚI', background = PfColors.tagNew, foreground = const Color(0xFF18181B);
+  const PfTag.up({super.key}) : label = 'UP', _kind = _TagKind.up, background = null, foreground = null;
+
+  const PfTag.newTag({super.key}) : label = 'MỚI', _kind = _TagKind.fresh, background = null, foreground = null;
 
   final String label;
   final Color? background;
   final Color? foreground;
+  final _TagKind _kind;
 
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
+    final (bg, fg) = switch (_kind) {
+      _TagKind.main => (c.primary, c.onPrimary),
+      _TagKind.fresh => (c.tagNewBg, c.onTagNew),
+      _TagKind.ink || _TagKind.up => (c.inkTagBg, c.onInkTag),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: PfSpace.sm, vertical: 2),
-      decoration: BoxDecoration(color: background ?? c.primary, borderRadius: PfRadius.pill),
-      child: Text(label, style: PfText.labelSm.copyWith(color: foreground ?? c.onPrimary)),
+      color: background ?? bg,
+      child: Text(
+        label,
+        style: PfText.labelSm.copyWith(color: foreground ?? fg, fontWeight: FontWeight.w800),
+      ),
     );
   }
 }
 
-/// Ảnh bìa tỉ lệ 3:4, bo 10px, bóng nhẹ, nhãn góc trái trên; không có ảnh → khối stage + chữ cái đầu.
+enum _TagKind { main, ink, up, fresh }
+
+/// Ảnh bìa tỉ lệ 2:3, viền mực 2, góc vuông, nhãn góc trái trên; không có ảnh → nền cam nhạt + chữ cái đầu.
+/// [tilted] là bìa nghiêng -4° có bóng cứng, dùng trong khung nổi bật.
 class PfCover extends StatelessWidget {
   const PfCover({
     super.key,
@@ -33,10 +50,11 @@ class PfCover extends StatelessWidget {
     this.imageUrl,
     this.tag,
     this.width,
-    this.aspectRatio = 3 / 4,
+    this.aspectRatio = 2 / 3,
     this.bottomShade = false,
     this.radius = PfRadius.cover,
-    this.shadow = true,
+    this.shadow = false,
+    this.tilted = false,
   });
 
   final String title;
@@ -45,10 +63,13 @@ class PfCover extends StatelessWidget {
   final double? width;
   final double aspectRatio;
 
-  /// Gradient tối ở đáy bìa (lưới 3 cột trang chủ).
+  /// Gradient tối ở đáy bìa (kiểu cũ, web không dùng).
   final bool bottomShade;
   final double radius;
+
+  /// Bóng cứng lệch 4.
   final bool shadow;
+  final bool tilted;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +81,7 @@ class PfCover extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          ColoredBox(color: c.stageStart),
+          ColoredBox(color: c.surfaceContainerLow),
           if (url == null || url.isEmpty)
             fallback
           else
@@ -82,17 +103,28 @@ class PfCover extends StatelessWidget {
                 ),
               ),
             ),
-          if (tag != null) Positioned(top: PfSpace.xs, left: PfSpace.xs, child: tag!),
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: c.pen, width: PfStroke.control),
+                borderRadius: radius == 0 ? null : BorderRadius.circular(radius),
+              ),
+            ),
+          ),
+          if (tag != null) Positioned(top: 0, left: 0, child: tag!),
         ],
       ),
     );
     cover = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: shadow && !c.isDark ? PfShadow.cover : const [],
+        boxShadow: shadow || tilted ? PfShadow.hard(c, 4) : const [],
       ),
       child: AspectRatio(aspectRatio: aspectRatio, child: cover),
     );
+    if (tilted) {
+      cover = Transform.rotate(angle: -4 * math.pi / 180, child: cover);
+    }
     return Semantics(
       image: true,
       label: 'Bìa $title',
@@ -110,12 +142,12 @@ class _CoverFallback extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.pf;
     final t = title.trim();
-    return DecoratedBox(
-      decoration: BoxDecoration(gradient: c.stageGradient),
+    return ColoredBox(
+      color: c.surfaceContainerLow,
       child: Center(
         child: Text(
           t.isEmpty ? '?' : t.characters.first.toUpperCase(),
-          style: PfText.brandLogo.copyWith(fontSize: 40, height: 1, color: PfColors.onStageMeta),
+          style: PfText.displayLg.copyWith(fontSize: 40, height: 1, color: c.onPrimaryContainer),
         ),
       ),
     );
@@ -133,7 +165,7 @@ class PfCoverTile extends StatelessWidget {
     this.tag,
     this.onTap,
     this.width,
-    this.bottomShade = true,
+    this.bottomShade = false,
     this.titleMaxLines = 2,
     this.subtitleMaxLines = 1,
   });
@@ -164,7 +196,7 @@ class PfCoverTile extends StatelessWidget {
           title,
           maxLines: titleMaxLines,
           overflow: TextOverflow.ellipsis,
-          style: PfText.bodySm.copyWith(color: c.onSurface, height: 1.25),
+          style: PfText.bodySm.copyWith(color: c.onSurface, fontWeight: FontWeight.w800),
         ),
         if (subtitleWidget != null)
           Padding(padding: const EdgeInsets.only(top: 2), child: subtitleWidget)
@@ -223,7 +255,7 @@ class PfRatingText extends StatelessWidget {
   }
 }
 
-/// Dòng truyện trong danh sách: bìa 72×88, tên + nhãn, dòng meta, dòng phụ, phần đuôi.
+/// Dòng truyện trong danh sách: bìa 60×90, tên + nhãn, dòng meta, dòng phụ, phần đuôi.
 class PfSeriesRow extends StatelessWidget {
   const PfSeriesRow({
     super.key,
@@ -235,8 +267,8 @@ class PfSeriesRow extends StatelessWidget {
     this.leading,
     this.trailing,
     this.onTap,
-    this.coverWidth = 72,
-    this.coverHeight = 88,
+    this.coverWidth = 60,
+    this.coverHeight = 90,
   });
 
   final String title;
@@ -270,17 +302,19 @@ class PfSeriesRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    // Hết chỗ thì nhãn xuống dòng dưới tên thay vì tràn.
+                    Wrap(
+                      spacing: PfSpace.sm,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: PfText.titleMd.copyWith(color: c.onSurface),
-                          ),
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: PfText.titleMd.copyWith(color: c.onSurface),
                         ),
-                        if (tag != null) ...[const SizedBox(width: PfSpace.sm), tag!],
+                        ?tag,
                       ],
                     ),
                     if (meta != null) ...[

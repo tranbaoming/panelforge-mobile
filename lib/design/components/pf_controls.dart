@@ -10,9 +10,13 @@ class PfUnderlineTabs extends StatelessWidget {
     required this.selectedIndex,
     required this.onChanged,
     this.scrollable = false,
+    this.counts,
   });
 
   final List<String> labels;
+
+  /// Số đếm nhỏ cạnh từng nhãn.
+  final List<int>? counts;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
 
@@ -24,12 +28,28 @@ class PfUnderlineTabs extends StatelessWidget {
     final c = context.pf;
     Widget tab(int i) {
       final selected = i == selectedIndex;
-      final text = Text(
+      final label = Text(
         labels[i],
         maxLines: 1,
         overflow: scrollable ? TextOverflow.ellipsis : TextOverflow.visible,
-        style: PfText.bodySm.copyWith(color: selected ? c.onSurface : c.onSurfaceMeta),
+        style: PfText.bodySm.copyWith(
+          color: selected ? c.penText : c.onSurfaceMeta,
+          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+        ),
       );
+      final text = counts == null
+          ? label
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: PfSpace.xs,
+              children: [
+                label,
+                Text(
+                  '${counts![i]}',
+                  style: PfText.labelSm.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
+                ),
+              ],
+            );
       return Semantics(
         selected: selected,
         button: true,
@@ -42,7 +62,7 @@ class PfUnderlineTabs extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: scrollable ? PfSpace.md : PfSpace.xs),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: selected ? PfColors.accent : Colors.transparent, width: 2)),
+              border: Border(bottom: BorderSide(color: selected ? c.marker : Colors.transparent, width: 3)),
             ),
             // Tab chia đều: thu nhỏ chữ thay vì cắt "Dành cho b…" trên máy hẹp.
             child: scrollable ? text : FittedBox(fit: BoxFit.scaleDown, child: text),
@@ -70,7 +90,7 @@ class PfUnderlineTabs extends StatelessWidget {
   }
 }
 
-/// Chip lọc / hành động: đang chọn = nền tối đặc, chữ trắng; còn lại = nền xám nhạt viền mảnh.
+/// Ô chọn lọc / hành động: viền xám bo 4; đang chọn thì viền mực, nền cam nhạt, chữ cam đậm.
 class PfChip extends StatelessWidget {
   const PfChip({
     super.key,
@@ -95,17 +115,15 @@ class PfChip extends StatelessWidget {
   /// Icon sau nhãn (mũi tên mở danh sách chọn).
   final IconData? trailingIcon;
 
-  /// Đang chọn dùng nền xanh (chip thứ trong lịch ra tập) thay vì nền tối.
+  /// Đang chọn dùng nền cam đặc, chữ trắng (ô thứ trong lịch ra tập).
   final bool accentSelected;
   final bool dense;
 
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final bg = selected ? (accentSelected ? c.primary : (c.isDark ? c.onSurface : c.stageEnd)) : c.surfaceContainerLow;
-    final fg = selected
-        ? (accentSelected ? c.onPrimary : (c.isDark ? c.surface : PfColors.onStage))
-        : c.onSurfaceSecondary;
+    final bg = selected ? (accentSelected ? c.primary : c.surfaceContainerLow) : c.surfaceContainer;
+    final fg = selected ? (accentSelected ? c.onPrimary : c.accentText) : c.onSurfaceSecondary;
     return Semantics(
       button: true,
       selected: selected,
@@ -113,7 +131,7 @@ class PfChip extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: PfRadius.pill,
+          borderRadius: PfRadius.controlAll,
           child: AnimatedContainer(
             duration: PfMotion.stateChange,
             curve: PfMotion.stateChangeCurve,
@@ -121,8 +139,8 @@ class PfChip extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: dense ? PfSpace.md : PfSpace.lg),
             decoration: BoxDecoration(
               color: bg,
-              borderRadius: PfRadius.pill,
-              border: Border.all(color: selected ? bg : c.outline),
+              borderRadius: PfRadius.controlAll,
+              border: Border.all(color: selected ? c.pen : c.outlineStrong, width: PfStroke.control),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -133,7 +151,7 @@ class PfChip extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: PfText.labelMd.copyWith(color: fg),
+                    style: PfText.labelMd.copyWith(color: fg, fontWeight: selected ? FontWeight.w700 : null),
                   ),
                 ),
                 if (trailingIcon != null) ...[
@@ -156,7 +174,7 @@ class PfChip extends StatelessWidget {
   }
 }
 
-/// Hàng chip cuộn ngang, một lựa chọn.
+/// Hàng ô chọn cuộn ngang, một lựa chọn.
 class PfChipBar extends StatelessWidget {
   const PfChipBar({
     super.key,
@@ -198,7 +216,7 @@ class PfChipBar extends StatelessWidget {
   }
 }
 
-/// Công tắc hai chế độ dạng viên thuốc (Thể loại | Xếp hạng, Ngày | Tuần | Tháng).
+/// Chuyển chế độ (Thể loại | Xếp hạng, Ngày | Tuần | Tháng): tab gạch chân chia đều, như web.
 class PfSegmented extends StatelessWidget {
   const PfSegmented({super.key, required this.labels, required this.selectedIndex, required this.onChanged});
 
@@ -207,48 +225,8 @@ class PfSegmented extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.pf;
-    return Container(
-      padding: const EdgeInsets.all(PfSpace.xs),
-      decoration: BoxDecoration(
-        color: c.surfaceContainerLow,
-        borderRadius: PfRadius.pill,
-        border: Border.all(color: c.outline),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: i == selectedIndex,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(i),
-                  child: AnimatedContainer(
-                    duration: PfMotion.stateChange,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      // Đang chọn: nền tối như chip (M2), chế độ tối đảo màu.
-                      color: i == selectedIndex ? (c.isDark ? c.onSurface : c.stageEnd) : Colors.transparent,
-                      borderRadius: PfRadius.pill,
-                    ),
-                    child: Text(
-                      labels[i],
-                      style: PfText.bodySm.copyWith(
-                        color: i == selectedIndex ? (c.isDark ? c.surface : PfColors.onStage) : c.onSurfaceMeta,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      PfUnderlineTabs(labels: labels, selectedIndex: selectedIndex, onChanged: onChanged);
 }
 
 /// Ô chấm 1–5 sao (bộ truyện M4, tập M5).

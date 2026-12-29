@@ -9,7 +9,7 @@ import '../../services/api_client.dart';
 import '../../widgets/wallet_history.dart' show showTransactionReceipt;
 import '../../widgets/wallet_topup_dialog.dart';
 
-/// Tab Ví (M8): sân khấu số dư + lối Lịch sử nạp / Truyện đã mua, thẻ Nạp tiền, thẻ Giao dịch gần đây.
+/// Tab Ví (M8): số dư + lối Lịch sử nạp / Truyện đã mua, hai ô tiền vào / tiền ra, khung Nạp tiền, khung Giao dịch gần đây.
 /// Chỉ có Ví — không còn gói VIP.
 class ShopPage extends ConsumerWidget {
   const ShopPage({super.key});
@@ -22,42 +22,25 @@ class ShopPage extends ConsumerWidget {
         ? ref.watch(walletNotifierProvider).asData?.value.transactions ?? const <WalletTransactionDto>[]
         : const <WalletTransactionDto>[];
     return Scaffold(
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceContainer,
+      appBar: const PfRootTopBar(title: 'Ví của bạn'),
       body: RefreshIndicator(
         onRefresh: () async {
           if (authed) await ref.read(walletNotifierProvider.notifier).refresh();
         },
         child: ListView(
-          padding: EdgeInsets.zero,
+          padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.lg, PfSpace.screenMargin, PfSpace.xl),
           children: [
-            const _BalanceStage(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(PfSpace.screenMargin, PfSpace.lg, PfSpace.screenMargin, PfSpace.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  PfCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text('Nạp tiền vào Ví', style: PfText.headlineLg.copyWith(color: c.onSurface)),
-                        ),
-                        const SizedBox(height: PfSpace.md),
-                        const WalletTopupDialog(embedded: true),
-                      ],
-                    ),
-                  ),
-                  if (authed) ...[const SizedBox(height: PfSpace.lg), _RecentTransactions(transactions: transactions)],
-                  const SizedBox(height: PfSpace.lg),
-                  Text(
-                    'Mọi số tiền tính bằng VNĐ. Tiền trong Ví dùng để mở khóa tập trả phí.',
-                    textAlign: TextAlign.center,
-                    style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
-                  ),
-                ],
-              ),
+            const _Balance(),
+            const SizedBox(height: PfSpace.lg),
+            if (authed) ...[_MonthTotals(transactions: transactions), const SizedBox(height: PfSpace.lg)],
+            const PfSectionCard(title: 'Nạp tiền vào Ví', child: WalletTopupDialog(embedded: true)),
+            if (authed) ...[const SizedBox(height: PfSpace.lg), _RecentTransactions(transactions: transactions)],
+            const SizedBox(height: PfSpace.lg),
+            Text(
+              'Mọi số tiền tính bằng VNĐ. Tiền trong Ví dùng để mở khóa tập trả phí.',
+              textAlign: TextAlign.center,
+              style: PfText.labelMd.copyWith(color: c.onSurfaceMeta),
             ),
           ],
         ),
@@ -66,9 +49,9 @@ class ShopPage extends ConsumerWidget {
   }
 }
 
-/// Sân khấu than chì 200px: số dư + hai lối tắt.
-class _BalanceStage extends ConsumerWidget {
-  const _BalanceStage();
+/// Số dư + hai lối tắt.
+class _Balance extends ConsumerWidget {
+  const _Balance();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,7 +69,7 @@ class _BalanceStage extends ConsumerWidget {
         children: [
           Text(
             authed ? 'Phiên đăng nhập đã hết hạn.' : 'Đăng nhập để xem số dư Ví và nạp tiền.',
-            style: PfText.bodySm.copyWith(color: PfColors.onStage),
+            style: PfText.bodySm.copyWith(color: c.onSurface),
           ),
           const SizedBox(height: PfSpace.sm),
           PfPrimaryButton(
@@ -100,13 +83,9 @@ class _BalanceStage extends ConsumerWidget {
       amount = Row(
         children: [
           Expanded(
-            child: Text('Không tải được số dư Ví.', style: PfText.bodySm.copyWith(color: PfColors.onStage)),
+            child: Text('Không tải được số dư Ví.', style: PfText.bodySm.copyWith(color: c.onSurface)),
           ),
-          PfLinkButton(
-            label: 'Thử lại',
-            foreground: PfColors.onStage,
-            onPressed: () => ref.read(walletNotifierProvider.notifier).refresh(),
-          ),
+          PfLinkButton(label: 'Thử lại', onPressed: () => ref.read(walletNotifierProvider.notifier).refresh()),
         ],
       );
     } else if (wallet == null) {
@@ -115,53 +94,93 @@ class _BalanceStage extends ConsumerWidget {
       amount = Text(
         PfFormat.vnd(wallet.balanceVnd),
         key: const ValueKey('wallet-balance'),
-        style: PfText.displayLg.copyWith(color: PfColors.onStage, fontFeatures: PfText.tabular),
+        style: PfText.displayLg.copyWith(color: c.onSurface, fontWeight: FontWeight.w800, fontFeatures: PfText.tabular),
       );
     }
 
-    return Container(
-      color: c.stageStart,
-      constraints: BoxConstraints(minHeight: 200 + MediaQuery.paddingOf(context).top),
-      padding: EdgeInsets.fromLTRB(
-        PfSpace.screenMargin,
-        MediaQuery.paddingOf(context).top + PfSpace.lg,
-        PfSpace.screenMargin,
-        PfSpace.lg,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.end,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Số dư Ví', style: PfText.labelMd.copyWith(color: c.onSurfaceMeta)),
+        const SizedBox(height: PfSpace.xs),
+        amount,
+        if (authed && !sessionExpired) ...[
+          const SizedBox(height: PfSpace.md),
+          Wrap(
+            spacing: PfSpace.md,
+            runSpacing: PfSpace.sm,
+            children: [
+              PfOutlineButton(
+                key: const ValueKey('wallet-history-link'),
+                label: 'Lịch sử nạp',
+                compact: true,
+                onPressed: () => context.push('/wallet/history'),
+              ),
+              PfOutlineButton(
+                key: const ValueKey('wallet-purchased-link'),
+                label: 'Truyện đã mua',
+                compact: true,
+                onPressed: () => context.push('/wallet/purchased'),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Giao dịch của tháng gần nhất có phát sinh (chưa có thì tháng này), mới nhất trước.
+({DateTime month, List<WalletTransactionDto> items}) _latestMonth(List<WalletTransactionDto> transactions) {
+  final sorted = [...transactions]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final month = sorted.isEmpty ? DateTime.now() : sorted.first.createdAt.toLocal();
+  return (
+    month: month,
+    items: [
+      for (final t in sorted)
+        if (t.createdAt.toLocal() case final d when d.year == month.year && d.month == month.month) t,
+    ],
+  );
+}
+
+/// Hai ô "Tiền vào" / "Tiền ra" của tháng.
+class _MonthTotals extends StatelessWidget {
+  const _MonthTotals({required this.transactions});
+
+  final List<WalletTransactionDto> transactions;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:month, :items) = _latestMonth(transactions);
+    final income = items.where((t) => t.amountVnd > 0).fold<int>(0, (a, t) => a + t.amountVnd);
+    final spent = items.where((t) => t.amountVnd < 0).fold<int>(0, (a, t) => a - t.amountVnd);
+    final value = PfText.headlineLg.copyWith(fontWeight: FontWeight.w800, fontFeatures: PfText.tabular);
+    return PfCard(
+      key: const ValueKey('wallet-month-totals'),
+      padding: EdgeInsets.zero,
+      child: PfCellGrid(
+        ruleColor: context.pf.pen,
+        ruleWidth: PfStroke.panel,
         children: [
-          Text('Số dư Ví', style: PfText.labelMd.copyWith(color: PfColors.onStageMeta)),
-          const SizedBox(height: PfSpace.xs),
-          amount,
-          if (authed && !sessionExpired) ...[
-            const SizedBox(height: PfSpace.md),
-            Wrap(
-              spacing: PfSpace.lg,
-              children: [
-                PfLinkButton(
-                  key: const ValueKey('wallet-history-link'),
-                  label: 'Lịch sử nạp ›',
-                  foreground: PfColors.onStage,
-                  onPressed: () => context.push('/wallet/history'),
-                ),
-                PfLinkButton(
-                  key: const ValueKey('wallet-purchased-link'),
-                  label: 'Truyện đã mua ›',
-                  foreground: PfColors.onStage,
-                  onPressed: () => context.push('/wallet/purchased'),
-                ),
-              ],
-            ),
-          ],
+          PfInfoCell(
+            label: 'Tiền vào ${month.month}/${month.year}',
+            value: PfFormat.vnd(income),
+            center: false,
+            valueStyle: value,
+          ),
+          PfInfoCell(
+            label: 'Tiền ra ${month.month}/${month.year}',
+            value: PfFormat.vnd(spent),
+            center: false,
+            valueStyle: value,
+          ),
         ],
       ),
     );
   }
 }
 
-/// Thẻ "Giao dịch gần đây": tháng mới nhất, tổng nạp / chi và tối đa 5 giao dịch.
+/// Khung "Giao dịch gần đây": tối đa 5 giao dịch của tháng mới nhất.
 class _RecentTransactions extends StatelessWidget {
   const _RecentTransactions({required this.transactions});
 
@@ -172,44 +191,28 @@ class _RecentTransactions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.pf;
-    final sorted = [...transactions]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final latest = sorted.isEmpty ? null : sorted.first.createdAt.toLocal();
-    final month = latest == null
-        ? const <WalletTransactionDto>[]
-        : sorted.where((t) {
-            final d = t.createdAt.toLocal();
-            return d.year == latest.year && d.month == latest.month;
-          }).toList();
-    final income = month.where((t) => t.amountVnd > 0).fold<int>(0, (a, t) => a + t.amountVnd);
-    final spent = month.where((t) => t.amountVnd < 0).fold<int>(0, (a, t) => a - t.amountVnd);
-
+    final month = _latestMonth(transactions).items;
     return PfSectionCard(
       key: const ValueKey('wallet-recent'),
       title: 'Giao dịch gần đây',
-      onAction: sorted.isEmpty ? null : () => context.push('/wallet/history'),
-      child: sorted.isEmpty
-          ? Text(
-              'Chưa có giao dịch nào. Nạp tiền hoặc mở khóa tập sẽ hiện ở đây.',
-              style: PfText.bodySm.copyWith(color: c.onSurfaceMeta),
+      onAction: month.isEmpty ? null : () => context.push('/wallet/history'),
+      padding: EdgeInsets.zero,
+      child: month.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: PfSpace.xl, vertical: 40),
+              child: Text(
+                'Chưa có giao dịch nào. Nạp tiền hoặc mở khóa tập sẽ hiện ở đây.',
+                textAlign: TextAlign.center,
+                style: PfText.bodySm.copyWith(color: c.onSurfaceMeta),
+              ),
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'Tháng ${latest!.month}',
-                      style: PfText.labelMd.copyWith(color: c.onSurface, fontWeight: FontWeight.w700),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'Nạp vào ${PfFormat.vnd(income, signed: true)}  ·  Đã chi ${PfFormat.vnd(-spent)}',
-                      style: PfText.labelMd.copyWith(color: c.onSurfaceMeta, fontFeatures: PfText.tabular),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: PfSpace.xs),
-                for (final tx in month.take(maxRows)) _TxRow(tx: tx),
+                for (final (i, tx) in month.take(maxRows).indexed) ...[
+                  if (i > 0) Divider(height: 1, thickness: 1, color: c.outline),
+                  _TxRow(tx: tx),
+                ],
               ],
             ),
     );
@@ -228,8 +231,9 @@ class _TxRow extends StatelessWidget {
     return InkWell(
       key: ValueKey('wallet-tx-${tx.id}'),
       onTap: () => showTransactionReceipt(context, tx),
-      child: ConstrainedBox(
+      child: Container(
         constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: PfSpace.lg, vertical: PfSpace.sm),
         child: Row(
           children: [
             Expanded(
@@ -250,6 +254,7 @@ class _TxRow extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(width: PfSpace.sm),
             Text(
               PfFormat.vnd(tx.amountVnd, signed: true),
               style: PfText.bodySm.copyWith(
